@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=${SUPABASE_PROJECT_REF}"
+    },
+    "robinreach": {
+      "type": "http",
+      "url": "https://robinreach.com/mcp/v1/messages",
+      "headers": {
+        "Authorization": "Bearer ${ROBINREACH_API_KEY}"
+      }
+    }
+  }
+}
