@@ -22,7 +22,7 @@ section{position:relative;padding:72px 0}
 .btn svg{width:20px;height:20px}
 .btn-ghost{background:rgba(255,255,255,.06);color:var(--text);box-shadow:0 0 0 1px var(--line) inset;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .btn-ghost:hover{background:rgba(255,255,255,.12)}
-.btn-sm{padding:9px 16px;font-size:.88rem}
+.btn-sm{padding:9px 16px;font-size:.88rem;white-space:nowrap}
 
 /* nav */
 .nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));transition:background .3s,box-shadow .3s}
