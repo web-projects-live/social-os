@@ -3,7 +3,8 @@
 //   POST /functions/v1/notif-ingest   header x-everydrop-token: <token from notif_config>
 //   body: JSON {"app": "...", "title": "...", "text": "..."} (text last), or form fields, or query params
 //
-// EDMTrain / Radiate alerts are stored in phone_alerts and matched to a drops row.
+// EDMTrain / Radiate alerts are stored in phone_alerts and matched to a drops row; Radiate's
+// event group chat messages are handled like any other group chat.
 // Group chat notifications are read in memory only:
 //   - chat_activity gets +1 for that chat this hour (chat name and count, nothing else)
 //   - if the message is a clear networking signal, chat_leads gets one templated line
@@ -17,6 +18,8 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 });
 
 const LEAD_APPS = /edm ?train|radiate/i;
+// Words that mark a Radiate notification as an event alert, not a chat message.
+const RADIATE_ALERT = /\b(lineup|line-up|tickets?|presale|pre-sale|on ?sale|announc\w*|new event|reminder|starts|tonight|tomorrow|radiate|set times?|going|interested)\b/i;
 const CHAT_APPS = /whatsapp|telegram|discord|groupme|signal|messenger|instagram|messages|messaging|snapchat/i;
 
 // Never a signal, and the whole message is skipped.
@@ -107,15 +110,22 @@ Deno.serve(async (req) => {
   if (!app) return Response.json({ ok: false, error: "missing app" }, { status: 400 });
 
   try {
-    if (LEAD_APPS.test(app)) {
+    // Radiate's event group chats arrive as "Sender: message" under the event's chat name. Those go
+    // through the group chat path (counts and say-hey lines); everything else from Radiate or
+    // EDMTrain is an event alert.
+    const radiateChat = /radiate/i.test(app) ? parseChat(title, text) : null;
+    const isRadiateChat = radiateChat !== null &&
+      !RADIATE_ALERT.test(radiateChat.sender) && !RADIATE_ALERT.test(radiateChat.chat);
+
+    if (LEAD_APPS.test(app) && !isRadiateChat) {
       const { data, error } = await db.from("phone_alerts").insert({ app, title, body: clip(text, 1000) }).select("id").single();
       if (error) throw new Error(error.message);
       const { data: dropId } = await db.rpc("phone_alert_match", { p_id: data.id });
       return Response.json({ ok: true, kind: "alert", matched: Boolean(dropId) });
     }
 
-    if (CHAT_APPS.test(app)) {
-      const c = parseChat(title, text);
+    if (CHAT_APPS.test(app) || isRadiateChat) {
+      const c = isRadiateChat ? radiateChat : parseChat(title, text);
       if (!c) return Response.json({ ok: true, kind: "ignored" });
       await db.rpc("chat_bump", { p_app: app, p_chat: c.chat });
       let lead = false;
