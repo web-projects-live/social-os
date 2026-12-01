@@ -37,9 +37,15 @@ jobs:
     steps:
       - name: Collect
         if: github.event.schedule == '7 * * * *' || inputs.mode == 'collect'
+        env:
+          # Repo secrets (Settings > Secrets and variables > Actions). Empty = that source waits.
+          EDMTRAIN_API_KEY: ${{ secrets.EDMTRAIN_API_KEY }}
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
         run: |
           curl -fsS --max-time 170 -X POST "$FN_URL?mode=collect" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' | jq -c .
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" \
+            -H "x-edmtrain-key: $EDMTRAIN_API_KEY" -H "x-ticketmaster-key: $TICKETMASTER_API_KEY" \
+            -d '{}' | jq -c .
 
       - name: Digest
         if: github.event.schedule == '0 12 * * *' || inputs.mode == 'digest'

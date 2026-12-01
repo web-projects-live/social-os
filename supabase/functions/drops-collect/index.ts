@@ -121,7 +121,7 @@ async function sha(s: string): Promise<string> {
 
 async function get(url: string, accept = "text/html"): Promise<string> {
   const r = await fetch(url, { headers: { "User-Agent": UA, Accept: accept }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  if (!r.ok) throw new Error(`${r.status} ${url.replace(/(client|apikey)=[^&]+/g, "$1=***")}`);
   return await r.text();
 }
 
@@ -327,7 +327,7 @@ async function srcTicketmaster(apiKey: string): Promise<Item[]> {
   return items;
 }
 
-// ---------- source: EDMTrain API (needs free key) ----------
+// ---------- source: EDMTrain API (key: GitHub secret EDMTRAIN_API_KEY) ----------
 async function srcEdmtrain(apiKey: string): Promise<Item[]> {
   const locs = JSON.parse(await get(`https://edmtrain.com/api/locations?state=Florida&client=${encodeURIComponent(apiKey)}`, "application/json"));
   const ids = (locs?.data ?? []).map((l: { id: number }) => l.id).join(",");
@@ -337,7 +337,10 @@ async function srcEdmtrain(apiKey: string): Promise<Item[]> {
   for (const e of j?.data ?? []) {
     const artists = (e.artistList ?? []).map((a: { name: string }) => a.name);
     const title = e.name || artists.join(", ") || "TBA";
-    const city = String(e.venue?.location ?? "").replace(/,\s*FL$/i, "") || null;
+    if (e.venue?.state && !/^(FL|Florida)$/i.test(String(e.venue.state))) continue;
+    const city = String(e.venue?.location ?? "").replace(/,\s*(FL|Florida)$/i, "") || null;
+    const st = String(e.startTime ?? "").match(/^(\d{1,2}):(\d{2})/);
+    const startLabel = st ? `${((+st[1] + 11) % 12) + 1}${st[2] === "00" ? "" : ":" + st[2]}${+st[1] < 12 ? "am" : "pm"}` : null;
     items.push({
       dedup_key: key(e.date, e.venue?.name ?? city, title),
       title,
@@ -346,8 +349,8 @@ async function srcEdmtrain(apiKey: string): Promise<Item[]> {
       city,
       region: regionFor(city),
       event_date: e.date,
-      start_label: e.startTime ?? null,
-      kind: e.festivalInd ? "festival" : (e.afterpartyInd || looksLikeAfters(title, e.startTime)) ? "afters" : "show",
+      start_label: startLabel,
+      kind: e.festivalInd ? "festival" : (e.afterpartyInd || looksLikeAfters(title, startLabel)) ? "afters" : "show",
       ticket_url: e.link ?? null,
       event_url: e.link ?? null,
       age: e.ages ?? null,
@@ -358,20 +361,23 @@ async function srcEdmtrain(apiKey: string): Promise<Item[]> {
 }
 
 // ---------- runner ----------
-const SOURCES: Record<string, { run: () => Promise<Item[]>; needsEnv?: string }> = {
+// API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
+// or, if set, from an Edge Function secret. Keys are never stored in the database.
+type Keys = Record<string, string | undefined>;
+const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string }> = {
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
-  ticketmaster: { run: () => srcTicketmaster(Deno.env.get("TICKETMASTER_API_KEY")!), needsEnv: "TICKETMASTER_API_KEY" },
-  edmtrain: { run: () => srcEdmtrain(Deno.env.get("EDMTRAIN_API_KEY")!), needsEnv: "EDMTRAIN_API_KEY" },
+  ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
+  edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!), needsKey: "EDMTRAIN_API_KEY" },
 };
 
-async function collect(force: boolean, only?: string | null) {
+async function collect(force: boolean, only: string | null, keys: Keys) {
   const { data: states } = await db.from("drop_source_state").select("*");
   const results: Record<string, unknown> = {};
   for (const st of states ?? []) {
     const src = SOURCES[st.source];
     if (!src || !st.enabled || (only && only !== st.source)) continue;
-    if (src.needsEnv && !Deno.env.get(src.needsEnv)) {
+    if (src.needsKey && !keys[src.needsKey]) {
       results[st.source] = "waiting for key";
       continue;
     }
@@ -384,7 +390,7 @@ async function collect(force: boolean, only?: string | null) {
     const t0 = Date.now();
     await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", st.source);
     try {
-      const items = await src.run();
+      const items = await src.run(keys);
       const hash = await sha(JSON.stringify(items.map((i) => [i.dedup_key, i.onsale_at, i.presale_at, i.ticket_url])));
       let added = 0;
       let status = "unchanged";
@@ -400,7 +406,7 @@ async function collect(force: boolean, only?: string | null) {
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status, found: items.length, new: added });
       results[st.source] = { status, found: items.length, new: added, ms: Date.now() - t0 };
     } catch (e) {
-      const msg = String((e as Error).message ?? e).slice(0, 500);
+      const msg = String((e as Error).message ?? e).replace(/(client|apikey)=[^&\s)]+/g, "$1=***").slice(0, 500);
       await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", st.source);
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "error", error: msg });
       results[st.source] = { status: "error", error: msg };
@@ -479,7 +485,11 @@ Deno.serve(async (req) => {
   const mode = url.searchParams.get("mode") ?? "collect";
   try {
     if (mode === "collect") {
-      const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"));
+      const keys: Keys = {
+        TICKETMASTER_API_KEY: req.headers.get("x-ticketmaster-key") || Deno.env.get("TICKETMASTER_API_KEY") || undefined,
+        EDMTRAIN_API_KEY: req.headers.get("x-edmtrain-key") || Deno.env.get("EDMTRAIN_API_KEY") || undefined,
+      };
+      const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
       return Response.json({ ok: true, mode, results: res });
     }
     if (mode === "digest") {
