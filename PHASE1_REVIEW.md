@@ -5,7 +5,7 @@ What Phase 1 built, what was checked against public sources, and what still need
 ## Built
 
 - Full directory tree from DESIGN.md §3. Later-phase files hold a one-line `Phase N placeholder` comment. `web/package.json` and `web/vite.config.ts` are created in Phase 4.
-- `supabase/migrations/001_initial_schema.sql`, `supabase/seed.sql`. Both applied cleanly to a local Postgres 16 + pgvector with Supabase-style roles; the seed was run twice to confirm it's idempotent. RLS was exercised with three test users (Joel, Kayla, a stranger) and the anon role.
+- `supabase/migrations/001_initial_schema.sql`, `supabase/seed.sql`. Both applied cleanly to a local Postgres 16 + pgvector with Supabase-style roles; the seed was run twice to confirm it's idempotent. RLS was exercised with three test users (John, Kayla, a stranger) and the anon role.
 - `.mcp.json`, `.env.example`, `.gitignore`, `CLAUDE.md`, five `.claude/commands/*.md`, `docs/LIVE_ARTIFACT_PROMPT.md`.
 - Brand assets in `web/public/assets/` plus favicons/touch icons in `web/public/`.
 
@@ -15,7 +15,7 @@ What Phase 1 built, what was checked against public sources, and what still need
 | --- | --- | --- |
 | `profile-avatar.jpg` | 11006 | Bucket hat under neon arches, 2048×2048 |
 | `logo-mark.jpg` | 11007 | Neon cassette mark, 2048×2048 |
-| `hero-banner.jpg` | 11012 | Crowd/lasers left, Joel right, 2752×1536 (~16:9) |
+| `hero-banner.jpg` | 11012 | Crowd/lasers left, John right, 2752×1536 (~16:9) |
 | `partner-portrait.jpg` | 11013 | Collared shirt, 1856×2304 (4:5) |
 | `kandi-culture-accent.jpg` | 11011 | Kandi under stage lights, 2400×1792 (4:3) |
 | `story-template-bg.jpg` | 11010 | Laser/topo, 1536×2752 (9:16) |

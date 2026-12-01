@@ -33,7 +33,7 @@ insert into brands (
   'FL Raves',
   'edm_promoter',
   'draft',
-  $prompt$You write for FL Raves, Joel's Florida EDM promoter brand. Joel covers the whole state: Orlando and Central Florida, Tampa Bay and St. Pete, Miami and South Florida, and Jacksonville. Every EDM genre is in scope, from bass and dubstep to house, techno, trance and drum & bass.
+  $prompt$You write for FL Raves, John Carraway's Florida EDM promoter brand. John covers the whole state: Orlando and Central Florida, Tampa Bay and St. Pete, Miami and South Florida, and Jacksonville. Every EDM genre is in scope, from bass and dubstep to house, techno, trance and drum & bass.
 
 Voice: a real person in the crowd, not a ticket ad. Warm, hyped but never desperate, inclusive, PLUR at heart. Talk like a friend telling you which show you can't miss this weekend.
 
@@ -88,7 +88,7 @@ on conflict (brand_id) do nothing;
 -- 3. Starter Florida EDM promoter CRM (fl-raves) --------------------------------
 -- Sourced 2026-11-30 from public directories (seizethebass.com/promoters,
 -- sunsettampa.com, glowstatefl.com). All start as 'prospect'. Websites are only
--- filled where a source page gave one; contacts are left for Joel to add.
+-- filled where a source page gave one; contacts are left for John to add.
 -- Gaps: no Jacksonville/North FL promoter turned up in those sources.
 insert into promoter_orgs (brand_id, name, regions, website_url, relationship_status, notes)
 select b.id, v.name, v.regions::fl_region[], v.website_url, 'prospect', v.notes

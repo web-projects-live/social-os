@@ -3,7 +3,7 @@
 > **Target Builder:** Claude Code (CLI / Web)  
 > **Architecture Style:** **RobinReach-First Hybrid** — RobinReach Tier 2 (Bloom) owns the visual calendar, media library, live post previews, and native publishing UI for both household members, while `social-os` acts as the intelligent backend brain, Dual-Brand Voice RAG, Florida EDM radar/portfolio, Radiate digest bridge, and configurable ChatOps/Alert layer.  
 > **Household Brands:**  
-> 1. **`fl-raves` (Joel — Florida EDM Promoter OS):** Statewide (Orlando, Tampa/St. Pete, Miami/South FL, Jacksonville; all EDM genres), driven primarily by Joel's **personal Claude subscription** (Claude Code + Bookmarked Live MCP Artifact, $0 Anthropic API cost) with a lightweight mobile admin fallback on GitHub Pages.  
+> 1. **`fl-raves` (John Carraway — Florida EDM Promoter OS):** Statewide (Orlando, Tampa/St. Pete, Miami/South FL, Jacksonville; all EDM genres), driven primarily by John's **personal Claude subscription** (Claude Code + Bookmarked Live MCP Artifact, $0 Anthropic API cost) with a lightweight mobile admin fallback on GitHub Pages.  
 > 2. **`author-brand` (Kayla — Fantasy Author Studio):** 100% autonomous via **Gemini API** (`gemini-3.5-flash-lite` default / `gemini-3.8-flash` optional) + Supabase Edge Functions + RobinReach native UI + a simple bookmarkable Settings/Inputs page on GitHub Pages—zero dependency on waiting for Claude.
 
 ---
@@ -18,7 +18,7 @@ Both brands share the exact same closed-loop learning pipeline (strictly isolate
    * For `author-brand`, the nightly pipeline or web trigger retrieves Kayla's top matching fantasy lore/chapter excerpts (`knowledge_chunks`) + past edit rules (`voice_memory`), calls Gemini to write a fresh variation, and pushes it straight to RobinReach as a **Draft** (or **Scheduled** if she enables auto-schedule).
    * In both cases, Supabase stores `original_ai_caption` alongside `robinreach_post_id` in `draft_lineage`.
 2. **Native Editing & Publishing in RobinReach:**
-   * Both Joel and Kayla use RobinReach's polished web/mobile app to preview media, tweak captions in their own words, and schedule/publish.
+   * Both John and Kayla use RobinReach's polished web/mobile app to preview media, tweak captions in their own words, and schedule/publish.
 3. **Automatic Webhook Edit-Diff Learning (`post.published`):**
    * When RobinReach publishes a post, it sends a signed `post.published` webhook to Supabase (`robinreach-webhook`).
    * The Edge Function fetches the final published text, looks up `original_ai_caption` by `robinreach_post_id`, and computes a normalized edit-distance ratio (`diff_ratio`).
@@ -27,7 +27,7 @@ Both brands share the exact same closed-loop learning pipeline (strictly isolate
      * Embeds the summary (`platform + category + style_rule`) using **`gemini-embedding-001`** (`outputDimensionality: 768`) and inserts it into `voice_memory` (`vector(768)`).
      * When a style pattern reaches `reinforcement_count >= 2`, flags it `ready_for_robinreach_sync = true` so Claude MCP (or an automated job) can push it into RobinReach's native `style_save_feedback`—teaching RobinReach's built-in composer too!
 4. **Cold-Start Calibration (Zero Prior Social Posts Required):**
-   * Inside `/#/settings`, Kayla (or Joel) can upload 2–3 book chapters/blurbs/notes into `knowledge_chunks` **and** run a 5-card **Voice Swipe Calibration** (approve, tweak, or reject 5 tone samples) to seed initial `voice_memory` vectors on Day 1.
+   * Inside `/#/settings`, Kayla (or John) can upload 2–3 book chapters/blurbs/notes into `knowledge_chunks` **and** run a 5-card **Voice Swipe Calibration** (approve, tweak, or reject 5 tone samples) to seed initial `voice_memory` vectors on Day 1.
 
 ### B. Safe Radiate Integration (Zero Private API / Zero Ban Risk)
 Radiate (`com.radiateandroid`) has no public API and protects its escrow ticket marketplace aggressively. Do **not** reverse-engineer or call undocumented private Radiate endpoints. Instead, use two safe, ban-free bridges:
@@ -40,7 +40,7 @@ Radiate (`com.radiateandroid`) has no public API and protects its escrow ticket 
 
 ```text
 +------------------------------------------------------------------------------+
-|  JOEL'S PERSONAL CLAUDE WORKSPACE ($0 Anthropic API Cost)                    |
+|  JOHN CARRAWAY'S PERSONAL CLAUDE WORKSPACE ($0 Anthropic API Cost)                    |
 |  - Claude Code CLI: /batch-draft, /triage-dms, /setup-autodm, /radiate-digest|
 |  - Claude.ai Private Live MCP Artifact ("FL Raves Mission Control")          |
 |  Direct Streamable HTTP MCP -> Supabase MCP  +  RobinReach MCP (106 tools)   |
@@ -69,7 +69,7 @@ Radiate (`com.radiateandroid`) has no public API and protects its escrow ticket 
 |                  & Verified Promo Stats  |  |   - 365d FL EDM ingest         |
 |  /#/links/:s  -> Brand Link-in-Bio Hub   |  |   - Event & Book journeys      |
 |  /#/settings  -> Self-Service Portal     |  |   - T+1 Auto-DM slot recycler  |
-|                  (Kayla & Joel):         |  |   - Evergreen picker -> RR     |
+|                  (Kayla & John):         |  |   - Evergreen picker -> RR     |
 |                  - Sync RobinReach       |  |   - Radiate 24h digest         |
 |                  - Alert / ntfy / Bot UI |  |  alert-tick.yml (hourly):      |
 |                  - Books, Lore & Seeds   |  |   - Calls alert-dispatcher EF  |
@@ -97,7 +97,7 @@ social-os/
 │       ├── weekly-roundup.md               # /weekly-roundup -> Statewide FL EDM roundup
 │       └── radiate-digest.md               # /radiate-digest -> Summarize 24h Radiate chatter
 ├── docs/
-│   └── LIVE_ARTIFACT_PROMPT.md             # Prompt for Joel's private Claude.ai Mission Control
+│   └── LIVE_ARTIFACT_PROMPT.md             # Prompt for John's private Claude.ai Mission Control
 ├── .github/
 │   └── workflows/
 │       ├── nightly-sync.yml                # 365d ingest, journeys, evergreen, T+1 cleanup, Radiate
@@ -290,7 +290,7 @@ create table voice_memory (
 create index idx_voice_memory_hnsw on voice_memory using hnsw (embedding vector_cosine_ops);
 create index idx_voice_memory_brand on voice_memory(brand_id, is_active);
 
--- 6. Brand Knowledge / Lore Chunks (Kayla's Chapters/Blurbs + Joel's Venue/Show Notes)
+-- 6. Brand Knowledge / Lore Chunks (Kayla's Chapters/Blurbs + John's Venue/Show Notes)
 create table knowledge_chunks (
   id uuid primary key default uuid_generate_v4(),
   brand_id uuid not null references brands(id) on delete cascade,
@@ -675,13 +675,13 @@ Every brand chooses its own channel (`ntfy`, `telegram`, `discord`, `slack`, `em
   * Calls `GET /api/v1/brands`, `GET /api/v1/social_profiles`, `GET /api/v1/social_profiles/{id}/pinterest_boards` (for any Pinterest profile), and `GET /api/v1/comment_automations` (to show live `X / 10` Tier 2 slot usage).
 * **Safe Two-Step Draft Creation:**
   * Always calls `POST /api/v1/posts/validate` before `POST /api/v1/posts`.
-  * Defaults to creating posts with `status: "draft"` (`brands.robinreach_push_status`) so both Joel and Kayla review/schedule inside RobinReach's native UI.
+  * Defaults to creating posts with `status: "draft"` (`brands.robinreach_push_status`) so both John and Kayla review/schedule inside RobinReach's native UI.
 * **Signed Multi-Brand Webhook (`robinreach-webhook`):**
   * Single endpoint registered with `all_brands: true` for `post.published`, `post.partially_published`, `post.failed`, `comment.received`, `message.received`.
   * Strict HMAC-SHA256 verification on `t.<rawBody>` with 300-second replay window.
   * On `post.published`: updates `draft_lineage.final_published_caption` and immediately runs the **Edit-Diff Voice Learner** (`_shared/rag.ts`) when `diff_ratio >= 0.12`.
 * **Automatic Tier 2 Slot Recycling (`event_journey.py`):**
-  * Every night, deletes expired `fl-raves` Comment-to-DM automations where `event_date < today` (`T+1`) via `DELETE /api/v1/comment_automations/{id}` so Joel's expired show keywords never crowd out Kayla's permanent book reader-magnet keywords within Tier 2's 10-slot cap.
+  * Every night, deletes expired `fl-raves` Comment-to-DM automations where `event_date < today` (`T+1`) via `DELETE /api/v1/comment_automations/{id}` so John's expired show keywords never crowd out Kayla's permanent book reader-magnet keywords within Tier 2's 10-slot cap.
 
 ---
 
@@ -707,14 +707,14 @@ Every brand chooses its own channel (`ntfy`, `telegram`, `discord`, `slack`, `em
 ```
 
 ### B. Claude Code Slash Commands (`.claude/commands/`)
-1. **`/batch-draft`:** Fetches `fl-raves` rows in `draft_lineage` where `status = 'needs_claude_draft'`, retrieves top `voice_memory` rules + `knowledge_chunks` via Supabase MCP, drafts posts in Joel's evolving voice, pushes them to RobinReach as **Drafts** via RobinReach MCP, and records `original_ai_caption` + `robinreach_post_id` so Joel's final edits in RobinReach feed back into his Voice RAG. Also syncs any `voice_memory` rules with `reinforcement_count >= 2` and `synced_to_robinreach = false` into RobinReach's `style_save_feedback`.
-2. **`/triage-dms`:** Pulls unhandled `inbox_events` + RobinReach MCP `/comment_threads`, matches active Florida show promo codes from `events`, confirms replies with Joel, sends via MCP (within Meta's 24h window), and marks handled.
+1. **`/batch-draft`:** Fetches `fl-raves` rows in `draft_lineage` where `status = 'needs_claude_draft'`, retrieves top `voice_memory` rules + `knowledge_chunks` via Supabase MCP, drafts posts in John's evolving voice, pushes them to RobinReach as **Drafts** via RobinReach MCP, and records `original_ai_caption` + `robinreach_post_id` so John's final edits in RobinReach feed back into his Voice RAG. Also syncs any `voice_memory` rules with `reinforcement_count >= 2` and `synced_to_robinreach = false` into RobinReach's `style_save_feedback`.
+2. **`/triage-dms`:** Pulls unhandled `inbox_events` + RobinReach MCP `/comment_threads`, matches active Florida show promo codes from `events`, confirms replies with John, sends via MCP (within Meta's 24h window), and marks handled.
 3. **`/setup-autodm [event-or-book]`:** Checks Tier 2 `X/10` usage, creates Comment-to-DM funnel via RobinReach MCP, saves `robinreach_autodm_id` to Supabase.
 4. **`/weekly-roundup`:** Compiles next 10 days of FL EDM shows across `central_fl`, `tampa_bay`, `south_fl`, pushes carousel/Reel draft to RobinReach + creates a `manual_copy` FB Group roundup ready for 1-tap clipboard copy in `ntfy`/Telegram.
 5. **`/radiate-digest`:** Summarizes recent `radiate_feed` entries into afters/pop-ups, ticket demand leads, and meetups, and offers to convert detected afters into `events` rows.
 
 ### C. Claude.ai Private Live MCP Artifact (`docs/LIVE_ARTIFACT_PROMPT.md`)
-Copy-paste prompt to generate and bookmark Joel's private **Mission Control Live Artifact** inside Claude.ai (running live on his personal Claude subscription via Supabase + RobinReach MCP connectors): shows 365-day FL radar highlights, upcoming 7-day Event Journey tasks, Radiate digest alerts, `X/10` Auto-DM slot usage, Voice RAG learned rules count, and upcoming RobinReach drafts.
+Copy-paste prompt to generate and bookmark John's private **Mission Control Live Artifact** inside Claude.ai (running live on his personal Claude subscription via Supabase + RobinReach MCP connectors): shows 365-day FL radar highlights, upcoming 7-day Event Journey tasks, Radiate digest alerts, `X/10` Auto-DM slot usage, Voice RAG learned rules count, and upcoming RobinReach drafts.
 
 ---
 
@@ -724,7 +724,7 @@ Built with **Vite + React + TypeScript + Tailwind CSS + Lucide + `HashRouter`** 
 
 1. **Public FL Raves Media Kit (`/`):** Dark-neon portfolio powered strictly by `v_public_fl_portfolio_events` & `v_public_fl_portfolio_stats`. Regional filters (`All FL`, `Orlando`, `Tampa/St. Pete`, `Miami/South FL`), 1-click promo code copy, verified ticket/reach impact bar, completed case studies (linking to Taja clips), and printable Media Kit view.
 2. **Public Link Hub (`/#/links/:slug`):** Lightweight mobile Link-in-Bio page for either brand.
-3. **Self-Service Settings & Voice Portal (`/#/settings` — Kayla's & Joel's Bookmark):**
+3. **Self-Service Settings & Voice Portal (`/#/settings` — Kayla's & John's Bookmark):**
    * **RobinReach Sync:** Select brand, click **"Sync From RobinReach"**, toggle discovered platforms on/off, select Pinterest boards if connected, view live `X/10` Auto-DM meter.
    * **Alert & ChatOps Configurator:** Choose primary/secondary channel (`ntfy`, `Telegram`, `Discord`, `Slack`, `Email`, `None`), configure `ntfy` server URL/topic/priority or chat ID/email, cadence, local digest hour, Quiet Hours, per-event toggles, and **"Send Test Alert"** button.
    * **Voice RAG & Calibration:** Launch the **5-Card Swipe Calibration** (for zero-sample Day-1 start), inspect every style rule and anti-pattern learned from RobinReach edits, and toggle off/delete any rule that feels off.
@@ -733,7 +733,7 @@ Built with **Vite + React + TypeScript + Tailwind CSS + Lucide + `HashRouter`** 
    * **Books & Launches:** Add fantasy books (title, series, tropes, release date, buy links, reader magnet URL, DM keyword) to drive automatic launch milestones.
    * **Lore & Manuscript Uploader:** Paste/upload chapter excerpts, character sheets, or blurbs → automatically chunked & embedded via `gemini-embedding-001` into `knowledge_chunks`.
    * **Evergreen Seed Library:** Add quotes, tropes, reviews, and media URLs with cooldown days, pick dynamic RobinReach profiles, and click **"Send Fresh Draft to RobinReach Now"** anytime.
-5. **Lean FL Raves Mobile Admin (`/#/admin` — Joel's On-the-Go Fallback):**
+5. **Lean FL Raves Mobile Admin (`/#/admin` — John's On-the-Go Fallback):**
    * 365-Day FL Event Radar + **"Quick Add Flyer"** multimodal modal (upload Radiate screenshot or paste text), Event Journey promo-code/portfolio toggles, Promoter CRM, and 24-hour Radiate Digest viewer.
 
 ---

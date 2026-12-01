@@ -4,7 +4,7 @@ Household Social OS v2. Full spec: `DESIGN.md`. Phase 1 review notes: `PHASE1_RE
 
 Two brands share one Supabase backend, strictly isolated by `brand_id`:
 
-- **`fl-raves`** — Joel's Florida EDM promoter brand. Drafted mostly by Claude (`claude_queue`) through the slash commands below.
+- **`fl-raves`** — John Carraway's Florida EDM promoter brand. Drafted mostly by Claude (`claude_queue`) through the slash commands below.
 - **`author-brand`** — Kayla's fantasy author studio. Fully autonomous via Gemini (`gemini_auto`); Claude Code normally does not touch it.
 
 ## Architecture rules (non-negotiable)
@@ -27,14 +27,14 @@ Gemini model IDs are rows in `gemini_models`, not code constants. Read the enabl
 
 Put both variables in `.env` (gitignored). Never print or commit the key.
 
-## Working with Joel's accounts — always
+## Working with John's accounts — always
 
-- **Drafts only.** Never publish, schedule, or delete a RobinReach post without Joel saying so in this session.
-- **DM and comment replies go out only after Joel approves the exact text.** Meta's 24-hour reply window applies.
-- **Creating or deleting a Comment-to-DM automation needs Joel's yes.** Bloom allows 10; show current usage first.
+- **Drafts only.** Never publish, schedule, or delete a RobinReach post without John saying so in this session.
+- **DM and comment replies go out only after John approves the exact text.** Meta's 24-hour reply window applies.
+- **Creating or deleting a Comment-to-DM automation needs John's yes.** Bloom allows 10; show current usage first.
 - **Schema changes go through new migration files**, never ad-hoc SQL against the live project. Reading via Supabase MCP is fine; writes are limited to the rows a command describes.
 - **Never invent event facts** (lineups, dates, venues, prices, promo codes, "sold out"). If a field is empty, leave it out of the copy.
-- **Promoter relationships are Joel's.** Draft pitches; never send them.
+- **Promoter relationships are John's.** Draft pitches; never send them.
 
 ## FL Raves voice (summary)
 
@@ -45,7 +45,7 @@ Friend-in-the-crowd, hyped but never desperate, PLUR, statewide (Orlando, Tampa 
 | Command | Does |
 | --- | --- |
 | `/batch-draft` | Drafts queued fl-raves posts with Voice RAG, pushes them to RobinReach as drafts, syncs reinforced rules to `style_save_feedback`. |
-| `/triage-dms` | Lists unhandled DMs/comments, proposes replies with matching promo codes, sends only what Joel approves. |
+| `/triage-dms` | Lists unhandled DMs/comments, proposes replies with matching promo codes, sends only what John approves. |
 | `/setup-autodm` | Sets up a Comment-to-DM funnel for an event or book after checking slot usage. |
 | `/weekly-roundup` | Next-10-days FL EDM roundup → RobinReach draft + manual-copy FB Group text. |
 | `/radiate-digest` | Summarizes recent Radiate chatter; offers to turn detected afters into events. |

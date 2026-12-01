@@ -201,7 +201,7 @@ create table sales_reports (
   commission_usd numeric(10,2),
   comps int,
   evidence_path text,                   -- Supabase Storage path, private bucket
-  extracted_by text,                    -- 'gemini_ocr' | 'joel'
+  extracted_by text,                    -- 'gemini_ocr' | 'john'
   notes text,
   created_at timestamptz not null default now()
 );
@@ -221,8 +221,8 @@ alter table events add column ends_at timestamptz;       -- afters often end nex
 alter table events add column slug text unique;          -- for /e/:slug
 alter table events add column show_on_hub boolean not null default false;
 alter table events add column crew_going boolean not null default false;  -- "the crew is going to this one"
-alter table events add column source_kind text not null default 'joel'
-  check (source_kind in ('joel', 'flyer', 'promoter_page', 'edmtrain', 'ticketmaster', 'nineteen_hz', 'radiate'));
+alter table events add column source_kind text not null default 'john'
+  check (source_kind in ('john', 'flyer', 'promoter_page', 'edmtrain', 'ticketmaster', 'nineteen_hz', 'radiate'));
 alter table events add column source_url text;           -- where John found it (promoter page etc.)
 ```
 
