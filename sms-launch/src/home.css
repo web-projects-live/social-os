@@ -72,9 +72,6 @@ section{position:relative;padding:72px 0}
 .photo-wide{margin:0;border-radius:var(--r);overflow:hidden;position:relative;box-shadow:0 30px 60px -30px rgba(59,232,255,.45)}
 .photo-wide::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}
 .john-copy p{color:#D3D9F5}
-.story{position:relative;margin:0 auto;width:min(78vw,320px);aspect-ratio:640/1147;border-radius:22px;overflow:hidden;background:#000}
-.story-photo{position:absolute;left:7%;right:7%;top:15%;width:86%;height:70%;object-fit:cover;object-position:50% 22%;border-radius:6px}
-.story-frame{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none;animation:glow 4s ease-in-out infinite alternate}
 
 /* join form */
 .join{background:radial-gradient(ellipse at 50% 0,rgba(122,162,255,.14),transparent 60%)}
@@ -192,8 +189,7 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px}
 }
 @media (min-width:900px){
   section{padding:96px 0}
-  .john-grid{grid-template-columns:1.15fr 1fr .8fr;gap:36px}
-  .story{width:100%}
+  .john-grid{grid-template-columns:1.15fr 1fr;gap:48px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
