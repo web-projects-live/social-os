@@ -10,7 +10,7 @@ h2{font-size:1.15rem;margin:1.6em 0 .4em;color:var(--cyan)}
 a{color:var(--cyan)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
 label{display:block;margin:14px 0 6px;font-weight:600}
-input[type=tel],input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0A0E17;color:var(--text);font-size:16px}
+input[type=tel],input[type=text],input[type=email]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0A0E17;color:var(--text);font-size:16px}
 fieldset{border:0;padding:0;margin:14px 0 0}
 legend{font-weight:600;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}

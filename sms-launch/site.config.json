@@ -1,6 +1,6 @@
 {
-  "_note": "Brand set Dec 1, 2026 (Every Drop, @everydroplive, everydroplive.com). Public contact john@everydroplive.com (Porkbun forward to the promoter Gmail). SMS_OPTIN_ENDPOINT stays empty until Twilio + the Supabase public-api function are live; while it's empty, build.mjs publishes src/_text-soon.html as text.html (no form). `node build.mjs` writes dist/; `--preview` writes dist-preview/ for review only.",
-  "BRAND_NAME": "Every Drop",
+  "_note": "Brand set Dec 1, 2026 (everydrop, @everydroplive, everydroplive.com). Public contact john@everydroplive.com (Porkbun forward to the promoter Gmail). SMS_OPTIN_ENDPOINT stays empty until Twilio + the Supabase public-api function are live; while it's empty, build.mjs publishes src/_text-soon.html as text.html (no form). `node build.mjs` writes dist/; `--preview` writes dist-preview/ for review only. Crew signup (Dec 1): index.html form inserts into Supabase table public.crew_signups (anon insert-only, RLS) using the publishable key; no texts are sent.",
+  "BRAND_NAME": "everydrop",
   "OPERATOR_NAME": "John Carraway",
   "SUPPORT_EMAIL": "john@everydroplive.com",
   "INSTAGRAM_HANDLE": "@everydroplive",
@@ -9,5 +9,7 @@
   "SITE_URL": "https://everydroplive.com",
   "TIKTOK_URL": "https://www.tiktok.com/@everydroplive",
   "INSTAGRAM_URL": "https://www.instagram.com/everydroplive/",
-  "FACEBOOK_URL": "https://www.facebook.com/profile.php?id=61596812142897"
+  "FACEBOOK_URL": "https://www.facebook.com/profile.php?id=61596812142897",
+  "SUPABASE_URL": "https://zskqjwwcyczezouglzmi.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx"
 }
