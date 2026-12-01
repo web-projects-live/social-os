@@ -1,12 +1,13 @@
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:700;font-display:swap;src:url(img/montserrat-700.woff2) format("woff2")}
 :root{--bg:#05071C;--bg2:#0A0D2B;--card:rgba(14,18,52,.72);--line:rgba(120,200,255,.16);--cyan:#3BE8FF;--blue:#7AA2FF;--pink:#F042D6;--text:#EEF1FF;--muted:#A3ACD1;--green:#5CFFB0;--grad:linear-gradient(100deg,var(--cyan),var(--blue) 50%,var(--pink));--r:20px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden}
 img{max-width:100%;height:auto;display:block}
 a{color:var(--cyan)}
-h1,h2,h3{line-height:1.08;letter-spacing:-.025em;margin:0}
-h2{font-size:clamp(1.9rem,6vw,3rem);font-weight:850;margin:.15em 0 .5em}
-h3{font-size:1.2rem;font-weight:750;margin:.3em 0 .35em}
+h1,h2,h3{font-family:"Montserrat",ui-sans-serif,system-ui,sans-serif;font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(1.8rem,6vw,2.9rem);margin:.15em 0 .5em}
+h3{font-size:1.15rem;margin:.3em 0 .35em}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 .narrow{max-width:680px}
 .kicker{display:inline-block;margin:0;font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -14,6 +15,7 @@ h3{font-size:1.2rem;font-weight:750;margin:.3em 0 .35em}
 section{position:relative;padding:72px 0}
 
 /* buttons */
+.btn,.card button[type=submit],.kicker{font-family:"Montserrat",ui-sans-serif,system-ui,sans-serif}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 26px;border-radius:999px;border:0;background:var(--grad);background-size:200% 100%;color:#06071A;font-weight:850;font-size:1rem;text-decoration:none;cursor:pointer;box-shadow:0 10px 30px -10px rgba(240,66,214,.6),0 0 0 1px rgba(255,255,255,.08) inset;transition:transform .2s,box-shadow .2s,background-position .5s}
 .btn:hover{transform:translateY(-2px);background-position:100% 0;box-shadow:0 16px 40px -12px rgba(59,232,255,.7)}
 .btn:active{transform:translateY(0) scale(.98)}
@@ -37,9 +39,12 @@ section{position:relative;padding:72px 0}
 .ring{position:absolute;left:50%;top:62%;width:60%;aspect-ratio:1;border-radius:50%;border:2px solid var(--cyan);transform:translate(-50%,-50%) scale(.2);opacity:0;animation:ripple 3.6s cubic-bezier(.2,.6,.3,1) infinite}
 .ring.r2{animation-delay:1.2s;border-color:var(--blue)}
 .ring.r3{animation-delay:2.4s;border-color:var(--pink)}
-.hero h1{font-size:clamp(2.5rem,10.5vw,5.4rem);font-weight:900}
-.hero h1 span{display:inline-block}
-.hero h1 .grad{background-size:200% 100%;animation:shimmer 6s linear infinite}
+.hero h1{font-size:clamp(2.6rem,11.5vw,5.6rem);line-height:1.02}
+.hero h1>span{display:block}
+.hero .l1,.hero .l2{animation:slideIn .8s cubic-bezier(.2,.8,.2,1) both}
+.hero .l2{animation-delay:.18s}
+.hero .l3{white-space:nowrap;margin-top:.04em}
+.hero .l3 span{display:inline-block;color:var(--c);text-shadow:0 0 28px color-mix(in srgb,var(--c) 55%,transparent);animation:dropIn .7s cubic-bezier(.3,1.6,.5,1) both,hop 4.8s ease-in-out infinite;animation-delay:calc(.55s + var(--i)*70ms),calc(2.4s + var(--i)*80ms)}
 .lede{font-size:clamp(1.02rem,3.6vw,1.22rem);color:#D3D9F5;max-width:560px;margin:18px auto 30px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 .scroll-cue{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:26px;height:42px;border-radius:14px;border:2px solid rgba(238,241,255,.35)}
@@ -48,7 +53,7 @@ section{position:relative;padding:72px 0}
 /* marquee */
 .marquee{overflow:hidden;border-block:1px solid var(--line);background:linear-gradient(90deg,rgba(59,232,255,.06),rgba(240,66,214,.06));padding:16px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .track{display:flex;align-items:center;gap:22px;width:max-content;animation:scroll 38s linear infinite}
-.track span{font-weight:850;font-size:1.15rem;letter-spacing:.02em;white-space:nowrap;text-transform:uppercase}
+.track span{font-family:"Montserrat",ui-sans-serif,system-ui,sans-serif;font-weight:700;font-size:1.15rem;letter-spacing:.02em;white-space:nowrap;text-transform:uppercase}
 .track span:nth-of-type(3n+1){color:var(--cyan)}.track span:nth-of-type(3n+2){color:var(--text)}.track span:nth-of-type(3n){color:var(--pink)}
 .track i{width:8px;height:8px;border-radius:50%;background:var(--grad);flex:none}
 
@@ -125,6 +130,9 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes ripple{0%{transform:translate(-50%,-50%) scale(.2);opacity:.9}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
 @keyframes shimmer{to{background-position:-200% 0}}
+@keyframes slideIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes dropIn{0%{opacity:0;transform:translateY(-1.4em) scale(.6)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes hop{0%,12%,100%{transform:none}5%{transform:translateY(-.14em) scale(1.06)}}
 @keyframes scroll{to{transform:translateX(-50%)}}
 @keyframes cue{0%{transform:translateY(0);opacity:1}70%{transform:translateY(14px);opacity:0}100%{opacity:0}}
 @keyframes glow{from{opacity:.85}to{opacity:1;filter:saturate(1.3)}}
