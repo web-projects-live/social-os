@@ -30,7 +30,7 @@ Starting point (Nov 30): no brand social accounts yet, no promoter links or code
 | 10 | Gemini billing before manuscript text | §13, §14 |
 | 11 | Link hub is the front door; real paths; image work | §6 |
 | 12 | Automation serves what only John has (recaps) | §5, §11 |
-| 13 | Text the crew (John's request, Nov 30): opt-in SMS by interest on his Twilio account, replies into his daily digest | §4A (primary channel), Phase 2a |
+| 13 | Text the crew (John's request, Nov 30): opt-in SMS by interest on his Twilio account, replies into his daily digest, urgent ones forwarded, and he texts people back one-to-one from the same number | §4A (primary channel), Phase 2a |
 
 **Channel decision:** texting is the primary way to reach the crew, because shows and afters are time-sensitive and John asked for it. Email stays in the data model as an optional field and a later weekly-roundup channel, but nothing in v1 depends on it (email also needs a domain). Instagram group chats and a broadcast channel are planned separately; v3 only keeps a hook for them (`crew_chats`, §4A.6).
 
@@ -418,9 +418,20 @@ create table sms_messages (
   status text,                                -- Twilio delivery status
   error_code text,
   digested boolean not null default false,
+  urgent boolean not null default false,      -- inbound: forwarded to John right away (§4A.8)
+  handled_at timestamptz,                     -- inbound: John replied or marked done
+  reply_to_id bigint references sms_messages(id),  -- out 'reply': the inbound it answers
+  sent_via text check (sent_via in ('admin', 'telegram', 'sms_relay', 'job')),
+  scheduled_for timestamptz,                  -- out 'reply' held for the send window
   created_at timestamptz not null default now()
 );
 create index on sms_messages (brand_id, direction, digested, created_at);
+create index on sms_messages (subscriber_id, created_at desc);
+
+-- brands gains (owner-only settings, never in a public view):
+--   owner_phones text[]            E.164 numbers that get urgent forwards and may relay replies
+--   forward_urgent boolean default true
+--   reply_signature text           e.g. 'John @ {BRAND_NAME}', prefixed to every one-to-one reply
 ```
 
 Retention: keep `sms_consent_events` for at least 5 years after a subscriber opts out (TCPA claims can be brought years later). Delete inbound message bodies 90 days after they're digested. RLS: members read; writes through Edge Functions only (service role).
@@ -433,7 +444,7 @@ Retention: keep `sms_consent_events` for at least 5 years after a subscriber opt
 4. **Opt-out:** STOP, STOPALL, QUIT, END, REVOKE, OPT-OUT, OPT OUT, OPTOUT, CANCEL, UNSUBSCRIBE (case-insensitive, whole message) → `opted_out` immediately, `opt_out` event, one confirmation with no marketing. Twilio Advanced Opt-Out should be enabled on the Messaging Service with the same keywords so Twilio also blocks sends; our send path checks status regardless.
 5. **HELP / INFO:** "{BRAND_NAME} texts: FL shows & afters. Support: {contact}. Up to 8 msgs/mo. Msg & data rates may apply. Reply STOP to opt out."
 6. **Campaigns:** John (or `/sms-draft` in Claude Code) drafts in `/admin`; the page shows the exact text, segment count and audience size; John taps Approve; the `jobs` function sends inside the window, throttled to the registered rate, skipping anyone not `active`, anyone already texted today, and anyone at the monthly cap. Each send links through `/go` for click counts.
-7. **Replies:** anything that isn't a keyword is stored as `inbound`, forwarded nowhere in real time, and listed in John's **daily digest at 10:00** in Telegram (name or last 4 digits, interests, message, linked event if obvious). John answers one-to-one from Telegram (`/reply <id> <text>`), which sends as `kind='reply'` (a response to that person's own message, not a campaign). `/inbox` shows undigested replies on demand.
+7. **Replies:** anything that isn't a keyword is stored as `inbound` and listed in John's **daily digest at 10:00** in Telegram (name or last 4 digits, interests, message, linked event if obvious). Urgent ones are also forwarded to him right away, and he can text people back one-to-one from the same Twilio number. See §4A.8.
 
 ### 4A.5 Consent disclosure (version `sms-consent-2026-12-01`)
 
@@ -463,9 +474,33 @@ The welcome text, `/confirm` page and event pages read from `crew_chats`. The In
 - `public-api` gains `sms_optin` (rate-limited per phone and per IP hash; validates US mobile format).
 - New Edge Function **`twilio-webhook`**: verifies `X-Twilio-Signature`, writes to `webhook_inbox`, handles keywords, inbound replies and delivery status callbacks.
 - `jobs` gains `sms_send` (campaign sender) and `sms_digest` (10:00 daily).
-- `telegram` gains `/inbox` and `/reply`.
+- `telegram` gains `/inbox`, `/reply` and swipe-reply on forwarded texts; `twilio-webhook` also does the urgent forward and the `#ref` relay from `owner_phones` (§4A.8).
 - Pages: `/text` (opt-in), `/terms`, `/privacy`, `/contact`. Static templates ready now in `/mnt/project-files/sms-launch/src/`; fill `site.config.json` and run `node build.mjs` to produce `dist/`. Do not publish until the brand name is picked.
 - Secrets: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (or an API key pair), `TWILIO_MESSAGING_SERVICE_SID`.
+
+### 4A.8 Two-way texting: replies in, John's personal replies out
+
+John's ask (Dec 1): subscribers text the Twilio number, it rolls up into his digest, and he can text them back personally. Everything goes through the one Twilio number, so each subscriber sees a single thread and John's own number stays private.
+
+**Inbound.**
+- Every non-keyword text is stored (`direction='in'`, `kind='inbound'`) and goes in the 10:00 digest, grouped by person, each with a one-tap reply.
+- **Urgent forward:** an inbound is marked `urgent` and forwarded at once (Telegram message, plus an SMS from the Twilio number to each `owner_phones` number if he wants it on his texts) when any of these hold: it arrives within 3 hours of a text we sent that person; it's the day of an event they RSVP'd to; or it reads as time-sensitive (an LLM or keyword check for "tonight", "now", "where", "ride", "lost", "help me", a question about a show today). Forwards carry the person's first name or last 4 digits, the message and a short ref like `#41`. A forward never goes back to the subscriber.
+- A real emergency text ("I need help", someone hurt) still only forwards to John; the welcome text and `/terms` say the line isn't monitored for emergencies and to call 911.
+
+**John's replies, three ways in (all send from the Twilio number as `kind='reply'`, prefixed with `reply_signature`):**
+1. **Telegram:** swipe-reply to the forwarded or digest message and type. The bot maps the Telegram message to the inbound and sends. `/reply 41 <text>` also works. Already in Phase 2a.
+2. **Dashboard inbox** `/admin/inbox`: one thread per subscriber (their texts, campaigns they got, his replies), a compose box that shows whether a send is allowed right now and why not, and "mark done".
+3. **Text relay:** John texts the Twilio number from an `owner_phones` number as `#41 your message`. The webhook relays it to subscriber 41 and confirms back ("Sent to Maya ...4321" or the reason it didn't send). Without a valid `#ref` it replies with how to use it and sends nothing. Limits because caller ID can be spoofed and a typo hits the wrong person: only to someone who texted in within the last 7 days, max 10 relays an hour, and every relayed send is echoed to Telegram.
+
+**Rules a personal reply still follows (checked in one `canSendReply()` used by all three):**
+- Never to anyone `opted_out` or not `active`; Twilio Advanced Opt-Out blocks it too.
+- Only inside **8:00 to 20:00 the subscriber's local time** (federal 8am to 9pm, Florida's 8am to 8pm). Outside it, the reply is held (`scheduled_for` = next 8:00) and John is told it's queued. Late-night questions about afters are what the Instagram crew chat is for; the welcome text says so.
+- At most 3 replies per person per 24 hours unless they've texted again since, matching Florida's 3-attempts rule.
+- A reply answers what they asked. Adding a ticket link or promo code for something they didn't ask about makes it a marketing text: it then counts toward the 1 a day and 8 a month caps and needs `/go` tracking. The compose box warns when a reply contains a link they didn't ask about.
+- Replies don't count toward the marketing caps; they're logged with `reply_to_id` so each is tied to the person's own message.
+- Whether an answer to a question they just texted is a "solicitation" under Florida's law is a question for the lawyer review; until then the design stays inside the window.
+
+**Build order:** Telegram swipe-reply first (it's already in Phase 2a and is where the forwards land), then the dashboard inbox in Phase 2, then the text relay last, because it is the only one that can be spoofed or misdirected.
 
 ---
 
@@ -630,9 +665,9 @@ Twilio won't approve the campaign without a live public opt-in page, Terms and P
 2. **Build:** static `/text`, `/terms`, `/privacy`, `/contact` pages built from `/mnt/project-files/sms-launch/` (`node build.mjs` → `dist/`) into `web/public/` (plain HTML so they ship before the React app), deploy Pages. The `/text` form posts to `public-api` `sms_optin`.
 3. **Build:** migration with `sms_*`, `crew_chats`, `webhook_inbox`, `job_runs` tables; `public-api` (`sms_optin` only); `twilio-webhook` (keywords, inbound, status). Twilio Messaging Service with Advanced Opt-Out keywords; number attached.
 4. **John registers** brand + campaign in Twilio using `sms-launch/twilio-registration-pack.md`. While in review, test with his own number only.
-5. **After approval:** `jobs` `sms_send` + `sms_digest`, Telegram `/inbox` `/reply`, `/admin` campaign approve screen.
+5. **After approval:** `jobs` `sms_send` + `sms_digest`, urgent forwards, Telegram `/inbox` `/reply` and swipe-reply, `/admin` campaign approve screen. The `/admin/inbox` thread view follows in Phase 2; the `#ref` text relay comes last (§4A.8).
 
-Done when: a stranger can opt in on `/text`, gets the confirm text, replies YES and becomes active; STOP (and each of the other opt-out words) flips them to opted out within a second and sends one confirmation; HELP returns the help text; a campaign can't send outside 10:00 to 19:30 local or twice in a day to the same person; replies appear in the 10:00 Telegram digest.
+Done when: a stranger can opt in on `/text`, gets the confirm text, replies YES and becomes active; STOP (and each of the other opt-out words) flips them to opted out within a second and sends one confirmation; HELP returns the help text; a campaign can't send outside 10:00 to 19:30 local or twice in a day to the same person; replies appear in the 10:00 Telegram digest; an urgent reply reaches John within a minute; John's swipe-reply arrives on the subscriber's phone from the Twilio number, and a reply to an opted-out number or outside 8:00 to 20:00 their time is refused or queued with the reason shown.
 
 ### Phase 2: Crew MVP (target about one week)
 
@@ -640,7 +675,7 @@ Build:
 - `002_group_first.sql` (§3), applied cleanly on a fresh DB after 001; seed updated (brand settings, slot quota, gates).
 - Edge Functions `public-api`, `telegram`, `ai-engine` (OCR + drafting), `robinreach-webhook` (record only, learning off), `jobs` (nightly, pre_show, weekly_roundup, heartbeat).
 - `_shared/publisher.ts` with both implementations.
-- Web: `/`, `/e/:slug`, `/go/:code`, `/join`, `/confirm`, `/unsubscribe`, `/admin` (events, go links + QR, RSVPs, fans, sales report entry, job health). Prerender + OG.
+- Web: `/`, `/e/:slug`, `/go/:code`, `/join`, `/confirm`, `/unsubscribe`, `/admin` (events, go links + QR, RSVPs, fans, sales report entry, job health, `/admin/inbox` text threads per §4A.8). Prerender + OG.
 - Crew emails through Resend (confirm; weekly roundup as an approved draft) with unsubscribe link and postal address.
 - Slash commands `/batch-draft` (no learning), `/weekly-roundup`, `/recap`, `/add-events`.
 - `deploy-pages.yml`; delete `nightly-sync.yml` and `alert-tick.yml`.
