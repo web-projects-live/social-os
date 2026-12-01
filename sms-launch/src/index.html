@@ -2,26 +2,92 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{BRAND_NAME}}</title>
-<meta name="description" content="{{BRAND_NAME}}: a live music crew based in Florida. Any beat. Any crowd. Every drop.">
-<meta property="og:title" content="{{BRAND_NAME}}">
-<meta property="og:description" content="Any beat. Any crowd. Every drop.">
-<meta property="og:url" content="{{SITE_URL}}">
-<link rel="stylesheet" href="sms.css">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{BRAND_NAME}} live: any beat, any crowd, every drop</title>
+<meta name="description" content="{{BRAND_NAME}} is a live music crew based in Florida. EDM, rock, hip-hop and anything with a beat and a crowd. Find the shows, go together, look out for each other.">
+<meta name="theme-color" content="#05071C">
+<link rel="canonical" href="{{SITE_URL}}/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{BRAND_NAME}}">
+<meta property="og:title" content="{{BRAND_NAME}} live">
+<meta property="og:description" content="Any beat. Any crowd. Every drop. Join the crew.">
+<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:image" content="{{SITE_URL}}/img/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{BRAND_NAME}} live logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{SITE_URL}}/img/og-image.jpg">
+<link rel="icon" href="favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" as="image" href="img/ripple-900.webp" imagesrcset="img/ripple-900.webp 900w, img/ripple-1600.webp 1600w" imagesizes="100vw">
+<link rel="stylesheet" href="home.css">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-<main>
-  <section class="hero">
-    <h1>{{BRAND_NAME}}</h1>
-    <p class="tag">Any beat. Any crowd. Every drop.</p>
-    <p>A crew of people who love live music: EDM, rock, hip-hop and anything with a beat and a crowd. We find the shows, meet up, go together and look out for each other.</p>
-  </section>
+<nav class="nav" aria-label="Main">
+  <a href="#top" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
+  <a href="#join" class="btn btn-sm">Join the crew</a>
+</nav>
 
-  <div class="card" id="join">
-    <h2 style="margin-top:0">Join the crew</h2>
-    <p>Get show picks, meetups and drops from {{OPERATOR_NAME}}. Tell us what you're into and where you go.</p>
+<header class="hero" id="top">
+  <img class="hero-bg" src="img/ripple-900.webp" srcset="img/ripple-900.webp 900w, img/ripple-1600.webp 1600w" sizes="100vw" alt="" width="1600" height="893" fetchpriority="high">
+  <div class="hero-inner">
+    <div class="mark-wrap" aria-hidden="true">
+      <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <img class="mark" src="img/mark-640.webp" alt="" width="320" height="320">
+    </div>
+    <h1><span>Any beat.</span> <span>Any crowd.</span> <span class="grad">Every drop.</span></h1>
+    <p class="lede">A Florida crew for people who live for live music. EDM, rock, hip-hop and anything with a beat and a crowd. We find the shows, go together and look out for each other.</p>
+    <div class="cta">
+      <a href="#join" class="btn">Join the crew</a>
+      <a href="{{INSTAGRAM_URL}}" class="btn btn-ghost" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg><span>{{INSTAGRAM_HANDLE}}</span></a>
+    </div>
+  </div>
+  <a href="#how" class="scroll-cue" aria-label="Scroll down"><span></span></a>
+</header>
+
+<div class="marquee" aria-label="Sounds we chase">
+  <div class="track"><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Big room</span><i aria-hidden="true"></i><span>Hip-hop</span><i aria-hidden="true"></i><span>Rock</span><i aria-hidden="true"></i><span>Metal</span><i aria-hidden="true"></i><span>Indie</span><i aria-hidden="true"></i><span>Pop</span><i aria-hidden="true"></i><span>Anything with a beat</span><i aria-hidden="true"></i><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Big room</span><i aria-hidden="true"></i><span>Hip-hop</span><i aria-hidden="true"></i><span>Rock</span><i aria-hidden="true"></i><span>Metal</span><i aria-hidden="true"></i><span>Indie</span><i aria-hidden="true"></i><span>Pop</span><i aria-hidden="true"></i><span>Anything with a beat</span><i aria-hidden="true"></i></div>
+</div>
+
+<section class="how" id="how">
+  <img class="how-bg" src="img/turntable-800.webp" srcset="img/turntable-800.webp 800w, img/turntable-1400.webp 1400w" sizes="100vw" alt="" width="1400" height="781" loading="lazy">
+  <div class="wrap">
+    <p class="kicker reveal">How it works</p>
+    <h2 class="reveal">Less scrolling. More dancing.</h2>
+    <div class="steps">
+      <article class="step reveal"><b>01</b><h3>Find the shows</h3><p>Show picks and drops across Florida, sorted by the sounds and cities you choose.</p></article>
+      <article class="step reveal"><b>02</b><h3>Go together</h3><p>Meetups before the gates open, so nobody has to roll solo unless they want to.</p></article>
+      <article class="step reveal"><b>03</b><h3>Look out for each other</h3><p>Water, a meeting spot and a crew that checks on you. That's the deal.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="john" id="john">
+  <div class="wrap john-grid">
+    <figure class="photo-wide reveal">
+      <img src="img/john-festival-800.webp" srcset="img/john-festival-800.webp 800w, img/john-festival-1400.webp 1400w" sizes="(min-width: 900px) 560px, 92vw" alt="John Carraway smiling at a festival at night, stage lights behind him" width="1400" height="781" loading="lazy">
+    </figure>
+    <div class="john-copy reveal">
+      <p class="kicker">Who's behind it</p>
+      <h2>Hey, I'm John Carraway.</h2>
+      <p>You'll find me at EDC Orlando, Factory Town and anywhere the bass hits right. {{BRAND_NAME}} is the crew I always wanted: good people, good music and someone to share the drop with.</p>
+      <p><a href="{{INSTAGRAM_URL}}" rel="noopener">Say hi on Instagram {{INSTAGRAM_HANDLE}}</a></p>
+    </div>
+    <figure class="story reveal" aria-label="John Carraway at a club">
+      <img class="story-photo" src="img/john-club-800.webp" alt="John Carraway in a club under neon lights" width="800" height="993" loading="lazy">
+      <img class="story-frame" src="img/story-frame-640.webp" alt="" width="640" height="1147" loading="lazy">
+    </figure>
+  </div>
+</section>
+
+<section class="join" id="join">
+  <div class="wrap narrow">
+    <p class="kicker reveal">Free to join</p>
+    <h2 class="reveal">Join the crew</h2>
+    <p class="reveal">Get show picks, meetups and drops from {{OPERATOR_NAME}}. Tell us what you're into and where you go.</p>
+    <div class="card reveal">
     <form id="crew-form" novalidate data-url="{{SUPABASE_URL}}" data-key="{{SUPABASE_PUBLISHABLE_KEY}}">
       <label for="cf-name">Name</label>
       <input type="text" id="cf-name" name="name" maxlength="80" autocomplete="name" required>
@@ -74,21 +140,31 @@
       <button type="submit" id="cf-submit">Join the crew</button>
       <p id="cf-msg" class="small" role="status" aria-live="polite"></p>
     </form>
-    <p class="small" style="margin-top:16px">Follow along too:</p>
-    <div class="links">
-      <a href="{{INSTAGRAM_URL}}" rel="noopener">Instagram {{INSTAGRAM_HANDLE}}</a>
-      <a href="{{TIKTOK_URL}}" rel="noopener">TikTok {{INSTAGRAM_HANDLE}}</a>
-      <a href="{{FACEBOOK_URL}}" rel="noopener">Facebook</a>
     </div>
   </div>
+</section>
 
-  <div class="card" style="margin-top:16px">
-    <h2 style="margin-top:0">Get in touch</h2>
-    <p>Promoters, venues, DJs and anyone who wants in: <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a></p>
+<section class="follow">
+  <div class="wrap narrow">
+    <h2 class="reveal">Follow along</h2>
+    <div class="socials reveal">
+      <a href="{{INSTAGRAM_URL}}" rel="noopener" class="social ig"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg><span><b>Instagram</b>{{INSTAGRAM_HANDLE}}</span></a>
+      <a href="{{TIKTOK_URL}}" rel="noopener" class="social tt"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 2h-3.3v13.2a2.9 2.9 0 1 1-2.1-2.8V9a6.2 6.2 0 1 0 5.4 6.2V8.6a7.6 7.6 0 0 0 4.4 1.4V6.7a4.4 4.4 0 0 1-4.4-4.7z"/></svg><span><b>TikTok</b>{{INSTAGRAM_HANDLE}}</span></a>
+      <a href="{{FACEBOOK_URL}}" rel="noopener" class="social fb"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.4h2.5l.4-2.9h-2.9V8.9c0-.8.3-1.4 1.5-1.4h1.5V4.9c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.1H8.1v2.9h2.5V21h2.9z"/></svg><span><b>Facebook</b>{{BRAND_NAME}}</span></a>
+    </div>
+    <div class="contact reveal">
+      <h2>Get in touch</h2>
+      <p>Promoters, venues, DJs and anyone who wants in:</p>
+      <a class="mail" href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>
+    </div>
   </div>
+</section>
 
-  <footer><a href="#join">Join the crew</a><a href="text.html">Text alerts</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
-</main>
+<footer class="foot">
+  <img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40" loading="lazy">
+  <nav aria-label="Footer"><a href="#join">Join the crew</a><a href="text.html">Text alerts</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></nav>
+  <p>&copy; 2026 {{BRAND_NAME}}. Any beat. Any crowd. Every drop.</p>
+</footer>
 <script>
 (function () {
   var f = document.getElementById('crew-form'); if (!f) return;
@@ -127,6 +203,16 @@
       say('That didn\'t go through. Try again, or email {{SUPPORT_EMAIL}}.');
     }).then(function () { btn.disabled = false; });
   });
+})();
+</script>
+<script>
+(function () {
+  var els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(function (e) { io.observe(e); });
+  var nav = document.querySelector('.nav');
+  addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
 })();
 </script>
 </body>

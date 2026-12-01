@@ -4,7 +4,7 @@
 // SMS_OPTIN_ENDPOINT is optional: while it's empty, src/_text-soon.html is published as text.html
 // (a "text alerts coming soon" page with no form), so no signup is ever silently dropped.
 // Files in src/ starting with "_" are never published under their own name.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, cpSync, rmSync, statSync } from 'node:fs';
 const cfg = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url)));
 if (!cfg.LAST_UPDATED) cfg.LAST_UPDATED = new Date().toISOString().slice(0, 10);
 const OPTIONAL = new Set(['SMS_OPTIN_ENDPOINT']);
@@ -23,6 +23,7 @@ for (const f of readdirSync(new URL('./src/', import.meta.url))) {
   else if (f.startsWith('_')) continue;
   else if (f === 'text.html' && !smsLive) continue;
   const src = new URL('./src/' + f, import.meta.url), out = new URL(outDir + name, import.meta.url);
+  if (statSync(src).isDirectory()) { cpSync(src, out, { recursive: true }); continue; }
   if (!f.endsWith('.html')) { copyFileSync(src, out); continue; }
   const html = readFileSync(src, 'utf8').replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in cfg ? esc(cfg[k]) : m));
   const left = html.match(/\{\{[A-Z_]+\}\}/g);
