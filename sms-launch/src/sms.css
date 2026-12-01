@@ -1,0 +1,32 @@
+:root{--bg:#07090F;--card:#0F1420;--line:rgba(0,240,255,.15);--cyan:#00F0FF;--magenta:#FF1E8E;--green:#39FF14;--text:#E8EEF7;--muted:#9AA6B8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+header img{width:44px;height:44px;border-radius:12px}
+header a{color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.02em}
+h1{font-size:1.6rem;line-height:1.2;margin:.2em 0 .4em}
+h2{font-size:1.15rem;margin:1.6em 0 .4em;color:var(--cyan)}
+a{color:var(--cyan)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+label{display:block;margin:14px 0 6px;font-weight:600}
+input[type=tel],input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0A0E17;color:var(--text);font-size:16px}
+fieldset{border:0;padding:0;margin:14px 0 0}
+legend{font-weight:600;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;padding:6px 10px;border:1px solid var(--line);border-radius:999px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.92rem;color:var(--muted);margin-top:18px}
+.consent input{margin-top:4px;flex:none}
+button{margin-top:18px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--cyan);color:#001015;font-weight:800;font-size:1rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.small{font-size:.85rem;color:var(--muted)}
+.ok{color:var(--green)}.err{color:var(--magenta)}
+footer{margin-top:32px;font-size:.85rem;color:var(--muted)}
+footer a{margin-right:12px}
+.hp{position:absolute;left:-10000px}
+.hero{padding:40px 0 8px}
+.hero h1{font-size:2.6rem;letter-spacing:-.01em;background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:1.2rem;color:var(--green);font-weight:700;margin:0 0 12px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.links a{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-weight:600}
+.soon{display:inline-block;font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#001015;background:var(--green);border-radius:999px;padding:3px 10px}

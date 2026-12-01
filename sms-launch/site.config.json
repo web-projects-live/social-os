@@ -1,0 +1,13 @@
+{
+  "_note": "Brand set Dec 1, 2026 (Every Drop, @everydroplive, everydroplive.com). Public contact john@everydroplive.com (Porkbun forward to the promoter Gmail). SMS_OPTIN_ENDPOINT stays empty until Twilio + the Supabase public-api function are live; while it's empty, build.mjs publishes src/_text-soon.html as text.html (no form). `node build.mjs` writes dist/; `--preview` writes dist-preview/ for review only.",
+  "BRAND_NAME": "Every Drop",
+  "OPERATOR_NAME": "John Carraway",
+  "SUPPORT_EMAIL": "john@everydroplive.com",
+  "INSTAGRAM_HANDLE": "@everydroplive",
+  "SMS_OPTIN_ENDPOINT": "",
+  "LAST_UPDATED": "",
+  "SITE_URL": "https://everydroplive.com",
+  "TIKTOK_URL": "https://www.tiktok.com/@everydroplive",
+  "INSTAGRAM_URL": "https://www.instagram.com/everydroplive/",
+  "FACEBOOK_URL": "https://www.facebook.com/profile.php?id=61596812142897"
+}

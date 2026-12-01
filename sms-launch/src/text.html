@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get {{BRAND_NAME}} texts</title>
+<meta name="description" content="Opt in to texts about Florida shows, festivals, afters and crew meetups from {{BRAND_NAME}}.">
+<link rel="stylesheet" href="sms.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<main>
+  <header><a href="./">{{BRAND_NAME}}</a></header>
+  <h1>Never miss a show or a crew afters</h1>
+  <p>Get a text when there's a Florida show, afters or crew meetup that matches what you're into. Pick your regions and vibes below.</p>
+
+  <form id="optin" class="card" novalidate>
+    <label for="phone">Mobile number (US)</label>
+    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 555-0123" required>
+
+    <label for="first_name">First name <span class="small">(optional)</span></label>
+    <input id="first_name" name="first_name" type="text" autocomplete="given-name" maxlength="40">
+
+    <fieldset>
+      <legend>Regions</legend>
+      <div class="chips">
+        <label><input type="checkbox" name="regions" value="central_fl"> Orlando / Central FL</label>
+        <label><input type="checkbox" name="regions" value="tampa_bay"> Tampa Bay</label>
+        <label><input type="checkbox" name="regions" value="south_fl"> South FL</label>
+        <label><input type="checkbox" name="regions" value="north_fl"> North FL / Jax</label>
+        <label><input type="checkbox" name="regions" value="panhandle"> Panhandle</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>What you want to hear about</legend>
+      <div class="chips">
+        <label><input type="checkbox" name="show_types" value="festivals"> Festivals</label>
+        <label><input type="checkbox" name="show_types" value="club_shows"> Club shows</label>
+        <label><input type="checkbox" name="show_types" value="afters"> Afters</label>
+        <label><input type="checkbox" name="show_types" value="crew_meetups"> Crew meetups</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sounds <span class="small">(optional)</span></legend>
+      <div class="chips">
+        <label><input type="checkbox" name="sounds" value="bass"> Bass / dubstep</label>
+        <label><input type="checkbox" name="sounds" value="house_techno"> House / techno</label>
+        <label><input type="checkbox" name="sounds" value="trance"> Trance</label>
+        <label><input type="checkbox" name="sounds" value="dnb"> Drum &amp; bass</label>
+        <label><input type="checkbox" name="sounds" value="melodic"> Melodic</label>
+        <label><input type="checkbox" name="sounds" value="rock_metal"> Rock / metal</label>
+        <label><input type="checkbox" name="sounds" value="hip_hop"> Hip-hop</label>
+        <label><input type="checkbox" name="sounds" value="anything"> Anything with a beat</label>
+      </div>
+    </fieldset>
+
+    <label class="consent"><input type="checkbox" id="age" name="is_18_plus" value="true"> I'm 18 or older.</label>
+
+    <label class="consent"><input type="checkbox" id="consent" name="consent" value="sms-consent-2026-12-01">
+      <span id="consent_text">Yes, text me about Florida shows, festivals, afters and crew meetups from {{BRAND_NAME}}. I agree to receive recurring automated marketing texts at the number above. Consent is not a condition of any purchase. Msg frequency varies, up to 8 msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out. See <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy</a>.</span>
+    </label>
+
+    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button id="submit" type="submit" disabled>Text me</button>
+    <p id="msg" class="small" role="status" aria-live="polite"></p>
+    <p class="small">You'll get one text asking you to reply YES to confirm. Nothing else is sent until you do.</p>
+  </form>
+
+  <footer><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
+</main>
+<script>
+// Endpoint of the public-api Edge Function (sms_optin action). Set at build time.
+const ENDPOINT = "{{SMS_OPTIN_ENDPOINT}}";
+const f = document.getElementById('optin');
+const btn = document.getElementById('submit');
+const msg = document.getElementById('msg');
+const consent = document.getElementById('consent');
+const age = document.getElementById('age');
+function sync(){ btn.disabled = !(consent.checked && age.checked); }
+consent.addEventListener('change', sync); age.addEventListener('change', sync);
+function toE164(v){ const d = v.replace(/\D/g,''); const n = d.length===11 && d[0]==='1' ? d.slice(1) : d; return /^[2-9]\d{9}$/.test(n) ? '+1'+n : null; }
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const phone = toE164(f.phone.value);
+  if (!phone) { msg.textContent = 'Enter a 10-digit US mobile number.'; msg.className='small err'; return; }
+  const pick = n => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
+  const body = {
+    action: 'sms_optin', phone, first_name: f.first_name.value.trim() || null,
+    regions: pick('regions'), show_types: pick('show_types'), sounds: pick('sounds'),
+    is_18_plus: age.checked, consent_version: consent.value,
+    consent_text: document.getElementById('consent_text').innerText,
+    page_url: location.href, website: f.website.value
+  };
+  btn.disabled = true; msg.textContent = 'Sending…'; msg.className = 'small';
+  try {
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status);
+    msg.textContent = 'Check your phone and reply YES to confirm.'; msg.className = 'small ok';
+    f.reset(); sync();
+  } catch (err) {
+    msg.textContent = "That didn't go through. Try again in a minute."; msg.className = 'small err'; sync();
+  }
+});
+</script>
+</body>
+</html>
