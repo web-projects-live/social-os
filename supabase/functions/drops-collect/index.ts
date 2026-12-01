@@ -3,6 +3,7 @@
 //
 //   POST/GET ?mode=collect          check every source that is due (each has its own interval)
 //   POST/GET ?mode=digest&save=1    build the digest of what changed since the last saved digest
+//                                   (saved to drop_digests; text comes back only with the private token)
 //
 // Called hourly by .github/workflows/drops.yml with the project's public anon key. Calling it
 // more often does nothing extra: each source is skipped until its interval has passed, with a
@@ -412,6 +413,9 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       results[st.source] = { status: "error", error: msg };
     }
   }
+  // Phone alerts that didn't match a show yet get another try against the fresh data.
+  const { data: rematched } = await db.rpc("phone_alerts_rematch");
+  results.phone_alerts_rematched = Number(rematched ?? 0);
   return results;
 }
 
@@ -473,11 +477,54 @@ async function digest(save: boolean, hours: number | null) {
     ? ["🔊 drops you need to know", "", ...pick.map(bLine).join("\n\n").split("\n"), "", "more drops every day 💧"].join("\n")
     : "";
 
-  // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
-  if (save && !hours && Date.parse(since) < Date.now() - 20 * 3600_000) {
-    await db.from("drop_digests").insert({ since, item_count: rows.length, digest_text: digestText, broadcast_text: broadcastText || "(nothing new)" });
+  // Phone alerts (EDMTrain / Radiate notifications) received since the last digest.
+  const { data: alertRows } = await db.from("phone_alerts")
+    .select("app, title, body, status, received_at, drops(title, venue, city, event_date, end_date, ticket_url, event_url)")
+    .gte("received_at", since).order("received_at", { ascending: true }).limit(50);
+  const alerts = (alertRows ?? []) as { app: string; title: string | null; body: string | null; status: string; drops: Drop | null }[];
+  const alertLines = alerts.map((a) => a.drops
+    ? `- ${a.app}: ${when(a.drops)}: ${a.drops.title}${where(a.drops) ? ` @ ${where(a.drops)}` : ""}${link(a.drops) ? ` ${link(a.drops)}` : ""}`
+    : `- ${a.app} (not matched to a show yet): ${[a.title, a.body].filter(Boolean).join(" - ")}`);
+  const alertText = alertLines.length ? [`Phone alerts (${alertLines.length})`, ...alertLines].join("\n") : "";
+
+  // Busiest group chats over the last 7 days (chat names and message counts only).
+  const { data: actRows } = await db.from("chat_activity").select("app, chat_name, messages")
+    .gte("hour", new Date(Date.now() - 7 * 86400_000).toISOString()).limit(5000);
+  const tally = new Map<string, number>();
+  for (const r of (actRows ?? []) as { app: string; chat_name: string; messages: number }[]) {
+    const k = `${r.chat_name} (${r.app})`;
+    tally.set(k, (tally.get(k) ?? 0) + r.messages);
   }
-  return { since, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length, digest_text: digestText, broadcast_text: broadcastText };
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const chatsText = top.length ? ["Busiest group chats, last 7 days", ...top.map(([k, n]) => `- ${k}: ${n} messages`)].join("\n") : "";
+
+  // People worth a hey, from networking signals in group chats since the last digest.
+  const { data: leadRows } = await db.from("chat_leads").select("id, chat_name, sender, reason, about")
+    .order("created_at", { ascending: true }).limit(40);
+  const leads = (leadRows ?? []) as { id: number; chat_name: string; sender: string; reason: string; about: string | null }[];
+  const peopleText = leads.length
+    ? [`People to say hey to (${leads.length})`, ...leads.map((l) => `- ${l.sender} in ${l.chat_name} ${l.reason}${l.about ? ` (${l.about})` : ""}`)].join("\n")
+    : "";
+
+  const fullText = [digestText, alertText].filter(Boolean).join("\n\n");
+
+  // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
+  let saved = false;
+  if (save && !hours && Date.parse(since) < Date.now() - 20 * 3600_000) {
+    // The people lines live for one digest only: clear the previous one and the leads it carried.
+    await db.from("drop_digests").update({ people_text: null }).not("people_text", "is", null);
+    await db.from("drop_digests").insert({
+      since, item_count: rows.length, digest_text: fullText, broadcast_text: broadcastText || "(nothing new)",
+      alerts_count: alerts.length, chats_text: chatsText || null, people_text: peopleText || null,
+    });
+    if (leads.length) await db.from("chat_leads").delete().in("id", leads.map((l) => l.id));
+    saved = true;
+  }
+  return {
+    since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
+    alerts: alerts.length, leads: leads.length,
+    digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -495,6 +542,14 @@ Deno.serve(async (req) => {
     if (mode === "digest") {
       const h = url.searchParams.get("hours");
       const res = await digest(url.searchParams.get("save") === "1", h ? Math.min(+h, 24 * 14) : null);
+      // The anon key is public, so the text (chat names, people, alerts) is only returned to a
+      // caller holding the private notif_config token. Everyone else gets counts.
+      const { data: cfg } = await db.from("notif_config").select("token").eq("id", 1).maybeSingle();
+      const tok = req.headers.get("x-everydrop-token") ?? "";
+      if (!cfg?.token || tok !== cfg.token) {
+        const { digest_text: _d, broadcast_text: _b, chats_text: _c, people_text: _p, ...counts } = res;
+        return Response.json({ ok: true, mode, ...counts });
+      }
       return Response.json({ ok: true, mode, ...res });
     }
     return Response.json({ ok: false, error: "unknown mode" }, { status: 400 });

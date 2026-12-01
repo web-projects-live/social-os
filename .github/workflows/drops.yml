@@ -1,6 +1,6 @@
 # everydrop drop tracker.
 # Hourly: asks the drops-collect Edge Function to check every source that is due.
-# Daily 12:00 UTC (7am ET): saves the digest and prints it in the run log.
+# Daily 12:00 UTC (7am ET): saves the digest to Supabase (the log shows counts only).
 # All fetching and parsing happens in Supabase; this job is one curl call (~5 s of runner time).
 name: drops
 
@@ -50,11 +50,11 @@ jobs:
       - name: Digest
         if: github.event.schedule == '0 12 * * *' || inputs.mode == 'digest'
         run: |
+          # This repo is public, so its run logs are too: print counts only. The digest itself
+          # is saved to the drop_digests table in Supabase.
           curl -fsS --max-time 60 -X POST "$FN_URL?mode=digest&save=1" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' > digest.json
-          jq -r '.digest_text' digest.json
-          echo; echo "----- broadcast -----"
-          jq -r '.broadcast_text' digest.json
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' \
+            | jq -c '{saved, count, onsale, afters, announced, alerts, leads}'
 
       # GitHub pauses scheduled workflows after 60 days without repo activity.
       # Re-enabling this workflow once a day keeps the schedule alive.
