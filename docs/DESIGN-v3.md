@@ -431,7 +431,7 @@ create index on sms_messages (subscriber_id, created_at desc);
 -- brands gains (owner-only settings, never in a public view):
 --   owner_phones text[]            E.164 numbers that get urgent forwards and may relay replies
 --   forward_urgent boolean default true
---   reply_signature text           e.g. 'John @ {BRAND_NAME}', prefixed to every one-to-one reply
+--   reply_signature text           e.g. 'John @ Every Drop', prefixed to every one-to-one reply
 ```
 
 Retention: keep `sms_consent_events` for at least 5 years after a subscriber opts out (TCPA claims can be brought years later). Delete inbound message bodies 90 days after they're digested. RLS: members read; writes through Edge Functions only (service role).
@@ -439,18 +439,18 @@ Retention: keep `sms_consent_events` for at least 5 years after a subscriber opt
 ### 4A.4 Flows
 
 1. **Web opt-in** at `/text` (also linked from `/`, `/e/:slug`, QR codes): phone, first name (optional), interest checkboxes, 18+ checkbox, and a separate **unticked** consent checkbox with the full disclosure (§4A.5) and links to `/terms` and `/privacy`. Submitting creates a `pending` subscriber and a `web_optin` consent event, then sends the confirmation text.
-2. **Double opt-in:** "{BRAND_NAME}: Reply YES to confirm texts about FL shows & afters. Up to 8 msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to opt out." Reply YES (or START, Y, JOIN) → `active`, `confirm_yes` event, welcome text with the crew chat hook. No reply within 7 days → pending row deleted (consent event kept).
+2. **Double opt-in:** "Every Drop: Reply YES to confirm texts about FL shows & afters. Up to 8 msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to opt out." Reply YES (or START, Y, JOIN) → `active`, `confirm_yes` event, welcome text with the crew chat hook. No reply within 7 days → pending row deleted (consent event kept).
 3. **Keyword opt-in (later):** texting JOIN to the number starts the same confirm flow; shown on flyers/QR.
 4. **Opt-out:** STOP, STOPALL, QUIT, END, REVOKE, OPT-OUT, OPT OUT, OPTOUT, CANCEL, UNSUBSCRIBE (case-insensitive, whole message) → `opted_out` immediately, `opt_out` event, one confirmation with no marketing. Twilio Advanced Opt-Out should be enabled on the Messaging Service with the same keywords so Twilio also blocks sends; our send path checks status regardless.
-5. **HELP / INFO:** "{BRAND_NAME} texts: FL shows & afters. Support: {contact}. Up to 8 msgs/mo. Msg & data rates may apply. Reply STOP to opt out."
+5. **HELP / INFO:** "Every Drop texts: FL shows & afters. Support: {contact}. Up to 8 msgs/mo. Msg & data rates may apply. Reply STOP to opt out."
 6. **Campaigns:** John (or `/sms-draft` in Claude Code) drafts in `/admin`; the page shows the exact text, segment count and audience size; John taps Approve; the `jobs` function sends inside the window, throttled to the registered rate, skipping anyone not `active`, anyone already texted today, and anyone at the monthly cap. Each send links through `/go` for click counts.
 7. **Replies:** anything that isn't a keyword is stored as `inbound` and listed in John's **daily digest at 10:00** in Telegram (name or last 4 digits, interests, message, linked event if obvious). Urgent ones are also forwarded to him right away, and he can text people back one-to-one from the same Twilio number. See §4A.8.
 
 ### 4A.5 Consent disclosure (version `sms-consent-2026-12-01`)
 
-> ☐ Yes, text me about Florida shows, festivals, afters and crew meetups from {BRAND_NAME}. I agree to receive recurring automated marketing texts at the number above. Consent is not a condition of any purchase. Msg frequency varies, up to 8 msgs/month. Msg & data rates may apply. Reply HELP for help, STOP to opt out. See Terms and Privacy.
+> ☐ Yes, text me about Florida shows, festivals, afters and crew meetups from Every Drop. I agree to receive recurring automated marketing texts at the number above. Consent is not a condition of any purchase. Msg frequency varies, up to 8 msgs/month. Msg & data rates may apply. Reply HELP for help, STOP to opt out. See Terms and Privacy.
 
-The brand name is not settled ("FL Raves" was a working name; the cassette/tape theme may not last either). It lives in one place, `sms-launch/site.config.json` → `BRAND_NAME`, and `node build.mjs` fills it into every page and the consent text. Scope is broader than EDM: anything with a beat and a crowd (EDM, rock festivals like Rockville, hip-hop). Publicly the operator is John Carraway (his stage name); his legal name appears only where the law or Twilio requires it. Bump the consent version whenever the consent wording changes.
+The brand is **Every Drop** (handle @everydroplive on Instagram and TikTok, domain everydroplive.com, set Dec 1, 2026; "FL Raves" and the cassette/tape theme are retired). The name lives in one place, `sms-launch/site.config.json` → `BRAND_NAME`, and `node build.mjs` fills it into every page and the consent text. Scope is broader than EDM: anything with a beat and a crowd (EDM, rock festivals like Rockville, hip-hop). Publicly the operator is John Carraway (his stage name); his legal name appears only where the law or Twilio requires it. Bump the consent version whenever the consent wording changes.
 
 ### 4A.6 Instagram hook
 
