@@ -74,9 +74,10 @@ function regionFor(city: string | null | undefined): string {
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-// "Wednesday, December 2, 2026" | "December 2-6, 2026" | "December 31, 2026 - January 2, 2027"
+// "Wednesday, December 2, 2026" | "December 2-6, 2026" | "December 4 + 5 + 6, 2026" | "December 31, 2026 - January 2, 2027"
 function parseLongDate(s: string): { start: string; end: string | null } | null {
-  const t = s.replace(/^[A-Za-z]+,\s*/, "");
+  // "December 4 + 5 + 6, 2026" (Insomniac festivals) reads as December 4-6
+  const t = s.replace(/^[A-Za-z]+,\s*/, "").replace(/(\d{1,2})(?:\s*\+\s*\d{1,2})*\s*\+\s*(\d{1,2})/, "$1-$2");
   let m = t.match(/^([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*(\d{1,2}),\s*(\d{4})/);
   if (m) {
     const mo = MONTHS[m[1].slice(0, 3).toLowerCase()];
@@ -264,6 +265,8 @@ async function srcInsomniac(): Promise<Item[]> {
   const cityPages = [...new Set([...main.matchAll(/href="(https:\/\/www\.insomniac\.com\/events\/[a-z-]+-fl\/)"/g)]
     .map((m) => m[1]).filter((u) => !/\d{4}-\d{2}-\d{2}/.test(u)))].slice(0, 12);
   const pages = [main];
+  // Festivals (Cyclops Cove, Wasteland and the like) are listed on their own page.
+  cityPages.unshift("https://www.insomniac.com/events/festivals/");
   for (const u of cityPages) {
     try { pages.push(await get(u)); } catch (_) { /* a city page can 404 */ }
   }
@@ -361,6 +364,76 @@ async function srcEdmtrain(apiKey: string): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: Techno Airlines Florida city pages (schema.org event data) ----------
+// robots.txt allows /events/<city>; only the first page of each is read (paging is disallowed).
+const TA_PAGES = ["florida", "orlando", "tampa-bay", "jacksonville", "miami", "miami-beach"];
+async function srcTechnoAirlines(): Promise<Item[]> {
+  const today = todayET();
+  const byKey = new Map<string, Item>();
+  let pagesOk = 0;
+  for (const slug of TA_PAGES) {
+    let html: string;
+    try { html = await get(`https://www.technoairlines.com/events/${slug}`); pagesOk++; } catch (_) { continue; }
+    for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+      let ld: unknown;
+      try { ld = JSON.parse(m[1]); } catch (_) { continue; }
+      const events: Record<string, any>[] = [];
+      const walk = (x: unknown) => {
+        if (Array.isArray(x)) x.forEach(walk);
+        else if (x && typeof x === "object") {
+          const o = x as Record<string, any>;
+          if (/Event$/.test(String(o["@type"] ?? "")) && o.startDate && o.name) events.push(o);
+          else Object.values(o).forEach(walk);
+        }
+      };
+      walk(ld);
+      for (const e of events) {
+        const date = String(e.startDate).slice(0, 10);
+        const end = e.endDate ? String(e.endDate).slice(0, 10) : null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (end ?? date) < today) continue;
+        if (/Cancel|Postpon/i.test(String(e.eventStatus ?? "")) || /^\W*cancell?ed\b/i.test(String(e.name))) continue;
+        const loc = e.location ?? {};
+        const venue = decode(String(loc.name ?? "")).replace(/^tba\b\s*[-–:]?\s*/i, "").trim() || null; // "TBA - MILA" -> "MILA"
+        let city = loc.address?.addressLocality ? String(loc.address.addressLocality).trim() : null;
+        if (city && /^florida$/i.test(city)) city = null; // state-wide listing, no city given
+        const country = String(loc.address?.addressCountry ?? "");
+        if (country && !/united states|^us/i.test(country)) continue;
+        const pageRegion = slug === "tampa-bay" ? "tampa_bay" : slug === "jacksonville" ? "north_fl" : slug === "orlando" ? "central_fl" : slug === "florida" ? "other_fl" : "south_fl";
+        let region = city ? regionFor(city) : pageRegion;
+        if (region === "other_fl") region = regionFor(`${venue ?? ""} ${e.name}`); // e.g. "We Belong Here: Tampa Bay"
+        if (city && region === "other_fl" && slug !== "florida") continue;
+        const t = String(e.startDate).match(/T(\d{2}):(\d{2})/);
+        const startLabel = t ? `${((+t[1] + 11) % 12) + 1}${t[2] === "00" ? "" : ":" + t[2]}${+t[1] < 12 ? "am" : "pm"}` : null;
+        // Drop the seller's sales copy from the name ("- Use Affiliate Link To Buy Tickets", "- Promo Code X").
+        const title = decode(String(e.name)).replace(/\s*[-–|]\s*(use (an |our )?affiliate link.*|promo code.*)$/i, "").trim();
+        const perf = (Array.isArray(e.performer) ? e.performer : e.performer ? [e.performer] : [])
+          .map((p: { name?: string }) => p?.name && decode(String(p.name)).trim()).filter(Boolean) as string[];
+        const ticket = e.offers?.url ?? (Array.isArray(e.offers) ? e.offers[0]?.url : null) ?? null;
+        const isFest = /Festival/.test(String(e["@type"])) || /festival/i.test(title);
+        const it: Item = {
+          dedup_key: key(date, venue ?? city, title),
+          title,
+          artists: perf.length ? perf : splitArtists(title),
+          venue,
+          city,
+          region,
+          event_date: date,
+          end_date: end && end !== date && end > date && isFest ? end : null,
+          start_label: startLabel,
+          kind: looksLikeAfters(title, startLabel) ? "afters" : isFest ? "festival" : "show",
+          ticket_url: ticket,
+          event_url: e.url ?? null,
+          image_url: typeof e.image === "string" ? e.image : null,
+          raw: { page: slug },
+        };
+        byKey.set(it.dedup_key, it);
+      }
+    }
+  }
+  if (!pagesOk) throw new Error("technoairlines: no page loaded");
+  return [...byKey.values()];
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -368,6 +441,7 @@ type Keys = Record<string, string | undefined>;
 const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string }> = {
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
+  technoairlines: { run: srcTechnoAirlines },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!), needsKey: "EDMTRAIN_API_KEY" },
 };
