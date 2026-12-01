@@ -152,6 +152,8 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px}
 .event-cta{margin-top:24px;justify-content:flex-start}
 .event-note{margin:16px 0 0;color:var(--muted);font-size:.92rem}
 .event+.event{margin-top:28px}
+.event-meta .event-onsale{background:rgba(232,195,106,.14);box-shadow:0 0 0 1px rgba(232,195,106,.45) inset}
+.event-meta .event-onsale b{color:#F3D88E}
 .event-rr{box-shadow:0 0 0 1px var(--line) inset,0 30px 80px -30px rgba(214,40,57,.5)}
 .event-rr::before{background:linear-gradient(120deg,#D62839,#E8C36A 45%,#8A6A2B 75%,#D62839)}
 .event-rr .event-title span{background:linear-gradient(90deg,#E8C36A,#FFF1C4 30%,#D62839 60%,#E8C36A);background-size:200% 100%;-webkit-background-clip:text;background-clip:text}
