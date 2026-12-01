@@ -51,7 +51,7 @@ The engineering is solid, and Phase 1 already closed the schema's security holes
 - **The math:** at a handful of posts a week, with only some edited past `diff_ratio 0.12`, and a rule needing `reinforcement_count >= 2`, it takes months to learn a useful set of rules.
 - **Change:**
   - Put every active rule plus the 5 latest before/after pairs straight into the prompt. Under a few hundred rules, pgvector retrieval adds little over that. Drop the embedding and HNSW index on `voice_memory`.
-  - Keep pgvector for `knowledge_chunks`, where Kayla's lore and chapters actually need retrieval.
+  - Keep pgvector for `knowledge_chunks`, where the author's lore and chapters actually need retrieval.
   - Make Day-1 calibration the main lever: 15 to 20 of your own past captions or messages, not 5 swipes.
   - Don't learn from edits that only change facts (dates, promo codes, names, numbers). Those aren't voice.
   - Merge near-duplicate rules with one LLM pass instead of embedding similarity.
@@ -61,7 +61,7 @@ The engineering is solid, and Phase 1 already closed the schema's security holes
 
 - **Facts:** "Tier 2" is an AppSumo license tier, listed at $179. The founder says it includes 10 Comment-to-DM automations, pooled across the account. Another founder answer used "Bloom" with 5, so the limit isn't settled. Phase 1 also found no `all_brands` webhook flag, no documented way to list or delete automations, and draft status documented only in MCP.
 - **Change:** one `publisher` module (create draft, get post, list and pause automations) with a RobinReach implementation and the existing `manual_copy` fallback. Design the T+1 recycler around pause, and confirm with RobinReach whether a paused automation frees a slot.
-- **Also:** you and Kayla share those 10 slots. Decide the split up front, for example 4 for fl-raves events and 6 for her permanent book keywords.
+- **Also:** you and the author share those 10 slots. Decide the split up front, for example 4 for fl-raves events and 6 for her permanent book keywords.
 - **If you skip it:** a pricing or API change at a small vendor stalls the whole system.
 
 ### 8. Make failures visible and keep the data safe
@@ -81,7 +81,7 @@ The engineering is solid, and Phase 1 already closed the schema's security holes
 ### 10. Turn on billing for Gemini before uploading unpublished chapters
 
 - **Fact:** in the Gemini API terms I read (an archived version), free-tier inputs and outputs can be used to improve Google's products and read by human reviewers, and the terms say not to send confidential information. Paid status starts once a Cloud Billing account is activated.
-- **Change:** activate billing on the Gemini project before Kayla's manuscript text goes into `knowledge_chunks`. Check the current terms first, since the page I read was archived.
+- **Change:** activate billing on the Gemini project before the author's manuscript text goes into `knowledge_chunks`. Check the current terms first, since the page I read was archived.
 
 ### 11. Make the link hub the front door
 
@@ -107,7 +107,7 @@ The engineering is solid, and Phase 1 already closed the schema's security holes
 1. **Voice and proof:** rules-in-prompt voice learning, calibration, sales report OCR, gated media kit at `/kit`.
 2. **Funnels:** Comment-to-DM with the slot split and pause-based recycler, `/triage-dms`.
 3. **Data ingest:** EDMTrain only after their answer, Ticketmaster if worth it, 19hz only with permission.
-4. **Author brand track:** Gemini auto mode, lore RAG, book journeys. It can run in parallel if Kayla's waiting.
+4. **Author brand track:** Gemini auto mode, lore RAG, book journeys. It can run in parallel if the author's waiting.
 5. **Later or maybe:** minimized Radiate bridge, extra alert channels, the Mission Control artifact.
 
 ## Smaller fixes

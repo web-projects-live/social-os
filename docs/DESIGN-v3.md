@@ -637,7 +637,7 @@ Comment-to-DM slots: RobinReach's founder says Tier 2 includes 10 automations po
 - **Backups:** Supabase Free has no automatic backups and keeps logs for 1 day. Weekly `pg_dump` from a GitHub Actions workflow triggered manually or by `repository_dispatch` from `jobs`, encrypted with `age` to John's public key, stored as a private artifact or in a private bucket. The dump holds fan emails, so it is never committed and never stored unencrypted.
 - **Free-tier pause:** projects pause after 7 days of low activity; the cron jobs and site traffic keep it active, and the heartbeat makes a pause visible.
 - **Secrets:** Telegram token, RobinReach key and webhook secret, Gemini key, Resend key, signing secret, daily click salt in Edge Function secrets. Discord/Slack webhook URLs (if ever used) move out of `brand_alert_settings` into secrets.
-- **Auth:** disable public sign-ups; John and Kayla are invited users.
+- **Auth:** disable public sign-ups; John and the author are invited users.
 
 ---
 
@@ -649,7 +649,7 @@ Unchanged from v2 §1A and §8.4 except:
 - Uses `knowledge_chunks` vector retrieval as designed.
 - Voice learning follows §9.
 - Comment-to-DM quota 6 (§10).
-- Alerts via Telegram or email to Kayla; her choice in `/settings`.
+- Alerts via Telegram or email to the author; their choice in `/settings`.
 
 ---
 

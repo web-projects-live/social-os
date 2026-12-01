@@ -5,7 +5,7 @@ Household Social OS v2. Full spec: `DESIGN.md`. Phase 1 review notes: `PHASE1_RE
 Two brands share one Supabase backend, strictly isolated by `brand_id`:
 
 - **`fl-raves`** — John Carraway's Florida EDM promoter brand. Drafted mostly by Claude (`claude_queue`) through the slash commands below.
-- **`author-brand`** — Kayla's fantasy author studio. Fully autonomous via Gemini (`gemini_auto`); Claude Code normally does not touch it.
+- **`author-brand`** — The fantasy author studio. Fully autonomous via Gemini (`gemini_auto`); Claude Code normally does not touch it.
 
 ## Architecture rules (non-negotiable)
 
