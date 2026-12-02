@@ -12,6 +12,7 @@ A public PWA the crew installs to follow Florida shows and, later, talk with the
 - Supabase Auth email magic link (free tier sends a few emails an hour on the built-in mailer; switch to a custom SMTP such as Resend's free tier before launch).
 - Crew profile: display name, home region, sounds. 18+ confirmation and Terms acceptance at sign-up (the person ticks it).
 - Saves "going" on shows; RSVP counts shown as totals only.
+- Phone sign-in by text code (Supabase Auth phone OTP through Twilio), turned on once the Twilio texting registration is approved. Build the profile keyed on the auth user, not on email, so a phone login slots in without rework.
 
 ## Phase 3: crew chat
 - Supabase Realtime on a `crew_messages` table, RLS: signed-in, non-banned members read and post; one room per region plus a main room.
