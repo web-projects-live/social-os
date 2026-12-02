@@ -33,7 +33,7 @@ env:
 jobs:
   drops:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: Collect
         if: github.event.schedule == '7 * * * *' || inputs.mode == 'collect'

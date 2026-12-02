@@ -447,7 +447,7 @@ async function srcTechnoAirlines(): Promise<Item[]> {
 // structured fact, so the digest lists relevant posts with their permalink and nothing more.
 const GRAPH = "https://graph.facebook.com/v27.0";
 const IG_BATCH = 45;          // accounts per check (Business Discovery allows ~200 calls/hour)
-const IG_POST_DAYS = 14;      // only posts this recent count
+const IG_POST_DAYS = 60;      // only posts this recent count (venues announce weeks ahead)
 const FL_WORDS = /\b(florida|fl|miami|orlando|tampa|ybor|st\.? ?pete(rsburg)?|jacksonville|jax|fort lauderdale|ft\.? lauderdale|boca|west palm|palm beach|gainesville|tallahassee|pensacola|daytona|sarasota|fort myers|kissimmee|wynwood|okeechobee|clearwater|naples|key west|hollywood fl)\b/i;
 const SIG: [string, RegExp][] = [
   ["tickets", /\b(tickets?|tix|on ?sale|pre-?sale|presale|sold out|ga\b|vip|link in (our )?bio|grab your|rsvp|guest ?list|limited)\b/i],
@@ -543,7 +543,7 @@ async function collectInstagram(token: string) {
   const one = async (a: IgAccount) => {
     const now = new Date().toISOString();
     try {
-      const f = `business_discovery.username(${a.handle}){username,name,biography,followers_count,media.limit(12){id,caption,timestamp,permalink,media_type,media_url}}`;
+      const f = `business_discovery.username(${a.handle}){username,name,biography,followers_count,media.limit(25){id,caption,timestamp,permalink,media_type,media_url}}`;
       const j = await graph(`${igId}?fields=${encodeURIComponent(f)}`, token);
       const bd = j.business_discovery ?? {};
       const hay = `${bd.username ?? ""} ${bd.name ?? ""} ${bd.biography ?? ""}`.toLowerCase();
@@ -584,8 +584,8 @@ async function collectInstagram(token: string) {
   };
   const list = (accts ?? []) as IgAccount[];
   for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(one));
-  // Keep a month of posts at most.
-  await db.from("ig_posts").delete().lt("posted_at", new Date(Date.now() - 30 * 86400_000).toISOString());
+  // Keep posts only as long as the look-back.
+  await db.from("ig_posts").delete().lt("posted_at", new Date(Date.now() - IG_POST_DAYS * 86400_000).toISOString());
   return tally;
 }
 
@@ -776,7 +776,10 @@ async function digest(save: boolean, hours: number | null) {
   // ticket news first. Captions are shortened to one line; the permalink carries the rest.
   const { data: igRows } = await db.from("ig_posts")
     .select("handle, posted_at, permalink, caption, ocr_text, signals, ig_accounts(region)")
-    .eq("relevant", true).gte("first_seen_at", since).order("posted_at", { ascending: false }).limit(200);
+    .eq("relevant", true).gte("first_seen_at", since)
+    // Older posts are read for matching EDMTrain shows only; the digest lists the last 2 weeks.
+    .gte("posted_at", new Date(Date.now() - 14 * 86400_000).toISOString())
+    .order("posted_at", { ascending: false }).limit(200);
   const igPosts = ((igRows ?? []) as any[]).sort((a, b) =>
     Number(b.signals.includes("tickets")) - Number(a.signals.includes("tickets")) ||
     REGION_ORDER.indexOf(a.ig_accounts?.region) - REGION_ORDER.indexOf(b.ig_accounts?.region));
