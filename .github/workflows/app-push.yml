@@ -1,0 +1,23 @@
+# everydrop phone app: morning push that opens the digest at everydroplive.com/app/.
+# Runs after the drops digest (12:00 UTC). The Edge Function sends at most one daily push per 18h,
+# so a manual run on the same day does nothing. Logs show counts only.
+name: app-push
+
+on:
+  schedule:
+    - cron: "20 12 * * *"  # ~7:20 AM ET (8:20 AM during daylight time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send morning push
+        run: |
+          curl -fsS --max-time 60 -X POST \
+            "https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/everydrop-app?action=daily" \
+            -H "Content-Type: application/json" -d '{}' | jq -c '{fresh, subs, sent, gone, failed, skipped}'

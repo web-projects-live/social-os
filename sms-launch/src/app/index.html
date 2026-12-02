@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#05071C">
+<title>everydrop</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-192.png" alt="" class="logo">
+  <div class="brand">everydrop</div>
+  <button id="refresh" class="icon-btn" aria-label="Refresh" hidden>&#8635;</button>
+  <button id="menu" class="icon-btn" aria-label="Settings" hidden>&#9881;</button>
+</header>
+
+<main id="main">
+  <section id="locked" class="card" hidden>
+    <h1>Unlock your digest</h1>
+    <p class="muted">Paste your private everydrop key. It's the same key your phone alerts use, in Supabase &gt; Table Editor &gt; notif_config &gt; token. You only do this once on this phone.</p>
+    <form id="keyform">
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Private key" required>
+      <button class="btn" type="submit">Unlock</button>
+    </form>
+    <p id="keyerr" class="err" hidden></p>
+  </section>
+
+  <section id="setup" class="card" hidden>
+    <div id="installrow" hidden>
+      <p><b>Add everydrop to your home screen</b> so it opens like an app.</p>
+      <button id="install" class="btn">Install app</button>
+    </div>
+    <div id="pushrow">
+      <p><b>Morning alerts are off.</b> Turn them on to get a tap-to-open notification when your digest is ready (about 7:15 AM).</p>
+      <button id="pushon" class="btn">Turn on morning alerts</button>
+    </div>
+    <p id="pusherr" class="err" hidden></p>
+  </section>
+
+  <nav id="days" class="days" hidden></nav>
+  <article id="digest" hidden></article>
+  <p id="status" class="muted center"></p>
+
+  <section id="settings" class="card" hidden>
+    <h2>Settings</h2>
+    <p id="pushstate" class="muted"></p>
+    <div class="row">
+      <button id="pushtest" class="btn btn-ghost">Send a test alert</button>
+      <button id="pushoff" class="btn btn-ghost">Turn alerts off</button>
+    </div>
+    <div class="row"><button id="forget" class="btn btn-ghost">Forget key on this phone</button></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
