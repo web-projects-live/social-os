@@ -460,8 +460,9 @@ function igSignals(caption: string, region: string | null): { signals: string[];
   const florida = FL_WORDS.test(caption);
   if (florida) signals.push("florida");
   const has = (k: string) => signals.includes(k);
-  // An event post: ticket/lineup/afters wording plus a date or ticket wording.
-  let relevant = (has("tickets") || has("lineup") || has("afters")) && (has("date") || has("tickets"));
+  // An event post: ticket/lineup/afters wording plus a date. Ticket-only captions with no date
+  // (merch, charity, "link in bio") stay out unless the flyer OCR finds the date.
+  let relevant = (has("tickets") || has("lineup") || has("afters")) && has("date");
   // National brands post about every city: keep only their Florida posts.
   if (region === "national" && !florida) relevant = false;
   return { signals, relevant };
