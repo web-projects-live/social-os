@@ -8,7 +8,11 @@
 // Group chat notifications are read in memory only:
 //   - chat_activity gets +1 for that chat this hour (chat name and count, nothing else)
 //   - if the message is a clear networking signal, chat_leads gets one templated line
-//     (chat, display name, reason, show mentioned). The message text is never stored.
+//     (chat, display name, reason, show mentioned).
+//   - chat_insights() keeps what the message points to: the show or artist mentioned, which
+//     signals it carried, afters / house parties / pop-ups people brought up (kind, day and city
+//     hints, never an address), Instagram links and other links shared (see migration 014).
+//   - chat_buffer keeps the message itself for 48 hours only, for a later read; then it's deleted.
 // Anything about drugs or substances is never a signal. Direct messages are ignored.
 // Any other app is ignored.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -35,6 +39,51 @@ const SIGNALS: { reason: string; re: RegExp }[] = [
   { reason: "mentioned a DJ set or gig", re: /\b(i'?m|we'?re|i'?ll be|i am|we are)\b[^.?!]{0,20}\b(playing|spinning|djing|on the decks|opening for|b2b|on the lineup|performing)\b|\b(my|our) (set|gig|residency)\b/i },
   { reason: "is promoting an event", re: /\b(promo code|discount code|i'?m (throwing|hosting)|we'?re (throwing|hosting)|come through to)\b/i },
 ];
+
+// Afters, house parties and other off-calendar events people bring up in a chat.
+const FINDS: { kind: string; re: RegExp }[] = [
+  { kind: "afters", re: /\b(afters|after ?party|afterparty|after-?hours)\b/i },
+  { kind: "house party", re: /\b(house ?part(y|ies)|kickback|at my (place|crib|spot|house))\b/i },
+  { kind: "underground", re: /\b(warehouse|renegade|underground|secret (show|location|set)|loc(ation)? (drop|tba|dropping)|addy (drop|tba|in (the )?dms?))\b/i },
+  { kind: "pop-up", re: /\b(pop-?up|rooftop party|beach party|boat party|yacht party)\b/i },
+];
+const WHEN = /\b(tonight|tomorrow|this weekend|(this |next )?(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)day|fri|sat|\d{1,2}\/\d{1,2})\b/i;
+const CITIES = /\b(orlando|tampa|st\.? ?pete|ybor|miami|wynwood|brickell|south beach|fort lauderdale|ft\.? ?laud\w*|west palm|boca|jacksonville|jax|gainesville|daytona|deltona|sanford|kissimmee|sarasota|clearwater|tallahassee|melbourne|cocoa)\b/i;
+const IG_PATHS = new Set(["p", "reel", "reels", "tv"]);
+const IG_SKIP = new Set(["stories", "explore", "accounts", "share", "direct", "s", "about", "legal", "developer"]);
+
+// Other links people share (tickets, flyers, link pages). Instagram is handled by igLinks.
+function otherLinks(t: string): string[] {
+  const out = new Set<string>();
+  for (const m of t.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)) {
+    const url = m[0].replace(/[.,!?;:]+$/, "");
+    if (/^https?:\/\/([^/]*\.)?(instagram\.com|instagr\.am)\b/i.test(url)) continue;
+    if (url.length <= 300) out.add(url);
+  }
+  return [...out].slice(0, 5);
+}
+
+// Instagram profiles and posts in a message: instagram.com links, plus @handles when the
+// message is plainly about Instagram. At most 5.
+function igLinks(t: string): { key: string; kind: "profile" | "post"; url: string }[] {
+  const out = new Map<string, { key: string; kind: "profile" | "post"; url: string }>();
+  const profile = (h: string) => {
+    const handle = h.toLowerCase().replace(/\.+$/, "");
+    if (handle.length >= 2 && !IG_SKIP.has(handle) && !IG_PATHS.has(handle)) {
+      out.set(handle, { key: handle, kind: "profile", url: `https://www.instagram.com/${handle}/` });
+    }
+  };
+  for (const m of t.matchAll(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})(?:\/([A-Za-z0-9_-]{4,40}))?/gi)) {
+    const a = m[1].toLowerCase();
+    if (IG_PATHS.has(a)) {
+      if (m[2]) { const url = `https://www.instagram.com/${a}/${m[2]}/`; out.set(url, { key: url, kind: "post", url }); }
+    } else profile(a);
+  }
+  if (/\b(ig|insta|instagram|follow)\b/i.test(t)) {
+    for (const m of t.matchAll(/(?:^|[\s(])@([A-Za-z0-9._]{2,30})/g)) profile(m[1]);
+  }
+  return [...out.values()].slice(0, 5);
+}
 
 const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -132,11 +181,29 @@ Deno.serve(async (req) => {
       if (!c) return Response.json({ ok: true, kind: "ignored" });
       await db.rpc("chat_bump", { p_app: app, p_chat: c.chat });
       let lead = false;
+      let insight = false;
       if (!SUBSTANCES.test(c.message) && !SUBSTANCES.test(c.chat)) {
-        const hit = SIGNALS.find((s) => s.re.test(c.message));
-        if (hit) {
-          const { data: about } = await db.rpc("drop_mention", { p_text: c.message.slice(0, 500) });
-          const { error } = await db.from("chat_leads").insert({ app, chat_name: c.chat, sender: c.sender, reason: hit.reason, about: about ?? null });
+        // Only chat_buffer keeps the message itself, and only for 48 hours.
+        const msg = c.message.slice(0, 1000);
+        const hits = SIGNALS.filter((s) => s.re.test(msg));
+        const about = msg.trim().length >= 6
+          ? ((await db.rpc("drop_mention", { p_text: msg.slice(0, 500) })).data as string | null) : null;
+        const find = FINDS.find((x) => x.re.test(msg));
+        const ig = igLinks(msg);
+        const links = otherLinks(msg);
+        if (msg.trim()) await db.rpc("chat_buffer_add", { p_app: app, p_chat: c.chat, p_sender: c.sender, p_body: msg });
+        if (about || hits.length || find || ig.length || links.length) {
+          const { error } = await db.rpc("chat_insights", {
+            p_app: app, p_chat: c.chat, p_sender: c.sender, p_about: about ?? null,
+            p_reasons: hits.map((h) => h.reason), p_kind: find?.kind ?? null,
+            p_when: find ? (msg.match(WHEN)?.[0].toLowerCase() ?? null) : null,
+            p_city: find ? ((msg.match(CITIES) ?? c.chat.match(CITIES))?.[0] ?? null) : null,
+            p_ig: ig, p_links: links,
+          });
+          insight = !error;
+        }
+        if (hits.length) {
+          const { error } = await db.from("chat_leads").insert({ app, chat_name: c.chat, sender: c.sender, reason: hits[0].reason, about: about ?? null });
           lead = !error; // a duplicate the same day is fine to skip
         }
       }
@@ -144,7 +211,7 @@ Deno.serve(async (req) => {
         await db.from("chat_leads").delete().lt("created_at", new Date(Date.now() - 48 * 3600_000).toISOString());
         await db.from("chat_activity").delete().lt("hour", new Date(Date.now() - 90 * 86400_000).toISOString());
       }
-      return Response.json({ ok: true, kind: "chat", lead });
+      return Response.json({ ok: true, kind: "chat", lead, insight });
     }
 
     return Response.json({ ok: true, kind: "ignored" });

@@ -756,6 +756,73 @@ async function digest(save: boolean, hours: number | null) {
     ? [`People to say hey to (${leads.length})`, ...leads.map((l) => `- ${l.sender} in ${l.chat_name} ${l.reason}${l.about ? ` (${l.about})` : ""}`)].join("\n")
     : "";
 
+  // Group chat insights (Radiate event chats first). Message text is never read here: only the
+  // counts and finds notif-ingest kept (migration 014). The 48-hour message buffer is trimmed too.
+  await db.from("chat_buffer").delete().lt("received_at", new Date(Date.now() - 48 * 3600_000).toISOString());
+  const etDay = (msAgo: number) => new Date(Date.now() - msAgo).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const wk = etDay(7 * 86400_000), wk2 = etDay(14 * 86400_000);
+  const { data: menRows } = await db.from("chat_mentions").select("day, chat_name, about, n").gte("day", wk2).limit(5000);
+  const hot = new Map<string, { now: number; before: number; chats: Set<string> }>();
+  for (const r of (menRows ?? []) as { day: string; chat_name: string; about: string; n: number }[]) {
+    const h = hot.get(r.about) ?? { now: 0, before: 0, chats: new Set<string>() };
+    if (r.day >= wk) { h.now += r.n; h.chats.add(r.chat_name); } else h.before += r.n;
+    hot.set(r.about, h);
+  }
+  const hotTop = [...hot.entries()].filter(([, h]) => h.now > 0).sort((a, b) => b[1].now - a[1].now).slice(0, 6);
+  const hotLines = hotTop.map(([about, h]) =>
+    `- ${about}: ${h.now} mention${h.now === 1 ? "" : "s"} in ${h.chats.size} chat${h.chats.size === 1 ? "" : "s"}` +
+    (h.before ? (h.now > h.before ? ` (up from ${h.before})` : h.now < h.before ? ` (down from ${h.before})` : "") : " (new this week)"));
+
+  const { data: sigRows } = await db.from("chat_signals").select("chat_name, reason, n").gte("day", wk).limit(5000);
+  const byReason = new Map<string, { n: number; top: Map<string, number> }>();
+  const byChat = new Map<string, number>();
+  for (const r of (sigRows ?? []) as { chat_name: string; reason: string; n: number }[]) {
+    const x = byReason.get(r.reason) ?? { n: 0, top: new Map<string, number>() };
+    x.n += r.n; x.top.set(r.chat_name, (x.top.get(r.chat_name) ?? 0) + r.n); byReason.set(r.reason, x);
+    byChat.set(r.chat_name, (byChat.get(r.chat_name) ?? 0) + r.n);
+  }
+  const demandLines = [...byReason.entries()].sort((a, b) => b[1].n - a[1].n).map(([reason, x]) => {
+    const [chat] = [...x.top.entries()].sort((a, b) => b[1] - a[1])[0];
+    return `- ${x.n} ${x.n === 1 ? "person" : "people"} ${reason} (most in ${chat})`;
+  });
+  const netLines = [...byChat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([chat, n]) => `- ${chat}: ${n} people asking, looking or offering this week`);
+  const hotText = (hotLines.length || demandLines.length)
+    ? ["What's hot in your chats, last 7 days",
+       ...(hotLines.length ? hotLines : ["- no shows mentioned yet"]),
+       ...(demandLines.length ? ["", "What people want", ...demandLines] : []),
+       ...(netLines.length ? ["", "Where to network", ...netLines] : [])].join("\n")
+    : "";
+
+  const { data: findRows } = await db.from("chat_finds")
+    .select("created_at, chat_name, sender, kind, when_hint, city_hint, about").gte("created_at", since)
+    .order("created_at", { ascending: true }).limit(100);
+  const finds = ((findRows ?? []) as { chat_name: string; sender: string; kind: string; when_hint: string | null; city_hint: string | null; about: string | null }[])
+    .sort((a, b) => Number(Boolean(a.about)) - Number(Boolean(b.about)));
+  const findsText = finds.length
+    ? [`Afters and parties people brought up (${finds.length})`, ...finds.slice(0, CAP).map((f) =>
+        `- ${f.kind}${[f.when_hint, f.city_hint].filter(Boolean).length ? ` (${[f.when_hint, f.city_hint].filter(Boolean).join(", ")})` : ""}: ${f.sender} in ${f.chat_name}${f.about ? `, likely ${f.about}, already tracked` : ", not in your tracker: ask them"}`),
+       ...(finds.length > CAP ? [`  +${finds.length - CAP} more in chat_finds`] : [])].join("\n")
+    : "";
+
+  const { data: igfRows } = await db.from("ig_finds").select("key, kind, url, chat_name, times")
+    .eq("status", "new").order("times", { ascending: false }).order("last_seen", { ascending: false }).limit(40);
+  const igf = (igfRows ?? []) as { key: string; kind: string; url: string; chat_name: string; times: number }[];
+  const { data: lnkRows } = await db.from("link_finds").select("url, host, chat_name, times")
+    .eq("status", "new").gte("last_seen", since).order("times", { ascending: false }).limit(40);
+  const lnk = (lnkRows ?? []) as { url: string; host: string; chat_name: string; times: number }[];
+  const shared = (n: number) => (n > 1 ? `, shared ${n} times` : "");
+  const igfText = igf.length
+    ? [`Instagram to check and follow (${igf.length})`, ...igf.slice(0, CAP).map((g) =>
+        `- ${g.kind === "profile" ? `@${g.key}` : "post"} from ${g.chat_name}${shared(g.times)} ${g.url}`),
+       ...(igf.length > CAP ? [`  +${igf.length - CAP} more in ig_finds`] : [])].join("\n")
+    : "";
+  const lnkText = lnk.length
+    ? [`Links people shared (${lnk.length})`, ...lnk.slice(0, CAP).map((l) => `- ${l.host} from ${l.chat_name}${shared(l.times)} ${l.url}`),
+       ...(lnk.length > CAP ? [`  +${lnk.length - CAP} more in link_finds`] : [])].join("\n")
+    : "";
+  const insightsText = [findsText, hotText, igfText, lnkText].filter(Boolean).join("\n\n");
+
   // Private only, never in the broadcast copy: EDMTrain shows none of the other sources have,
   // each with EDMTrain's own link as their terms require.
   const { data: gapRows } = await db.from("edmtrain_events")
@@ -794,7 +861,7 @@ async function digest(save: boolean, hours: number | null) {
        ...(igPosts.length > CAP ? [`  +${igPosts.length - CAP} more in ig_posts`] : [])].join("\n")
     : "";
 
-  const fullText = [digestText, igText, gapsText, alertText].filter(Boolean).join("\n\n");
+  const fullText = [digestText, igText, gapsText, alertText, insightsText].filter(Boolean).join("\n\n");
 
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
@@ -810,7 +877,8 @@ async function digest(save: boolean, hours: number | null) {
   }
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
-    alerts: alerts.length, leads: leads.length, instagram: igPosts.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
+    alerts: alerts.length, leads: leads.length, instagram: igPosts.length,
+    chat_finds: finds.length, ig_finds: igf.length, links: lnk.length, hot: hotTop.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };
 }
