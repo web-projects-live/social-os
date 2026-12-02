@@ -33,7 +33,7 @@ env:
 jobs:
   drops:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
       - name: Collect
         if: github.event.schedule == '7 * * * *' || inputs.mode == 'collect'
@@ -41,11 +41,28 @@ jobs:
           # Repo secrets (Settings > Secrets and variables > Actions). Empty = that source waits.
           EDMTRAIN_API_KEY: ${{ secrets.EDMTRAIN_API_KEY }}
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           curl -fsS --max-time 170 -X POST "$FN_URL?mode=collect" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" \
             -H "x-edmtrain-key: $EDMTRAIN_API_KEY" -H "x-ticketmaster-key: $TICKETMASTER_API_KEY" \
+            -H "x-ig-token: $IG_ACCESS_TOKEN" \
             -d '{}' | jq -c .
+
+      # Flyer OCR: only Instagram posts whose caption left out the date, tickets or lineup
+      # (afters lineups are often only on the flyer). Installs Tesseract only when something is queued.
+      - name: Checkout OCR script
+        if: github.event.schedule == '7 * * * *' || inputs.mode == 'collect'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/flyer_ocr.sh
+          sparse-checkout-cone-mode: false
+      - name: Flyer OCR
+        if: github.event.schedule == '7 * * * *' || inputs.mode == 'collect'
+        continue-on-error: true
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: bash scripts/flyer_ocr.sh
 
       - name: Digest
         if: github.event.schedule == '0 12 * * *' || inputs.mode == 'digest'
@@ -54,7 +71,7 @@ jobs:
           # is saved to the drop_digests table in Supabase.
           curl -fsS --max-time 60 -X POST "$FN_URL?mode=digest&save=1" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' \
-            | jq -c '{saved, count, onsale, afters, announced, alerts, leads}'
+            | jq -c '{saved, count, onsale, afters, announced, alerts, leads, instagram, edmtrain_only}'
 
       # GitHub pauses scheduled workflows after 60 days without repo activity.
       # Re-enabling this workflow once a day keeps the schedule alive.

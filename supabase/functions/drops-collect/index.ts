@@ -440,17 +440,167 @@ async function srcTechnoAirlines(): Promise<Item[]> {
   return [...byKey.values()];
 }
 
+
+// ---------- Instagram (official Graph API, Business Discovery) ----------
+// Reads the latest public posts of the accounts in ig_accounts through everydrop's own linked
+// IG business account. Nothing is scraped. Posts are kept apart from drops: a caption is not a
+// structured fact, so the digest lists relevant posts with their permalink and nothing more.
+const GRAPH = "https://graph.facebook.com/v27.0";
+const IG_BATCH = 45;          // accounts per check (Business Discovery allows ~200 calls/hour)
+const IG_POST_DAYS = 14;      // only posts this recent count
+const FL_WORDS = /\b(florida|fl|miami|orlando|tampa|ybor|st\.? ?pete(rsburg)?|jacksonville|jax|fort lauderdale|ft\.? lauderdale|boca|west palm|palm beach|gainesville|tallahassee|pensacola|daytona|sarasota|fort myers|kissimmee|wynwood|okeechobee|clearwater|naples|key west|hollywood fl)\b/i;
+const SIG: [string, RegExp][] = [
+  ["tickets", /\b(tickets?|tix|on ?sale|pre-?sale|presale|sold out|ga\b|vip|link in (our )?bio|grab your|rsvp|guest ?list|limited)\b/i],
+  ["lineup", /\b(line-?up|phase \d|announc\w*|headlin\w*|b2b|special guests?|support from|presents|debut|residency|all night long)\b/i],
+  ["afters", /\b(afters|after ?party|afterparty|afterhours|after hours|sunrise set)\b/i],
+  ["date", /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.? \d{1,2}\b|\b\d{1,2}[./]\d{1,2}\b|\b(tonight|tomorrow|this (fri|sat|sun|thu|wed)\w*|mon(day)?|tue(s(day)?)?|wed(nesday)?|thu(r(s(day)?)?)?|fri(day)?|sat(urday)?|sun(day)?)\b/i],
+];
+function igSignals(caption: string, region: string | null): { signals: string[]; relevant: boolean } {
+  const signals = SIG.filter(([, re]) => re.test(caption)).map(([k]) => k);
+  const florida = FL_WORDS.test(caption);
+  if (florida) signals.push("florida");
+  const has = (k: string) => signals.includes(k);
+  // An event post: ticket/lineup/afters wording plus a date or ticket wording.
+  let relevant = (has("tickets") || has("lineup") || has("afters")) && (has("date") || has("tickets"));
+  // National brands post about every city: keep only their Florida posts.
+  if (region === "national" && !florida) relevant = false;
+  return { signals, relevant };
+}
+// Flyer OCR is only worth it when the caption leaves something out: an image post without a
+// date, ticket wording and lineup all present, or any afters post (afters lineups live on flyers).
+// National brands only when the caption already points at Florida.
+function needsOcr(mediaType: string | undefined, mediaUrl: string | undefined, signals: string[], region: string | null): boolean {
+  if (!mediaUrl || !(mediaType === "IMAGE" || mediaType === "CAROUSEL_ALBUM")) return false;
+  if (region === "national" && !signals.includes("florida")) return false;
+  const has = (k: string) => signals.includes(k);
+  return has("afters") || !(has("date") && has("tickets") && has("lineup"));
+}
+// OCR text from Tesseract is noisy: keep lines with at least one real word, collapse spacing.
+function cleanOcr(t: string): string {
+  return t.split(/\r?\n/).map((l) => l.replace(/[^\p{L}\p{N}@&:/.,!'"()+#\- ]/gu, " ").replace(/\s+/g, " ").trim())
+    .filter((l) => /[A-Za-z]{3,}/.test(l)).join(" | ").slice(0, 1500);
+}
+// The OCR job proves it is ours by sending the same Instagram token; the token must reach
+// everydrop's own linked IG business account.
+const IG_SELF = "17841459979616023";
+async function igTokenOk(token: string | null): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const me = await graph("me/accounts?fields=instagram_business_account", token);
+    return (me.data ?? []).some((p: any) => p.instagram_business_account?.id === IG_SELF);
+  } catch { return false; }
+}
+async function ocrQueue() {
+  const { data } = await db.from("ig_posts").select("media_id, media_url")
+    .eq("ocr_status", "needed").not("media_url", "is", null)
+    .gte("posted_at", new Date(Date.now() - IG_POST_DAYS * 86400_000).toISOString())
+    .order("posted_at", { ascending: false }).limit(25);
+  return data ?? [];
+}
+async function ocrResult(results: { media_id: string; text: string | null }[]) {
+  let done = 0, failed = 0, nowRelevant = 0;
+  for (const r of results.slice(0, 50)) {
+    const { data: post } = await db.from("ig_posts").select("caption, relevant, ig_accounts(region)")
+      .eq("media_id", String(r.media_id)).eq("ocr_status", "needed").maybeSingle();
+    if (!post) continue;
+    const text = r.text ? cleanOcr(r.text) : "";
+    if (!text) {
+      await db.from("ig_posts").update({ ocr_status: "failed", ocr_at: new Date().toISOString(), media_url: null }).eq("media_id", r.media_id);
+      failed++; continue;
+    }
+    const { signals, relevant } = igSignals(`${post.caption ?? ""}\n${text}`, (post as any).ig_accounts?.region ?? null);
+    if (relevant && !post.relevant) nowRelevant++;
+    await db.from("ig_posts").update({ ocr_status: "done", ocr_text: text, ocr_at: new Date().toISOString(), media_url: null, signals, relevant })
+      .eq("media_id", r.media_id);
+    done++;
+  }
+  return { done, failed, now_relevant: nowRelevant };
+}
+
+async function graph(path: string, token: string): Promise<any> {
+  const r = await fetch(`${GRAPH}/${path}`, { headers: { Authorization: `Bearer ${token}`, "User-Agent": UA } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) {
+    const e = j.error ?? {};
+    const err = new Error(`${e.code ?? r.status}/${e.error_subcode ?? ""}: ${String(e.message ?? r.statusText).slice(0, 200)}`);
+    (err as any).code = e.code; (err as any).subcode = e.error_subcode;
+    throw err;
+  }
+  return j;
+}
+type IgAccount = { handle: string; region: string | null; expected_words: string[]; status: string };
+async function collectInstagram(token: string) {
+  const me = await graph("me/accounts?fields=instagram_business_account", token);
+  const igId = (me.data ?? []).map((p: any) => p.instagram_business_account?.id).find(Boolean);
+  if (!igId) throw new Error("no Instagram business account linked to the token's Pages");
+  // Unchecked first, then the ones read longest ago. Mismatched or missing handles are skipped.
+  const { data: accts } = await db.from("ig_accounts").select("handle, region, expected_words, status")
+    .eq("enabled", true).in("status", ["pending", "ok", "error"])
+    .order("checked_at", { ascending: true, nullsFirst: true }).limit(IG_BATCH);
+  const since = Date.now() - IG_POST_DAYS * 86400_000;
+  const tally = { checked: 0, ok: 0, mismatch: 0, not_found: 0, errors: 0, posts_new: 0, relevant_new: 0 };
+  const one = async (a: IgAccount) => {
+    const now = new Date().toISOString();
+    try {
+      const f = `business_discovery.username(${a.handle}){username,name,biography,followers_count,media.limit(12){id,caption,timestamp,permalink,media_type,media_url}}`;
+      const j = await graph(`${igId}?fields=${encodeURIComponent(f)}`, token);
+      const bd = j.business_discovery ?? {};
+      const hay = `${bd.username ?? ""} ${bd.name ?? ""} ${bd.biography ?? ""}`.toLowerCase();
+      const words = (a.expected_words ?? []).map((w) => w.toLowerCase()).filter(Boolean);
+      if (words.length && !words.some((w) => hay.includes(w))) {
+        await db.from("ig_accounts").update({ status: "mismatch", ig_name: bd.name ?? null, followers: bd.followers_count ?? null, checked_at: now, last_error: `none of ${words.join(", ")} in name or bio` }).eq("handle", a.handle);
+        tally.mismatch++; return;
+      }
+      await db.from("ig_accounts").update({ status: "ok", ig_name: bd.name ?? null, followers: bd.followers_count ?? null, checked_at: now, last_error: null }).eq("handle", a.handle);
+      tally.ok++;
+      const posts = ((bd.media?.data ?? []) as any[]).filter((m) => m.id && m.permalink && Date.parse(m.timestamp) >= since);
+      if (!posts.length) return;
+      const ids = posts.map((m) => String(m.id));
+      const { data: seen } = await db.from("ig_posts").select("media_id").in("media_id", ids);
+      const seenSet = new Set((seen ?? []).map((r: any) => r.media_id));
+      const fresh = posts.filter((m) => !seenSet.has(String(m.id))).map((m) => {
+        const cap = String(m.caption ?? "").slice(0, 1000);
+        const { signals, relevant } = igSignals(cap, a.region);
+        const ocr = needsOcr(m.media_type, m.media_url, signals, a.region) ? "needed" : "skip";
+        return { media_id: String(m.id), handle: a.handle, posted_at: m.timestamp, permalink: m.permalink, caption: cap, signals, relevant,
+          media_type: m.media_type ?? null, media_url: ocr === "needed" ? m.media_url : null, ocr_status: ocr };
+      });
+      if (fresh.length) {
+        // Two handles can be the same account (e.g. an old and a new handle): first one wins.
+        await db.from("ig_posts").upsert(fresh, { onConflict: "media_id", ignoreDuplicates: true });
+        tally.posts_new += fresh.length;
+        tally.relevant_new += fresh.filter((p) => p.relevant).length;
+      }
+    } catch (e) {
+      const code = (e as any).code, sub = (e as any).subcode;
+      // 110/2207013 = no such business or creator account (missing, personal or private).
+      const missing = code === 110 || sub === 2207013 || /cannot be found|not.*business/i.test(String((e as Error).message));
+      if (code === 190) throw e; // token expired or revoked: stop the whole run
+      if (code === 4 || code === 17 || code === 32 || code === 613) throw e; // rate limited: try next hour
+      await db.from("ig_accounts").update({ status: missing ? "not_found" : "error", checked_at: now, last_error: String((e as Error).message).slice(0, 300) }).eq("handle", a.handle);
+      if (missing) tally.not_found++; else tally.errors++;
+    } finally { tally.checked++; }
+  };
+  const list = (accts ?? []) as IgAccount[];
+  for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(one));
+  // Keep a month of posts at most.
+  await db.from("ig_posts").delete().lt("posted_at", new Date(Date.now() - 30 * 86400_000).toISOString());
+  return tally;
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
 type Keys = Record<string, string | undefined>;
-const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean }> = {
+const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean; igOnly?: boolean }> = {
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
+  // Kept apart from drops too: relevant posts go to a private digest section (see collectInstagram).
+  instagram: { run: async () => [], needsKey: "IG_ACCESS_TOKEN", igOnly: true },
 };
 
 async function collect(force: boolean, only: string | null, keys: Keys) {
@@ -472,6 +622,13 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
     const t0 = Date.now();
     await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", st.source);
     try {
+      if (src.igOnly) {
+        const t = await collectInstagram(keys.IG_ACCESS_TOKEN!);
+        await db.from("drop_source_state").update({ last_hash: null, last_status: "ok", last_found: t.posts_new, last_new: t.relevant_new, last_error: null }).eq("source", st.source);
+        await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "ok", found: t.posts_new, new: t.relevant_new });
+        results[st.source] = { status: "ok", ...t, ms: Date.now() - t0 };
+        continue;
+      }
       const items = await src.run(keys);
       if (src.gapsOnly) {
         const { data, error } = await db.rpc("edmtrain_refresh", { p_items: items });
@@ -497,7 +654,7 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status, found: items.length, new: added });
       results[st.source] = { status, found: items.length, new: added, ms: Date.now() - t0 };
     } catch (e) {
-      const msg = String((e as Error).message ?? e).replace(/(client|apikey)=[^&\s)]+/g, "$1=***").slice(0, 500);
+      const msg = String((e as Error).message ?? e).replace(/(client|apikey|access_token)=[^&\s)]+/g, "$1=***").replace(/EAA[A-Za-z0-9]{20,}/g, "***").slice(0, 500);
       await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", st.source);
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "error", error: msg });
       results[st.source] = { status: "error", error: msg };
@@ -614,7 +771,26 @@ async function digest(save: boolean, hours: number | null) {
        ...(newGaps.length > CAP ? [`  +${newGaps.length - CAP} more in edmtrain_events`] : [])].join("\n")
     : "";
 
-  const fullText = [digestText, gapsText, alertText].filter(Boolean).join("\n\n");
+  // Private only: relevant Instagram posts from the watched accounts since the last digest,
+  // ticket news first. Captions are shortened to one line; the permalink carries the rest.
+  const { data: igRows } = await db.from("ig_posts")
+    .select("handle, posted_at, permalink, caption, ocr_text, signals, ig_accounts(region)")
+    .eq("relevant", true).gte("first_seen_at", since).order("posted_at", { ascending: false }).limit(200);
+  const igPosts = ((igRows ?? []) as any[]).sort((a, b) =>
+    Number(b.signals.includes("tickets")) - Number(a.signals.includes("tickets")) ||
+    REGION_ORDER.indexOf(a.ig_accounts?.region) - REGION_ORDER.indexOf(b.ig_accounts?.region));
+  const igLine = (p: any) => {
+    const first = String(p.caption ?? "").replace(/\s+/g, " ").trim();
+    const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 3) + "..." : t);
+    const flyer = p.ocr_text ? ` (flyer says: ${cut(String(p.ocr_text), 160)})` : "";
+    return `- @${p.handle}: ${cut(first, 140) || "(no caption)"}${flyer} ${p.permalink}`;
+  };
+  const igText = igPosts.length
+    ? [`On Instagram (${igPosts.length})`, ...igPosts.slice(0, CAP).map(igLine),
+       ...(igPosts.length > CAP ? [`  +${igPosts.length - CAP} more in ig_posts`] : [])].join("\n")
+    : "";
+
+  const fullText = [digestText, igText, gapsText, alertText].filter(Boolean).join("\n\n");
 
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
@@ -630,7 +806,7 @@ async function digest(save: boolean, hours: number | null) {
   }
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
-    alerts: alerts.length, leads: leads.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
+    alerts: alerts.length, leads: leads.length, instagram: igPosts.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };
 }
@@ -643,9 +819,16 @@ Deno.serve(async (req) => {
       const keys: Keys = {
         TICKETMASTER_API_KEY: req.headers.get("x-ticketmaster-key") || Deno.env.get("TICKETMASTER_API_KEY") || undefined,
         EDMTRAIN_API_KEY: req.headers.get("x-edmtrain-key") || Deno.env.get("EDMTRAIN_API_KEY") || undefined,
+        IG_ACCESS_TOKEN: req.headers.get("x-ig-token") || Deno.env.get("IG_ACCESS_TOKEN") || undefined,
       };
       const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
       return Response.json({ ok: true, mode, results: res });
+    }
+    if (mode === "ocr_queue" || mode === "ocr_result") {
+      if (!(await igTokenOk(req.headers.get("x-ig-token")))) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+      if (mode === "ocr_queue") return Response.json({ ok: true, mode, items: await ocrQueue() });
+      const body = await req.json().catch(() => ({}));
+      return Response.json({ ok: true, mode, ...(await ocrResult(Array.isArray(body.results) ? body.results : [])) });
     }
     if (mode === "digest") {
       const h = url.searchParams.get("hours");
