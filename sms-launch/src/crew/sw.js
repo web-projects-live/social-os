@@ -1,6 +1,6 @@
 // everydrop crew app service worker: offline shell, cached show list, weekend alerts.
-const SHELL = 'everydrop-crew-v2';
-const FILES = ['./', './index.html', './crew.js', './crew.css', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
+const SHELL = 'everydrop-crew-v3';
+const FILES = ['./', './index.html', './crew.js?v=3', './crew.css?v=3', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/crew/')) return;
-  e.respondWith(fetch(e.request).then((r) => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => {
     if (r.ok) { const copy = r.clone(); caches.open(SHELL).then((c) => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
