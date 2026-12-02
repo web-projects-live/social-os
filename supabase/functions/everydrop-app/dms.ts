@@ -89,18 +89,19 @@ const nameOf = (f: any): string => typeof f === "string" ? f : String(pick(f, "n
 export type Msg = { from: string; text: string; at: string | null; mine: boolean };
 export type Thread = { id: string; platform: string; name: string; messages: Msg[]; last_at: string | null; needs_reply: boolean; window_ends: string | null; url?: string };
 
-const OUR_NAMES = /everydrop|john carraway/i;
-
+// RobinReach DM shape (seen Dec 2): thread {thread_id, platform, commenter_name, last_commented_at,
+// reply_window_open, recent_messages[]}; message {from: "person" | "account", author, content,
+// incoming, posted_at}. "account" is the brand's own side. Don't guess by name: John's personal
+// Instagram is also called John Carraway.
 function normMsg(m: any): Msg {
-  const fromRaw = pick(m, "from", "author", "sender", "from_name", "author_name");
-  const from = nameOf(fromRaw);
-  const dir = String(pick(m, "direction", "type") ?? "");
-  const mine = Boolean(pick(m, "from_me", "is_from_page", "is_own", "outgoing", "is_reply", "from_brand")) ||
-    /out(bound|going)?|sent/i.test(dir) || OUR_NAMES.test(from) || /^(account|brand|page)$/i.test(from);
+  const side = String(m?.from ?? "").toLowerCase();
+  const mine = m?.incoming === false || side === "account" ||
+    Boolean(pick(m, "from_me", "is_from_page", "is_own", "outgoing", "from_brand"));
+  const author = String(pick(m, "author", "author_name", "sender", "from_name") ?? (/^(person|account)$/.test(side) ? "" : side));
   return {
-    from: mine ? "You" : (from || "Them"),
-    text: String(pick(m, "message", "text", "body", "content", "comment") ?? ""),
-    at: (pick(m, "created_at", "timestamp", "sent_at", "created_time", "date") as string) ?? null,
+    from: mine ? "You" : (author || "Them"),
+    text: String(pick(m, "content", "message", "text", "body", "comment") ?? ""),
+    at: (pick(m, "posted_at", "created_at", "timestamp", "sent_at", "created_time") as string) ?? null,
     mine,
   };
 }
@@ -113,15 +114,15 @@ export function normThreads(res: any): Thread[] {
     const messages = msgs.map(normMsg).sort((a, b) => Date.parse(a.at ?? "0") - Date.parse(b.at ?? "0"));
     const last = messages[messages.length - 1];
     const lastIn = [...messages].reverse().find((m) => !m.mine);
-    const name = nameOf(pick(t, "participant", "contact", "customer", "author", "from")) ||
-      String(pick(t, "participant_name", "contact_name", "author_name", "title", "name") ?? "") || lastIn?.from || "Someone";
+    const name = String(pick(t, "commenter_name", "participant_name", "contact_name", "author_name") ?? "") ||
+      nameOf(pick(t, "participant", "contact", "customer")) || lastIn?.from || "Someone";
     const lastInAt = lastIn?.at ? Date.parse(lastIn.at) : NaN;
     return {
-      id: String(pick(t, "id", "thread_id", "uuid")),
-      platform: String(pick(t, "platform", "provider", "network", "social_profile.platform", "source") ?? "").toLowerCase(),
+      id: String(pick(t, "thread_id", "id", "uuid")),
+      platform: String(pick(t, "platform", "provider", "network", "source") ?? "").toLowerCase(),
       name,
       messages,
-      last_at: last?.at ?? (pick(t, "updated_at", "last_message_at") as string) ?? null,
+      last_at: last?.at ?? (pick(t, "last_commented_at", "updated_at", "last_message_at") as string) ?? null,
       needs_reply: Boolean(last && !last.mine),
       // RobinReach says directly whether Meta still allows a reply (24h after their last message)
       window_ends: t.reply_window_open === false ? new Date(0).toISOString()
