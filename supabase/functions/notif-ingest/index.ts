@@ -89,7 +89,10 @@ function parseChat(title: string, text: string): { chat: string; sender: string;
   if (at > 0) { sender = chat.slice(0, at).trim(); chat = chat.slice(at + 3).trim(); }
   else if (/^[^:]{1,60}: [^:]{1,40}$/.test(chat)) { const i = chat.indexOf(": "); sender = chat.slice(i + 2).trim(); chat = chat.slice(0, i).trim(); }
   const m = text.match(/^([^:\n]{1,40}):\s+([\s\S]*)$/);
+  // "Jayden sent a photo." / "Ana reacted to your message": an event chat message with no text.
+  const act = text.match(/^([^:\n]{1,40}?) (sent an? (photo|video|gif|sticker|voice|audio|image|attachment|link)|reacted to|replied to|liked a message)\b/i);
   if (m && !sender) { sender = m[1].trim(); message = m[2]; }
+  else if (act && !sender) { sender = act[1].trim(); message = ""; }
   else if (m && sender && m[1].trim() === sender) message = m[2];
   // No sender in the title or text means a direct message: not a group chat, ignore it.
   if (!sender || !chat || sender === chat) return null;
