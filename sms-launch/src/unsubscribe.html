@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Unsubscribe · {{BRAND_NAME}}</title>
+<link rel="stylesheet" href="sms.css">
+<link rel="icon" href="favicon-32.png" type="image/png">
+<meta name="theme-color" content="#05071C">
+</head>
+<body>
+<main>
+  <header><a href="./" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="180" height="48"></a></header>
+  <h1>Unsubscribe</h1>
+  <div class="card" id="box">
+    <p id="msg">Stop getting {{BRAND_NAME}} crew emails?</p>
+    <button id="go" type="button">Unsubscribe</button>
+  </div>
+  <footer><a href="crew/">Florida shows</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
+</main>
+<script>
+(function () {
+  var p = new URLSearchParams(location.search), s = p.get('s') || '', t = p.get('t') || '';
+  var msg = document.getElementById('msg'), go = document.getElementById('go');
+  if (!/^[0-9a-f-]{36}$/.test(s) || !t) { msg.textContent = 'This unsubscribe link looks incomplete. Email {{SUPPORT_EMAIL}} and we’ll take you off the list.'; go.hidden = true; return; }
+  go.addEventListener('click', function () {
+    go.disabled = true; msg.textContent = 'One sec…';
+    fetch('https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew-mail?action=unsub', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: s, t: t })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) { msg.textContent = 'Done. You won’t get any more {{BRAND_NAME}} crew emails. The show list at everydroplive.com/crew is still yours anytime.'; go.hidden = true; }
+      else { msg.textContent = 'That link didn’t work. Email {{SUPPORT_EMAIL}} and we’ll take you off the list.'; go.hidden = true; }
+    }).catch(function () { msg.textContent = 'Something went wrong. Try again, or email {{SUPPORT_EMAIL}}.'; go.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

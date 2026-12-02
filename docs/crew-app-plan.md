@@ -21,3 +21,10 @@ A public PWA the crew installs to follow Florida shows and, later, talk with the
 
 ## Public data rule
 Only public listing info is shown. Fan data stays private; no raw IPs.
+
+## Welcome email (built Dec 2, off until approved)
+
+- New crew signups get one welcome email from John Carraway <john@everydroplive.com>, replies go to that address. Function `crew-mail` (cron every 15 min), log in `crew_mail_log` (one welcome per email, ever).
+- Unsubscribe: footer link to everydroplive.com/unsubscribe.html plus a one-click List-Unsubscribe header. It sets every crew_signups row for that email to unsubscribed.
+- Goes live when all are true: Joel approves the copy, a Resend account with everydroplive.com verified (DNS at Porkbun), `RESEND_API_KEY` secret set, `crew_app_config.mail_postal` filled (CAN-SPAM mailing address), `welcome_enabled` = true.
+- Resend free tier: 3,000/month, 100/day; `mail_daily_cap` is 90. Crew app sign-ins (phase 2) will reuse the same welcome.
