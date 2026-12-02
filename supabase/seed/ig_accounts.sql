@@ -1,5 +1,5 @@
 insert into public.ig_accounts (handle,name,kind,region,expected_words,evidence_url) values
-('clubspacemiami','Club Space','venue','south_fl',array['space','miami']::text[],'https://clubspace.com'),
+-- clubspacemiami removed: not a business account; the club is @clubspace
 ('floydmiami','Floyd Miami','venue','south_fl',array['floyd','miami']::text[],'https://floydmiami.com'),
 ('ultra','Ultra Music Festival','festival','south_fl',array['ultra']::text[],'https://ultramusicfestival.com'),
 ('iiipoints','III Points','festival','south_fl',array['iii','points']::text[],'https://iiipoints.com'),
@@ -88,7 +88,7 @@ insert into public.ig_accounts (handle,name,kind,region,expected_words,evidence_
 ('lows_only','Lows Only','collective','south_fl',array['lows']::text[],'https://shotgun.live/en/venues/lows-only'),
 ('un_mute','Un_Mute (Miami)','collective','south_fl',array['mute']::text[],'https://shotgun.live/en/venues/un-mute'),
 ('donotsit','Do Not Sit On The Furniture','venue','south_fl',array['furniture']::text[],'https://shotgun.live/en/venues/do-not-sit-on-the-furniture'),
-('treehousemiami','Treehouse Miami Beach','venue','south_fl',array['treehouse']::text[],'https://shotgun.live/venues/treehousemiami'),
+-- treehousemiami removed: that handle is a recording studio, not the club
 ('alwayslunes','alwayslunes (Miami)','collective','south_fl',array['lunes']::text[],'https://shotgun.live/venues/alwayslunes'),
 ('footwork305','Footwork (Miami)','collective','south_fl',array['footwork']::text[],'https://shotgun.live/venues/footwork'),
 ('ghostsound.us','Ghost Sound (Miami)','promoter','south_fl',array['ghost','sound']::text[],'https://shotgun.live/venues/ghost-sound-miami'),
