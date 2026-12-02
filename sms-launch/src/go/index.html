@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer-when-downgrade">
+<meta name="theme-color" content="#05071C">
+<title>everydrop</title>
+<meta property="og:site_name" content="everydrop">
+<meta property="og:title" content="everydrop live">
+<meta property="og:description" content="Any beat. Any crowd. everydrop. Shows, tickets and the crew.">
+<meta property="og:image" content="https://everydroplive.com/img/og-image.jpg">
+<link rel="icon" href="../favicon-32.png" type="image/png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05071C;color:#D3D9F5;font:16px/1.5 system-ui,sans-serif;text-align:center}a{color:#3BE8FF}</style>
+</head>
+<body>
+<p id="m">Taking you there&hellip;</p>
+<script>
+(function () {
+  // Tracked link: everydroplive.com/go/?c=<code> (also /go/<code> via 404.html). Logs one tap, then forwards.
+  var q = new URLSearchParams(location.search);
+  var code = (q.get('c') || location.search.replace(/^\?/, '').split('&')[0] || '').toLowerCase();
+  var home = 'https://everydroplive.com/';
+  function go(u) { location.replace(u); }
+  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(code)) return go(home);
+  var ref = '';
+  try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+  var nt = false;
+  try { nt = localStorage.getItem('ed_notrack') === '1'; } catch (e) {}
+  var done = false, t = setTimeout(function () { if (!done) { done = true; go(home); } }, 4000);
+  fetch('https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/traffic?action=go', {
+    method: 'POST', headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ c: code, r: ref, us: q.get('utm_source') || '', um: q.get('utm_medium') || '', uc: q.get('utm_campaign') || '', nt: nt })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (done) return; done = true; clearTimeout(t);
+    go(d && d.url ? d.url : home);
+  }).catch(function () { if (!done) { done = true; clearTimeout(t); go(home); } });
+})();
+</script>
+<noscript><p><a href="https://everydroplive.com/">Continue to everydrop</a></p></noscript>
+</body>
+</html>

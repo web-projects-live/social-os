@@ -258,7 +258,7 @@
         events: events || null, email_consent: true, age_confirmed: true, sms_consent: !!phone, phone: phone, source_page: location.pathname })
     }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
-      f.reset(); wrap.hidden = true; say("You're in. Welcome to the crew.", true);
+      if (window.edt) edt('signup'); f.reset(); wrap.hidden = true; say("You're in. Welcome to the crew.", true);
     }).catch(function () {
       say('That didn\'t go through. Try again, or email {{SUPPORT_EMAIL}}.');
     }).then(function () { btn.disabled = false; });
@@ -275,5 +275,6 @@
   addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
 })();
 </script>
+<script src="t.js?v=1" defer></script>
 </body>
 </html>

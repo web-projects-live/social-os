@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05071C">
+<title>everydrop</title>
+<script>
+// Short links: everydroplive.com/go/<code> -> /go/?c=<code>
+(function () {
+  var m = location.pathname.match(/^\/go\/([A-Za-z0-9-]{2,40})\/?$/);
+  if (m) location.replace('/go/?c=' + m[1].toLowerCase() + (location.search ? '&' + location.search.slice(1) : ''));
+})();
+</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05071C;color:#D3D9F5;font:16px/1.5 system-ui,sans-serif;text-align:center}a{color:#3BE8FF}</style>
+</head>
+<body>
+<p>That page isn't here. <a href="/">Go to {{BRAND_NAME}}</a></p>
+</body>
+</html>

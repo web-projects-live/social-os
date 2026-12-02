@@ -106,7 +106,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-radiate'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -194,9 +194,11 @@
     $('view-digest').hidden = t !== 'digest';
     $('view-dms').hidden = t !== 'dms';
     $('view-radiate').hidden = t !== 'radiate';
+    $('view-traffic').hidden = t !== 'traffic';
     store.set('ed_tab', t);
     if (t === 'dms') loadDms();
     if (t === 'radiate') loadRadiate();
+    if (t === 'traffic') loadTraffic();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 
@@ -428,17 +430,135 @@
     }
   }
 
+
+  // ---------- traffic (cookie-free site stats) ----------
+  const TRF = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/traffic';
+  let tdays = Number(store.get('ed_tdays')) || 7;
+  let tdata = null;
+  async function tapi(action, method = 'GET', body, qs = '') {
+    const r = await fetch(`${TRF}?action=${action}${qs}`, {
+      method,
+      headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw Object.assign(new Error('unauthorized'), { auth: true });
+    if (!r.ok || !j.ok) throw new Error(j.error || `error ${r.status}`);
+    return j;
+  }
+  const money = (c) => '$' + (c / 100).toFixed(2);
+  const tbl = (head, rows) => `<table class="tbl"><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${rows.join('')}</table>`;
+  const tr = (cells, cls = '') => `<tr>${cells.map((c, i) => `<td${i === 0 && cls ? ` class="${cls}"` : ''}>${esc(c)}</td>`).join('')}</tr>`;
+
+  function renderTraffic() {
+    const d = tdata; if (!d) return;
+    document.querySelectorAll('#trange button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === tdays));
+    const ins = $('tinsight');
+    if (d.insight) { ins.hidden = false; ins.innerHTML = `<h2>Last week</h2><p>${esc(d.insight.summary)}</p>`; } else ins.hidden = true;
+    const t = d.totals;
+    $('ttotals').innerHTML = [
+      [t.views, 'page views'], [t.visitors, 'people (per day)'], [t.ticket_clicks, 'ticket clicks'], [t.signups, 'crew signups'],
+    ].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+    const maxV = Math.max(1, ...d.daily.map((x) => x.views));
+    const parts = [];
+    if (d.daily.length > 1) parts.push(`<section class="card"><h2>Views by day</h2><div class="bars">${d.daily.map((x) => `<i title="${esc(x.day)}: ${x.views}" style="height:${Math.round((x.views / maxV) * 100)}%"></i>`).join('')}</div></section>`);
+    parts.push(`<section class="card"><h2>Ticket clicks by show</h2>${d.events.length ? tbl(['Show / from', 'Clicks'], d.events.flatMap((e) => [
+      `<tr><td><b>${esc(e.label)}</b></td><td><b>${e.clicks}</b></td></tr>`, ...e.by.map((b) => tr([b.placement, b.clicks], 'sub'))])) : '<p class="muted">No ticket clicks yet.</p>'}</section>`);
+    parts.push(`<section class="card"><h2>Where people come from</h2>${d.sources.length ? tbl(['Source', 'Views', 'People', 'Tix', 'Joins'], d.sources.map((s) => tr([s.source, s.views, s.visitors, s.ticket_clicks, s.signups]))) : '<p class="muted">No visits yet.</p>'}</section>`);
+    if (d.pages.length) parts.push(`<section class="card"><h2>Top pages</h2>${tbl(['Page', 'Views'], d.pages.map((p) => tr([p.path, p.views])))}</section>`);
+    if (d.outbound.length) parts.push(`<section class="card"><h2>Other links clicked</h2>${tbl(['Link', 'Clicks'], d.outbound.map((o) => tr([o.link, o.clicks])))}</section>`);
+    if (d.devices.length) parts.push(`<p class="muted small center">${d.devices.map((x) => `${esc(x.device)}: ${x.views}`).join(' · ')}</p>`);
+    $('tbody').innerHTML = parts.join('');
+    $('tlinks').innerHTML = d.links.length ? d.links.map((l) => `<div class="lk" data-code="${esc(l.code)}">
+      <div><b>${esc(l.label)}</b>${l.active ? '' : ' <span class="tag">off</span>'}</div>
+      <div class="u">${esc(l.url)}</div>
+      <div class="st">${l.taps} tap${l.taps === 1 ? '' : 's'}${l.ticket_clicks ? ` · ${l.ticket_clicks} to tickets` : ''}${l.signups ? ` · ${l.signups} joined` : ''}${l.cost_cents ? ` · cost ${money(l.cost_cents)}${l.cost_per_tap_cents != null ? `, ${money(l.cost_per_tap_cents)} a tap` : ''}` : ''} · goes to ${esc(host(l.target_url))}</div>
+      <div class="row"><button class="btn btn-ghost btn-sm" data-act="copy">Copy</button><button class="btn btn-ghost btn-sm" data-act="qr">QR</button><button class="btn btn-ghost btn-sm" data-act="toggle">${l.active ? 'Turn off' : 'Turn on'}</button></div>
+    </div>`).join('') : '<p class="muted">No tracked links yet.</p>';
+    // Targets for new links: shows on the site, plus anything already used.
+    const seen = new Map();
+    for (const l of d.links) if (!seen.has(l.target_url)) seen.set(l.target_url, l.event_key ? l.event_key.replace(/-/g, ' ') : host(l.target_url));
+    const sel = $('tl_target'), cur = sel.value;
+    sel.innerHTML = `<option value="https://everydroplive.com/">everydroplive.com home page</option>` +
+      [...seen.entries()].filter(([u]) => u !== 'https://everydroplive.com/').map(([u, n]) => `<option value="${esc(u)}">${esc(n)} tickets (${esc(host(u))})</option>`).join('') +
+      `<option value="">Another link...</option>`;
+    if (cur) sel.value = cur;
+    $('tl_url').hidden = sel.value !== '';
+  }
+
+  async function loadTraffic() {
+    $('tstatus').textContent = tdata ? '' : 'Loading...';
+    try {
+      tdata = await tapi('stats', 'GET', null, `&days=${tdays}`);
+      $('tstatus').textContent = '';
+      renderTraffic();
+    } catch (e) {
+      if (e.auth) { lock('That key didn\'t work. Paste it again.'); return; }
+      $('tstatus').textContent = 'Couldn\'t load traffic: ' + e.message;
+    }
+  }
+  document.querySelectorAll('#trange button').forEach((b) => b.onclick = () => { tdays = Number(b.dataset.d); store.set('ed_tdays', String(tdays)); loadTraffic(); });
+  $('tl_target').onchange = () => { $('tl_url').hidden = $('tl_target').value !== ''; };
+  $('tform').onsubmit = async (e) => {
+    e.preventDefault();
+    const target = $('tl_target').value || $('tl_url').value.trim();
+    const cost = $('tl_cost').value.trim();
+    const ev = (tdata && tdata.links.find((l) => l.target_url === target)) || null;
+    $('tlerr').hidden = true; $('tl_save').disabled = true;
+    try {
+      const r = await tapi('link_save', 'POST', { label: $('tl_label').value.trim(), target_url: target, channel: $('tl_channel').value,
+        event_key: ev ? ev.event_key : null, cost_cents: cost ? Math.round(Number(cost) * 100) : null });
+      $('tform').reset(); $('tnew').open = false;
+      try { await navigator.clipboard.writeText(r.link.url); $('tstatus').textContent = 'Link made and copied: ' + r.link.url; } catch (_) { $('tstatus').textContent = 'Link made: ' + r.link.url; }
+      await loadTraffic();
+    } catch (err) {
+      if (err.auth) { lock('That key didn\'t work. Paste it again.'); return; }
+      $('tlerr').textContent = err.message; $('tlerr').hidden = false;
+    } finally { $('tl_save').disabled = false; }
+  };
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      s.onload = ok; s.onerror = () => no(new Error('QR maker didn\'t load'));
+      document.head.appendChild(s);
+    });
+  }
+  $('tlinks').onclick = async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const row = b.closest('.lk'), l = tdata.links.find((x) => x.code === row.dataset.code); if (!l) return;
+    if (b.dataset.act === 'copy') {
+      try { await navigator.clipboard.writeText(l.url); b.textContent = 'Copied'; } catch (_) { prompt('Copy this link', l.url); }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    } else if (b.dataset.act === 'qr') {
+      const old = row.querySelector('img'); if (old) { old.remove(); return; }
+      try {
+        await loadQr();
+        const q = window.qrcode(0, 'M'); q.addData(l.url); q.make();
+        const img = document.createElement('img'); img.src = q.createDataURL(8, 2); img.alt = 'QR code for ' + l.label;
+        row.appendChild(img);
+        const p = document.createElement('p'); p.className = 'muted small'; p.textContent = 'Press and hold the code to save it.'; row.appendChild(p);
+      } catch (err) { $('tstatus').textContent = err.message; }
+    } else if (b.dataset.act === 'toggle') {
+      b.disabled = true;
+      try { await tapi('link_save', 'POST', { code: l.code, label: l.label, channel: l.channel, event_key: l.event_key, target_url: l.target_url, cost_cents: l.cost_cents, notes: l.notes, active: !l.active }); await loadTraffic(); }
+      catch (err) { $('tstatus').textContent = err.message; b.disabled = false; }
+    }
+  };
+
   // ---------- start ----------
   function unlocked() {
     $('locked').hidden = true;
     $('refresh').hidden = false; $('menu').hidden = false; $('tabs').hidden = false;
+    store.set('ed_notrack', '1'); // don't count John's own visits on this phone
     showTab(new URLSearchParams(location.search).get('tab') || store.get('ed_tab') || 'digest');
     const c = store.get('ed_cache');
     if (c) { try { digests = JSON.parse(c); if (digests.length) { renderDays(); renderDigest(digests[0]); } } catch (_) {} }
     load();
     refreshPushUI();
   }
-  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); };
+  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); } });
 

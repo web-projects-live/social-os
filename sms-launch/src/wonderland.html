@@ -31,7 +31,7 @@
 </style>
 <script>document.documentElement.classList.add('js')</script>
 </head>
-<body>
+<body data-event="project-wonderland" data-event-name="Project Wonderland">
 <nav class="nav" aria-label="Main">
   <a href="./" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
   <div class="nav-links"><a href="#chat" class="nav-link">Group chat</a><a href="#join" class="btn btn-sm">Join the crew</a></div>
@@ -196,7 +196,7 @@
         events: events || null, email_consent: true, age_confirmed: true, sms_consent: !!phone, phone: phone, source_page: location.pathname })
     }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
-      f.reset(); wrap.hidden = true; say("You're in. Welcome to the crew.", true);
+      if (window.edt) edt('signup'); f.reset(); wrap.hidden = true; say("You're in. Welcome to the crew.", true);
     }).catch(function () {
       say('That didn\'t go through. Try again, or email {{SUPPORT_EMAIL}}.');
     }).then(function () { btn.disabled = false; });
@@ -213,5 +213,6 @@
   addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
 })();
 </script>
+<script src="t.js?v=1" defer></script>
 </body>
 </html>

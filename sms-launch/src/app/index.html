@@ -23,6 +23,7 @@
   <button data-tab="digest" class="on">Digest</button>
   <button data-tab="dms">DMs <span id="dmcount" class="count" hidden></span></button>
   <button data-tab="radiate">Radiate <span id="rdcount" class="count" hidden></span></button>
+  <button data-tab="traffic">Traffic</button>
 </nav>
 
 <main id="main">
@@ -94,6 +95,39 @@
         <p id="everr" class="err" hidden></p>
       </form>
     </details>
+  </div>
+
+  <div id="view-traffic" hidden>
+    <nav id="trange" class="days">
+      <button data-d="7" class="on">7 days</button><button data-d="30">30 days</button><button data-d="90">90 days</button>
+    </nav>
+    <section id="tinsight" class="card" hidden></section>
+    <div id="ttotals" class="kpis"></div>
+    <div id="tbody"></div>
+    <section class="card">
+      <h2>Tracked links</h2>
+      <p class="muted small">Make one link per place you post it (a bio, a post, a paid listing, a flyer QR). Each tap is counted, then it goes straight to the ticket page or your site.</p>
+      <div id="tlinks"></div>
+      <details id="tnew">
+        <summary class="btn btn-ghost btn-sm">New tracked link</summary>
+        <form id="tform">
+          <input id="tl_label" placeholder="Where you'll post it, e.g. TikTok bio or Patch listing" required maxlength="80">
+          <select id="tl_target"></select>
+          <input id="tl_url" type="url" placeholder="https://... (ticket page or any page)" maxlength="500" hidden>
+          <div class="row">
+            <select id="tl_channel">
+              <option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option>
+              <option value="listing">Event listing</option><option value="flyer">Flyer or QR</option><option value="dm">DMs or texts</option><option value="other">Other</option>
+            </select>
+            <input id="tl_cost" type="number" min="0" step="0.01" placeholder="Cost $ (optional)">
+          </div>
+          <button class="btn" type="submit" id="tl_save">Make link</button>
+          <p id="tlerr" class="err" hidden></p>
+        </form>
+      </details>
+    </section>
+    <p class="muted small center">No cookies or banners. Counts people by a code that resets daily, so "people" is per day. Ticket sales happen on the ticket site, so they show up there (Posh shows sales on your link), not here. Your own visits from this phone aren't counted.</p>
+    <p id="tstatus" class="muted center"></p>
   </div>
 
   <div id="view-radiate" hidden>
