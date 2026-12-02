@@ -172,6 +172,9 @@
 
   // ---------- DMs ----------
   let threads = [];
+  let followups = [];
+  let events = [];
+  let editEv = null;
   let openId = null;
   const ago = (iso) => {
     if (!iso) return '';
@@ -207,7 +210,50 @@
         `<div class="prev"><span class="tag">${esc(plat(t.platform))}</span>${tag}${esc(last ? (last.mine ? 'You: ' : '') + last.text : '')}</div></button>`;
     }).join('');
     $('dmlist').querySelectorAll('.dm').forEach((b) => b.onclick = () => openThread(b.dataset.id));
+    renderFollowups();
   }
+
+  const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : 'date TBA';
+  function renderFollowups() {
+    $('fuwrap').hidden = !followups.length || Boolean(openId);
+    $('fulist').innerHTML = followups.map((f) => `<div class="fu"><button class="link" data-t="${esc(f.thread_id)}"><b>${esc(f.name || 'Someone')}</b> said maybe to ${esc(f.event_title)} (${esc(day(f.event_date))})</button>` +
+      `<div class="muted small">${f.status === 'reminded' ? (f.window_open ? 'Check-in draft is in their thread.' : 'Reply window closed, so message them yourself in Instagram.') : 'I\'ll remind you before it.'}</div>` +
+      `<button class="btn btn-ghost btn-sm" data-done="${f.id}">Done</button></div>`).join('');
+    $('fulist').querySelectorAll('[data-t]').forEach((b) => b.onclick = () => openThread(b.dataset.t));
+    $('fulist').querySelectorAll('[data-done]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api('followup_done', 'POST', { id: +b.dataset.done }); followups = followups.filter((f) => f.id !== +b.dataset.done); renderFollowups(); }
+      catch (e) { b.disabled = false; b.textContent = 'Try again'; }
+    });
+  }
+
+  function renderEvents() {
+    $('evcount').textContent = events.length ? `(${events.length})` : '';
+    $('evlist').innerHTML = events.map((e) => `<div class="fu"><b>${esc(e.title)}</b><div class="muted small">${esc([day(e.event_date), e.venue, e.city, e.promo_code ? 'code ' + e.promo_code.toUpperCase() : ''].filter(Boolean).join(' · '))}</div>` +
+      `<div class="row"><button class="btn btn-ghost btn-sm" data-ed="${e.id}">Edit</button><button class="btn btn-ghost btn-sm" data-rm="${e.id}">Remove</button></div></div>`).join('') ||
+      '<p class="muted small">No events yet.</p>';
+    $('evlist').querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => {
+      const e = events.find((x) => x.id === +b.dataset.ed); if (!e) return;
+      editEv = e.id;
+      $('ev_title').value = e.title || ''; $('ev_date').value = e.event_date || ''; $('ev_city').value = e.city || '';
+      $('ev_venue').value = e.venue || ''; $('ev_url').value = e.ticket_url || ''; $('ev_code').value = e.promo_code || ''; $('ev_notes').value = e.notes || '';
+      $('ev_save').textContent = 'Save changes'; $('ev_cancel').hidden = false; $('ev_title').focus();
+    });
+    $('evlist').querySelectorAll('[data-rm]').forEach((b) => b.onclick = async () => {
+      const e = events.find((x) => x.id === +b.dataset.rm);
+      if (!e || !confirm(`Remove ${e.title}? Drafts will stop mentioning it.`)) return;
+      try { events = (await api('event_delete', 'POST', { id: e.id })).events || []; renderEvents(); } catch (err) { alert('Couldn\'t remove: ' + err.message); }
+    });
+  }
+  function resetEvForm() { editEv = null; $('evform').reset(); $('ev_save').textContent = 'Add event'; $('ev_cancel').hidden = true; $('everr').hidden = true; }
+  $('ev_cancel').onclick = resetEvForm;
+  $('evform').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { id: editEv, title: $('ev_title').value, event_date: $('ev_date').value, city: $('ev_city').value, venue: $('ev_venue').value,
+      ticket_url: $('ev_url').value, promo_code: $('ev_code').value, notes: $('ev_notes').value };
+    try { events = (await api('event_save', 'POST', body)).events || []; resetEvForm(); renderEvents(); }
+    catch (err) { $('everr').textContent = err.message; $('everr').hidden = false; }
+  };
 
   function openThread(id) {
     const t = threads.find((x) => x.id === id);
@@ -215,6 +261,9 @@
     openId = id;
     $('dmlist').hidden = true; $('dmthread').hidden = false;
     $('dmhead').innerHTML = `${esc(t.name)} <span class="tag">${esc(plat(t.platform))}</span>`;
+    $('dmabout').textContent = t.about ? 'What I know: ' + t.about : '';
+    $('dmabout').hidden = !t.about;
+    $('fuwrap').hidden = true; $('evwrap').hidden = true;
     $('dmmsgs').innerHTML = t.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${esc(m.text)}<span class="t">${esc(m.mine ? 'You' : m.from)} · ${esc(ago(m.at))}</span></div>`).join('');
     const w = left(t.window_ends);
     $('dmwindow').textContent = w === null ? '' : w === 0 ? 'Their last message is over 24 hours old, so Instagram and Facebook won\'t accept a reply from here. Reply in the app itself.'
@@ -227,14 +276,17 @@
     if (!t.draft && t.needs_reply && w !== 0) aiDraft();
   }
   $('dmdraft').oninput = () => { if (openId) store.set('ed_dm_' + openId, $('dmdraft').value); };
-  $('dmback').onclick = () => { openId = null; $('dmthread').hidden = true; $('dmlist').hidden = false; };
+  $('dmback').onclick = () => { openId = null; $('dmthread').hidden = true; $('dmlist').hidden = false; $('evwrap').hidden = false; renderFollowups(); };
 
   async function aiDraft() {
     const id = openId, b = $('dmai');
     b.disabled = true; b.textContent = 'Drafting…';
     try {
       const r = await api('draft', 'POST', { thread_id: id });
-      if (openId === id) { $('dmdraft').value = r.draft; $('dmnote').textContent = `Draft by ${r.model}. Edit it before you send.`; store.del('ed_dm_' + id); }
+      if (openId === id) {
+        $('dmdraft').value = r.draft; store.del('ed_dm_' + id);
+        $('dmnote').textContent = `Draft by ${r.model}. Edit it before you send.` + (r.maybe ? ` They sound like a maybe for ${r.maybe}, so I'll remind you before it.` : '');
+      }
       const t = threads.find((x) => x.id === id); if (t) { t.draft = r.draft; t.draft_model = r.model; }
     } catch (e) { $('dmnote').textContent = 'Couldn\'t draft: ' + e.message; }
     b.disabled = false; b.textContent = 'Redraft with AI';
@@ -267,6 +319,8 @@
       $('dmsetup').hidden = s.robinreach && s.gemini;
       $('dmsetupstate').textContent = `RobinReach key: ${s.robinreach ? 'added' : 'missing'} · Gemini key: ${s.gemini ? 'added' : 'missing'}`;
       threads = j.threads || [];
+      followups = j.followups || [];
+      events = j.events || []; renderEvents();
       if (!openId) renderList(); else { renderList(); $('dmlist').hidden = true; }
       $('dmstatus').textContent = !s.robinreach ? '' : threads.length ? '' : 'No DMs right now.';
     } catch (e) {

@@ -137,13 +137,9 @@ export async function hashText(s: string): Promise<string> {
   return Array.from(new Uint8Array(d)).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// ---------- drafting ----------
-const VOICE = `You write Instagram/Facebook DM replies for John Carraway, who runs "everydrop" (always lowercase), a Florida rave and EDM event crew that's just getting started. Goal: build a crew of good people who meet, party together and look out for each other.
-Voice: warm, upbeat, short like a real text (1-3 sentences), casual but not cringe, at most one emoji, no hashtags, no dashes.
-Rules: never mention drugs or substances; never invent dates, prices, lineups, venues, guest lists or discounts; you ARE John, so write in first person; if asked something you don't know, say you'll check and get back to them. Don't promise anything. If they want to join the crew, invite them to follow @everydroplive and sign up at everydroplive.com. Reply in the language they wrote in. Output only the reply text.`;
-
+// ---------- drafting (prompt and memory live in brain.ts) ----------
 let geminiModel: string | null = null;
-async function pickGeminiModel(): Promise<string> {
+export async function pickGeminiModel(): Promise<string> {
   const want = Deno.env.get("GEMINI_MODEL");
   if (want) return want;
   if (geminiModel) return geminiModel;
@@ -159,29 +155,8 @@ async function pickGeminiModel(): Promise<string> {
   return geminiModel;
 }
 
-function template(t: Thread): string {
+export function template(t: Thread): string {
   const first = t.name.split(/\s+/)[0];
   const hi = first && first !== "Someone" ? `hey ${first}! ` : "hey! ";
   return `${hi}thanks for reaching out to everydrop 🙌 I'll get back to you on this shortly.`;
-}
-
-export async function draftFor(t: Thread): Promise<{ draft: string; model: string }> {
-  if (!geminiKey()) return { draft: template(t), model: "template" };
-  const convo = t.messages.slice(-12).map((m) => `${m.mine ? "John" : (m.from || "Them")}: ${m.text}`).join("\n");
-  const model = await pickGeminiModel();
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": geminiKey(), "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: VOICE }] },
-      contents: [{ role: "user", parts: [{ text: `Platform: ${t.platform || "instagram"}\nConversation so far:\n${convo}\n\nWrite John's next reply.` }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }, // newer models spend part of this on thinking
-    }),
-  });
-  if (!r.ok) return { draft: template(t), model: `template (Gemini ${r.status})` };
-  const j = await r.json();
-  const c = j.candidates?.[0];
-  const text = (c?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("").trim();
-  if (c?.finishReason === "MAX_TOKENS") return { draft: template(t), model: "template (Gemini cut off)" };
-  return text ? { draft: text.replace(/^["']|["']$/g, ""), model } : { draft: template(t), model: "template (empty)" };
 }

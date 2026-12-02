@@ -59,10 +59,15 @@
       <p class="muted">DMs need your RobinReach API key, and AI drafts need your Gemini key. Both go in Supabase as Edge Function secrets. Until the Gemini key is in, drafts use a simple template.</p>
       <p id="dmsetupstate" class="muted"></p>
     </section>
+    <section id="fuwrap" class="card" hidden>
+      <h2>Follow-ups</h2>
+      <div id="fulist"></div>
+    </section>
     <div id="dmlist"></div>
     <section id="dmthread" hidden>
       <button id="dmback" class="btn btn-ghost btn-sm">&larr; All DMs</button>
       <div id="dmhead" class="dmhead"></div>
+      <p id="dmabout" class="muted small" hidden></p>
       <div id="dmmsgs" class="msgs"></div>
       <div id="dmwindow" class="muted small"></div>
       <textarea id="dmdraft" rows="4" placeholder="Your reply"></textarea>
@@ -73,6 +78,21 @@
       <p id="dmnote" class="muted small"></p>
     </section>
     <p id="dmstatus" class="muted center"></p>
+    <details id="evwrap" class="card">
+      <summary><h2>Your events <span id="evcount"></span></h2></summary>
+      <p class="muted small">Drafts only bring up events listed here, and only once a conversation is warmed up. Dates, links and codes are used exactly as you type them.</p>
+      <div id="evlist"></div>
+      <form id="evform">
+        <input id="ev_title" placeholder="Event name" required maxlength="120">
+        <div class="row"><input id="ev_date" type="date"><input id="ev_city" placeholder="City" maxlength="40"></div>
+        <input id="ev_venue" placeholder="Venue (optional)" maxlength="80">
+        <input id="ev_url" type="url" placeholder="Ticket link, https://... (optional)" maxlength="300">
+        <input id="ev_code" placeholder="Promo code (optional)" maxlength="40" autocapitalize="characters">
+        <textarea id="ev_notes" rows="2" placeholder="What people should know, in your words (optional)" maxlength="400"></textarea>
+        <div class="row"><button class="btn" type="submit" id="ev_save">Add event</button><button class="btn btn-ghost" type="button" id="ev_cancel" hidden>Cancel</button></div>
+        <p id="everr" class="err" hidden></p>
+      </form>
+    </details>
   </div>
 
   <section id="settings" class="card" hidden>

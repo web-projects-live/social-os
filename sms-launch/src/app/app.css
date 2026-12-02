@@ -60,3 +60,10 @@ details.sec>summary{cursor:pointer;list-style:none}
 .msg.mine{align-self:flex-end;background:rgba(122,162,255,.18)}
 .msg .t{display:block;font-size:.72rem;color:var(--muted);margin-top:3px}
 textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0b0f30;color:var(--text);font:inherit;resize:vertical;margin-top:8px}
+.fu{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.fu:last-child{border-bottom:0}
+.link{background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit;cursor:pointer}
+#evwrap summary{list-style:none;cursor:pointer}
+#evwrap summary h2{display:inline}
+#evform input,#evform textarea{width:100%;margin:6px 0}
+#evform .row input{flex:1}
