@@ -332,13 +332,22 @@ async function srcTicketmaster(apiKey: string): Promise<Item[]> {
 }
 
 // ---------- source: EDMTrain API (key: GitHub secret EDMTRAIN_API_KEY) ----------
-async function srcEdmtrain(apiKey: string): Promise<Item[]> {
+// EDMTrain's terms bar mixing their events with other sources, storing past events, or caching
+// data older than 24 hours, and every event shown must carry their own link. So their events
+// never go into drops or the broadcast copy: they refresh the edmtrain_events cache, and the
+// private digest lists the ones none of the other sources have, each with EDMTrain's link.
+type EdmtrainItem = {
+  edmtrain_id: number; event_date: string; title: string; artists: string[]; venue: string | null;
+  city: string | null; region: string; kind: string; start_label: string | null; link: string;
+};
+async function srcEdmtrain(apiKey: string): Promise<EdmtrainItem[]> {
   const locs = JSON.parse(await get(`https://edmtrain.com/api/locations?state=Florida&client=${encodeURIComponent(apiKey)}`, "application/json"));
   const ids = (locs?.data ?? []).map((l: { id: number }) => l.id).join(",");
   if (!ids) throw new Error("edmtrain: no Florida locations returned");
   const j = JSON.parse(await get(`https://edmtrain.com/api/events?locationIds=${ids}&client=${encodeURIComponent(apiKey)}`, "application/json"));
-  const items: Item[] = [];
+  const items: EdmtrainItem[] = [];
   for (const e of j?.data ?? []) {
+    if (!e.id || !e.date || !e.link) continue;
     const artists = (e.artistList ?? []).map((a: { name: string }) => a.name);
     const title = e.name || artists.join(", ") || "TBA";
     if (e.venue?.state && !/^(FL|Florida)$/i.test(String(e.venue.state))) continue;
@@ -346,19 +355,16 @@ async function srcEdmtrain(apiKey: string): Promise<Item[]> {
     const st = String(e.startTime ?? "").match(/^(\d{1,2}):(\d{2})/);
     const startLabel = st ? `${((+st[1] + 11) % 12) + 1}${st[2] === "00" ? "" : ":" + st[2]}${+st[1] < 12 ? "am" : "pm"}` : null;
     items.push({
-      dedup_key: key(e.date, e.venue?.name ?? city, title),
+      edmtrain_id: e.id,
+      event_date: e.date,
       title,
       artists,
       venue: e.venue?.name ?? null,
       city,
       region: regionFor(city),
-      event_date: e.date,
-      start_label: startLabel,
       kind: e.festivalInd ? "festival" : (e.afterpartyInd || looksLikeAfters(title, startLabel)) ? "afters" : "show",
-      ticket_url: e.link ?? null,
-      event_url: e.link ?? null,
-      age: e.ages ?? null,
-      raw: { id: e.id, created: e.createdDate ?? null },
+      start_label: startLabel,
+      link: e.link,
     });
   }
   return items;
@@ -438,12 +444,13 @@ async function srcTechnoAirlines(): Promise<Item[]> {
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
 type Keys = Record<string, string | undefined>;
-const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string }> = {
+const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean }> = {
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
-  edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!), needsKey: "EDMTRAIN_API_KEY" },
+  // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
+  edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
 };
 
 async function collect(force: boolean, only: string | null, keys: Keys) {
@@ -466,6 +473,15 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
     await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", st.source);
     try {
       const items = await src.run(keys);
+      if (src.gapsOnly) {
+        const { data, error } = await db.rpc("edmtrain_refresh", { p_items: items });
+        if (error) throw new Error(error.message);
+        const only = Number(data ?? 0);
+        await db.from("drop_source_state").update({ last_hash: null, last_status: "ok", last_found: items.length, last_new: only, last_error: null }).eq("source", st.source);
+        await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "ok", found: items.length, new: only });
+        results[st.source] = { status: "ok", found: items.length, only_on_edmtrain: only, ms: Date.now() - t0 };
+        continue;
+      }
       const hash = await sha(JSON.stringify(items.map((i) => [i.dedup_key, i.onsale_at, i.presale_at, i.ticket_url])));
       let added = 0;
       let status = "unchanged";
@@ -487,6 +503,8 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       results[st.source] = { status: "error", error: msg };
     }
   }
+  // EDMTrain shows the other sources picked up since stop counting as EDMTrain-only.
+  await db.rpc("edmtrain_recheck");
   // Phone alerts that didn't match a show yet get another try against the fresh data.
   const { data: rematched } = await db.rpc("phone_alerts_rematch");
   results.phone_alerts_rematched = Number(rematched ?? 0);
@@ -580,7 +598,23 @@ async function digest(save: boolean, hours: number | null) {
     ? [`People to say hey to (${leads.length})`, ...leads.map((l) => `- ${l.sender} in ${l.chat_name} ${l.reason}${l.about ? ` (${l.about})` : ""}`)].join("\n")
     : "";
 
-  const fullText = [digestText, alertText].filter(Boolean).join("\n\n");
+  // Private only, never in the broadcast copy: EDMTrain shows none of the other sources have,
+  // each with EDMTrain's own link as their terms require.
+  const { data: gapRows } = await db.from("edmtrain_events")
+    .select("event_date, title, venue, city, region, link, first_seen_at")
+    .eq("in_drops", false).order("event_date", { ascending: true }).limit(500);
+  const gaps = (gapRows ?? []) as { event_date: string; title: string; venue: string | null; city: string | null; region: string; link: string; first_seen_at: string }[];
+  const newGaps = gaps.filter((g) => g.first_seen_at >= since)
+    .sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region) || a.event_date.localeCompare(b.event_date));
+  const gapLine = (g: typeof gaps[number]) =>
+    `- ${fmtDay(g.event_date)}: ${g.title}${[g.venue, g.city].filter(Boolean).length ? ` @ ${[g.venue, g.city].filter(Boolean).join(", ")}` : ""} ${g.link}`;
+  const gapsText = gaps.length
+    ? [`Only on edmtrain, not in your other sources (${newGaps.length} new, ${gaps.length} upcoming in all)`,
+       ...(newGaps.length ? newGaps.slice(0, CAP).map(gapLine) : ["- nothing new since the last digest"]),
+       ...(newGaps.length > CAP ? [`  +${newGaps.length - CAP} more in edmtrain_events`] : [])].join("\n")
+    : "";
+
+  const fullText = [digestText, gapsText, alertText].filter(Boolean).join("\n\n");
 
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
@@ -596,7 +630,7 @@ async function digest(save: boolean, hours: number | null) {
   }
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
-    alerts: alerts.length, leads: leads.length,
+    alerts: alerts.length, leads: leads.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };
 }
