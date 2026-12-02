@@ -28,7 +28,7 @@
   const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   const dayLabel = (d) => {
-    if (d === state.today) return 'Tonight';
+    if (d === state.today) return 'Today';
     if (d === addDays(state.today, 1)) return 'Tomorrow';
     return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
   };
@@ -67,7 +67,7 @@
     const tix = safeUrl(s.tickets), info = safeUrl(s.link);
     const artists = (s.artists || []).filter((a) => a && a.toLowerCase() !== String(s.title).toLowerCase());
     const where = [s.venue, s.city].filter(Boolean).join(', ');
-    const meta = [s.time, s.price, s.age].filter(Boolean).join(' · ');
+    const meta = [...new Set([s.time, s.price, s.age].filter(Boolean))].join(' · ');
     const badge = s.kind === 'festival' ? '<span class="badge fest">Festival</span>' : s.kind === 'afters' ? '<span class="badge aft">Afters</span>' : '';
     const multi = s.end && s.end !== s.date ? `<span class="badge">${esc(shortDate(s.date))} to ${esc(shortDate(s.end))}</span>` : '';
     const img = safeUrl(s.image);
