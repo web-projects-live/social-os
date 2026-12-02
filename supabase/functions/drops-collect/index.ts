@@ -861,7 +861,16 @@ async function digest(save: boolean, hours: number | null) {
        ...(igPosts.length > CAP ? [`  +${igPosts.length - CAP} more in ig_posts`] : [])].join("\n")
     : "";
 
-  const fullText = [digestText, igText, gapsText, alertText, insightsText].filter(Boolean).join("\n\n");
+  // Disco Presents ambassador mail, summarized by the 6:30 AM mail run (migration 022).
+  const { data: mailRows } = await db.from("mail_notes").select("received_at, kind, summary")
+    .eq("source", "disco").gte("created_at", since).order("received_at", { ascending: true }).limit(30);
+  const mail = (mailRows ?? []) as { received_at: string; kind: string; summary: string }[];
+  const KIND: Record<string, string> = { sale: "sale", xp: "XP", festival: "new festival", code: "code", other: "update" };
+  const mailText = mail.length
+    ? [`Disco Presents (${mail.length})`, ...mail.map((m) => `- ${fmtWhen(m.received_at)}, ${KIND[m.kind] ?? "update"}: ${m.summary}`)].join("\n")
+    : "";
+
+  const fullText = [digestText, mailText, igText, gapsText, alertText, insightsText].filter(Boolean).join("\n\n");
 
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
@@ -877,7 +886,7 @@ async function digest(save: boolean, hours: number | null) {
   }
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
-    alerts: alerts.length, leads: leads.length, instagram: igPosts.length,
+    alerts: alerts.length, leads: leads.length, instagram: igPosts.length, disco: mail.length,
     chat_finds: finds.length, ig_finds: igf.length, links: lnk.length, hot: hotTop.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };
