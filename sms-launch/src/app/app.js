@@ -333,7 +333,7 @@
 
   // ---------- Radiate (group chats MacroDroid caught, last 48 hours) ----------
   const RAD = API.replace(/everydrop-app$/, 'radiate');
-  let rdChats = [], rdOpen = null, rdHook = false;
+  let rdChats = [], rdOpen = null, rdHook = false, rdDms = [];
   async function rapi(action, method = 'GET', body) {
     const r = await fetch(`${RAD}?action=${action}`, {
       method,
@@ -345,22 +345,36 @@
     if (!r.ok || !j.ok) throw new Error(j.error || `error ${r.status}`);
     return j;
   }
+  function renderDms() {
+    $('rdcount').textContent = rdDms.length; $('rdcount').hidden = !rdDms.length;
+    $('rddmwrap').hidden = !rdDms.length || Boolean(rdOpen);
+    $('rddms').innerHTML = rdDms.map((d) => `<div class="fu"><b>${esc(d.sender)}</b> <span class="muted small">${esc(ago(d.last_at))}${d.n > 1 ? ` · ${d.n} messages` : ''}</span>` +
+      `<div class="row"><button class="btn btn-ghost btn-sm" data-dmd="${d.id}">Draft opener</button></div><div class="muted small" id="dmd${d.id}"></div></div>`).join('');
+    $('rddms').querySelectorAll('[data-dmd]').forEach((b) => b.onclick = async () => {
+      const box = $('dmd' + b.dataset.dmd); b.disabled = true; b.textContent = 'Drafting…';
+      try {
+        const r = await rapi('dm_draft', 'POST', { id: +b.dataset.dmd });
+        box.innerHTML = `<div class="plain">${esc(r.draft)}</div><button class="btn btn-ghost btn-sm" data-cp>Copy</button>`;
+        box.querySelector('[data-cp]').onclick = async (ev) => { try { await navigator.clipboard.writeText(r.draft); ev.target.textContent = 'Copied'; } catch (_) { ev.target.textContent = 'Copy failed'; } };
+      } catch (e) { box.textContent = 'Couldn\'t draft: ' + e.message; }
+      b.disabled = false; b.textContent = 'Redraft';
+    });
+  }
   function renderRadiate() {
-    const need = rdChats.filter((c) => c.needs_reply).length;
-    $('rdcount').textContent = rdChats.length; $('rdcount').hidden = !rdChats.length;
+    renderDms();
     $('rdlist').innerHTML = rdChats.map((c, i) => {
       const last = c.messages[c.messages.length - 1];
       return `<button class="dm" data-i="${i}"><div class="top2"><span class="who">${esc(c.chat)}</span><span class="when">${esc(ago(c.last_at))}</span></div>` +
         `<div class="prev"><span class="tag">${c.n} new</span>${esc(last ? (last.mine ? 'You: ' : last.from + ': ') + last.text : '')}</div></button>`;
     }).join('');
     $('rdlist').querySelectorAll('.dm').forEach((b) => b.onclick = () => openChat(rdChats[+b.dataset.i].chat));
-    $('rdstatus').textContent = rdChats.length ? '' : 'No Radiate messages in the last 48 hours.';
+    $('rdstatus').textContent = rdChats.length ? '' : 'No Radiate group chat messages in the last 48 hours.';
     $('rdsend').hidden = !rdHook;
   }
   function openChat(chat) {
     const c = rdChats.find((x) => x.chat === chat); if (!c) return;
     rdOpen = chat;
-    $('rdlist').hidden = true; $('rdhook').hidden = true; $('rdthread').hidden = false;
+    $('rdlist').hidden = true; $('rdhook').hidden = true; $('rddmwrap').hidden = true; $('rdthread').hidden = false;
     $('rdhead').textContent = chat;
     $('rdmsgs').innerHTML = c.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${linkify(m.text)}<span class="t">${esc(m.mine ? 'You' : m.from)} · ${esc(ago(m.at))}</span></div>`).join('');
     $('rddraft').value = store.get('ed_rd_' + chat) || '';
@@ -368,7 +382,7 @@
     scrollTo(0, 0);
   }
   $('rddraft').oninput = () => { if (rdOpen) store.set('ed_rd_' + rdOpen, $('rddraft').value); };
-  $('rdback').onclick = () => { rdOpen = null; $('rdthread').hidden = true; $('rdlist').hidden = false; $('rdhook').hidden = false; };
+  $('rdback').onclick = () => { rdOpen = null; $('rdthread').hidden = true; $('rdlist').hidden = false; $('rdhook').hidden = false; renderDms(); };
   $('rdai').onclick = async () => {
     const chat = rdOpen, b = $('rdai');
     b.disabled = true; b.textContent = 'Drafting…';
@@ -404,7 +418,7 @@
     $('rdstatus').textContent = rdChats.length ? '' : 'Loading Radiate…';
     try {
       const j = await rapi('chats');
-      rdChats = j.chats || []; rdHook = Boolean(j.webhook);
+      rdChats = j.chats || []; rdHook = Boolean(j.webhook); rdDms = j.dms || [];
       $('rdhooknote').textContent = rdHook ? 'Your MacroDroid link is saved.' : '';
       renderRadiate();
       if (rdOpen) openChat(rdOpen);
