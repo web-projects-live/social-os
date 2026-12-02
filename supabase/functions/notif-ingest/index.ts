@@ -13,7 +13,9 @@
 //     signals it carried, afters / house parties / pop-ups people brought up (kind, day and city
 //     hints, never an address), Instagram links and other links shared (see migration 014).
 //   - chat_buffer keeps the message itself for 48 hours only, for a later read; then it's deleted.
-// Anything about drugs or substances is never a signal. Direct messages are ignored.
+// Anything about drugs or substances is never a signal. Direct messages are ignored, except Radiate
+// DMs: their notification ("<name>" / "sent you a new message") goes to radiate_dms (name and time
+// only; the notification has no message text). Each one is alerted once, then drops off.
 // Any other app is ignored.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -24,6 +26,8 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const LEAD_APPS = /edm ?train|radiate/i;
 // Words that mark a Radiate notification as an event alert, not a chat message.
 const RADIATE_ALERT = /\b(lineup|line-up|tickets?|presale|pre-sale|on ?sale|announc\w*|new event|reminder|starts|tonight|tomorrow|radiate|set times?|going|interested)\b/i;
+// Radiate's DM notification text, e.g. "sent you a new message".
+const RADIATE_DM = /^(sent you (a |an )?(new )?(message|messages|photo|picture|pic|video|voice (message|note)|gif|sticker|link|post|reel)|messaged you)\b/i;
 const CHAT_APPS = /whatsapp|telegram|discord|groupme|signal|messenger|instagram|messages|messaging|snapchat/i;
 
 // Never a signal, and the whole message is skipped.
@@ -168,6 +172,13 @@ Deno.serve(async (req) => {
     const radiateChat = /radiate/i.test(app) ? parseChat(title, text) : null;
     const isRadiateChat = radiateChat !== null &&
       !RADIATE_ALERT.test(radiateChat.sender) && !RADIATE_ALERT.test(radiateChat.chat);
+
+    // A Radiate DM: remember who messaged, for the follow-up list.
+    if (/radiate/i.test(app) && !radiateChat && title && RADIATE_DM.test(text.trim())) {
+      const { error } = await db.rpc("radiate_dm_add", { p_sender: clip(title, 60) });
+      if (error) throw new Error(error.message);
+      return Response.json({ ok: true, kind: "dm" });
+    }
 
     if (LEAD_APPS.test(app) && !isRadiateChat) {
       const { data, error } = await db.from("phone_alerts").insert({ app, title, body: clip(text, 1000) }).select("id").single();

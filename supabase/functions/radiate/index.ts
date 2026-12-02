@@ -4,10 +4,16 @@
 //   POST ?action=draft         token, {chat} -> an AI reply draft in John's voice (same brain as DM drafts)
 //   POST ?action=send          token, {chat, message} -> hands the reply to MacroDroid on John's phone
 //   POST ?action=webhook_save  token, {url} -> John's MacroDroid webhook URL (trigger.macrodroid.com), or "" to clear
+//   POST ?action=dm_draft      token, {id} -> an AI opener for a Radiate DM (the notification has no message text)
+//   POST ?action=morning       token (pg_cron, 7:30 AM ET) -> one push naming who messaged since the last one
 //
+// Radiate DMs (radiate_dms) are filled by notif-ingest from "<name> sent you a new message" notifications.
+// John asked for no replied/dismissed marking: each DM is in the 7 AM digest and the morning push once,
+// then marked alerted and deleted two days later.
 // Message text lives only in chat_buffer, which keeps 48 hours. Sending never happens on its own:
 // only John's tap calls ?action=send, and MacroDroid then replies to the Radiate notification.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import webpush from "npm:web-push@3.6.7";
 import { draftFor } from "../everydrop-app/brain.ts";
 import type { Thread } from "../everydrop-app/dms.ts";
 
@@ -38,6 +44,31 @@ async function threadFor(chat: string): Promise<Thread | null> {
   const messages = data.map((m) => ({ from: m.mine ? "John" : m.sender, text: m.body, at: m.received_at, mine: m.mine }));
   const last = messages[messages.length - 1];
   return { id: `radiate:${chat}`, platform: "radiate", name: `${chat} (Radiate group chat)`, messages, last_at: last.at, needs_reply: !last.mine, window_ends: null };
+}
+
+async function pushAll(note: { title: string; body: string; url: string; tag: string }) {
+  const { data: k } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).single();
+  if (!k) throw new Error("push keys missing");
+  webpush.setVapidDetails(k.subject, k.vapid_public, k.vapid_private);
+  const { data: subs } = await db.from("app_push_subs").select("id, endpoint, p256dh, auth");
+  let sent = 0;
+  for (const s of subs ?? []) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(note), { TTL: 6 * 3600, urgency: "normal" });
+      sent++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode ?? 0;
+      if (code === 404 || code === 410) await db.from("app_push_subs").delete().eq("id", s.id);
+    }
+  }
+  return { subs: subs?.length ?? 0, sent };
+}
+
+async function listDms() {
+  const since = new Date(Date.now() - KEEP_MS).toISOString();
+  const { data } = await db.from("radiate_dms").select("id, sender, last_at, n").gte("last_at", since)
+    .order("last_at", { ascending: false }).limit(60);
+  return data ?? [];
 }
 
 Deno.serve(async (req) => {
@@ -79,7 +110,7 @@ Deno.serve(async (req) => {
         const last = c.messages[c.messages.length - 1];
         return { ...c, messages: c.messages.slice(-60), n: c.messages.length, last_at: last.at, needs_reply: !last.mine };
       }).sort((a, b) => Date.parse(b.last_at) - Date.parse(a.last_at));
-      return json({ ok: true, chats, webhook: Boolean(rc?.webhook_url) });
+      return json({ ok: true, chats, dms: await listDms(), webhook: Boolean(rc?.webhook_url) });
     }
 
     if (action === "draft") {
@@ -107,6 +138,32 @@ Deno.serve(async (req) => {
       if (url && !webhookOk(url)) return json({ ok: false, error: "That doesn't look like a MacroDroid webhook link (https://trigger.macrodroid.com/...)" }, 400);
       await db.from("radiate_config").upsert({ id: 1, webhook_url: url || null, updated_at: new Date().toISOString() });
       return json({ ok: true, webhook: Boolean(url) });
+    }
+
+    if (action === "dm_draft") {
+      const { data: d } = await db.from("radiate_dms").select("sender, last_at").eq("id", +body.id).maybeSingle();
+      if (!d) return json({ ok: false, error: "Not found" }, 404);
+      const t: Thread = {
+        id: `radiate-dm:${d.sender.toLowerCase()}`, platform: "radiate", name: d.sender,
+        messages: [{ from: d.sender, text: "(sent John a DM on Radiate; the message itself isn't shown, so write a short friendly opener that works whatever they said)", at: d.last_at, mine: false }],
+        last_at: d.last_at, needs_reply: true, window_ends: null,
+      };
+      const r = await draftFor(db, t);
+      if (r.model.startsWith("template")) return json({ ok: false, error: "The AI draft didn't work just now, try again in a minute" }, 502);
+      return json({ ok: true, draft: r.draft, model: r.model });
+    }
+
+    if (action === "morning") {
+      await db.from("radiate_dms").delete().lt("alerted_at", new Date(Date.now() - KEEP_MS).toISOString());
+      const { data: open } = await db.from("radiate_dms").select("id, sender").is("alerted_at", null).order("last_at", { ascending: false });
+      if (!open?.length) return json({ ok: true, skipped: "no new DMs" });
+      const names = open.slice(0, 3).map((d) => d.sender).join(", ") + (open.length > 3 ? ` and ${open.length - 3} more` : "");
+      const r = await pushAll({
+        title: open.length === 1 ? "1 person messaged you on Radiate" : `${open.length} people messaged you on Radiate`,
+        body: `${names}.`, url: "/app/?tab=radiate", tag: "radiate-dms",
+      });
+      await db.from("radiate_dms").update({ alerted_at: new Date().toISOString() }).in("id", open.map((d) => d.id));
+      return json({ ok: true, open: open.length, ...r });
     }
 
     return json({ ok: false, error: "unknown action" }, 400);
