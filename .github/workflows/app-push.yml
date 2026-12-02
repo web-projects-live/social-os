@@ -5,7 +5,7 @@ name: app-push
 
 on:
   schedule:
-    - cron: "20 12 * * *"  # ~7:20 AM ET (8:20 AM during daylight time)
+    - cron: "40 12 * * *"  # backup for the pg_cron job at 12:25 UTC (~7:25 AM ET)
   workflow_dispatch:
 
 permissions:

@@ -22,3 +22,9 @@ create table if not exists app_push_config (
 alter table app_push_subs enable row level security;
 alter table app_push_config enable row level security;
 revoke all on app_push_subs, app_push_config from anon, authenticated;
+
+-- Morning push from inside Supabase (GitHub's scheduled runs can be late or skipped).
+-- app-push.yml stays as a backup; the function sends at most one daily push per 18h.
+create extension if not exists pg_cron;
+select cron.schedule('everydrop-app-daily-push', '25 12 * * *',
+  $$select net.http_post(url:='https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/everydrop-app?action=daily', headers:='{"content-type":"application/json"}'::jsonb, body:='{}'::jsonb)$$);
