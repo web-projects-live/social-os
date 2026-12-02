@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05071C">
+<title>everydrop · Florida shows</title>
+<meta name="description" content="Every rave, club night and festival in Florida in one place. Install the everydrop app and get the weekend's shows every Thursday.">
+<meta property="og:title" content="everydrop · Florida shows">
+<meta property="og:description" content="Every rave, club night and festival in Florida in one place.">
+<meta property="og:image" content="https://everydroplive.com/img/og-image.jpg">
+<meta property="og:url" content="https://everydroplive.com/crew/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="everydrop">
+<link rel="stylesheet" href="crew.css">
+</head>
+<body>
+<header class="top">
+  <a href="../" class="home" aria-label="everydrop home"><img src="icon-192.png" alt="" class="logo"></a>
+  <div class="brand"><b>everydrop</b><span>Florida shows</span></div>
+  <button id="install" class="pill" hidden>Install</button>
+  <button id="bell" class="icon-btn" aria-label="Show alerts" title="Show alerts"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg><i id="belldot" hidden></i></button>
+</header>
+
+<div class="bar">
+  <div class="chips" id="when" role="tablist" aria-label="When">
+    <button data-when="tonight">Tonight</button>
+    <button data-when="weekend">This weekend</button>
+    <button data-when="week">Next 7 days</button>
+    <button data-when="all">All</button>
+  </div>
+  <div class="chips" id="regions" aria-label="Where">
+    <button data-r="central_fl">Orlando</button>
+    <button data-r="tampa_bay">Tampa Bay</button>
+    <button data-r="south_fl">Miami</button>
+    <button data-r="north_fl">North FL</button>
+  </div>
+  <input id="q" type="search" placeholder="Search artists, venues, sounds" autocomplete="off" enterkeyhint="search">
+</div>
+
+<main id="main">
+  <section id="crewcard" class="card crew" hidden>
+    <button class="x" id="crewx" aria-label="Hide">&times;</button>
+    <h2>Crew chat is coming</h2>
+    <p>A group chat for the everydrop crew, right in this app. No Instagram needed. Join the crew list and you'll be first in.</p>
+    <a class="btn" href="../#join">Join the crew</a>
+  </section>
+  <p id="iostip" class="tip" hidden>On iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b> to install the app and get alerts.</p>
+  <div id="status" class="muted center">Loading shows…</div>
+  <div id="list"></div>
+  <button id="more" class="btn btn-ghost wide" hidden>Show more</button>
+  <footer class="foot">
+    <p>Listings come from public event sites like 19hz, Techno Airlines and Insomniac, and they change. Check the ticket page before you go.</p>
+    <p><a href="../#join">Join the crew</a> · <a href="../privacy.html">Privacy</a> · <a href="../contact.html">Contact</a> · <a href="https://www.instagram.com/everydroplive/">@everydroplive</a></p>
+    <p class="muted" id="updated"></p>
+  </footer>
+</main>
+
+<dialog id="alerts">
+  <form method="dialog" class="sheet" id="alertform">
+    <h2>Weekend alerts</h2>
+    <p class="muted">Every Thursday evening, the shows coming up that weekend. One alert a week, nothing else.</p>
+    <fieldset id="aregions">
+      <legend>Where</legend>
+      <label><input type="checkbox" value="central_fl"> Orlando and Central FL</label>
+      <label><input type="checkbox" value="tampa_bay"> Tampa Bay</label>
+      <label><input type="checkbox" value="south_fl"> Miami and South FL</label>
+      <label><input type="checkbox" value="north_fl"> Jacksonville and North FL</label>
+    </fieldset>
+    <p class="muted small">Pick none for all of Florida.</p>
+    <p id="amsg" class="msg" hidden></p>
+    <div class="row">
+      <button type="button" id="aon" class="btn">Turn on alerts</button>
+      <button type="button" id="asave" class="btn" hidden>Save</button>
+      <button type="button" id="atest" class="btn btn-ghost" hidden>Send a test</button>
+      <button type="button" id="aoff" class="btn btn-ghost" hidden>Turn off</button>
+      <button value="close" class="btn btn-ghost">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="crew.js"></script>
+</body>
+</html>

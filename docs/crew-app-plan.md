@@ -1,0 +1,22 @@
+# everydrop crew app (everydroplive.com/crew)
+
+A public PWA the crew installs to follow Florida shows and, later, talk with the crew without an Instagram account. Separate from John's private app at /app.
+
+## Phase 1: Florida show feed and weekend alerts (built Dec 2, 2026)
+- Page: `sms-launch/src/crew/` (static, deployed with the site). Filters: tonight, this weekend, next 7 days, all; Orlando, Tampa Bay, Miami, North FL; search.
+- Data: Edge Function `crew` (`?action=shows`) reads `drops` with the service role and returns listing fields only, and only rows whose every source is in `crew_app_config.public_sources` (19hz, Techno Airlines, Insomniac, Ticketmaster). Instagram, Radiate and EDMTrain data never reach it.
+- Install: Android install button; iPhone tip (Share, Add to Home Screen).
+- Alerts: opt-in web push, one a week (Thursday 5 PM ET, cron `everydrop-crew-weekly`), filtered by the regions picked. Stores only the push subscription and regions (`crew_push_subs`). Off switch deletes the row. `crew_app_config.alerts_enabled` pauses all sends.
+
+## Phase 2: crew sign-in
+- Supabase Auth email magic link (free tier sends a few emails an hour on the built-in mailer; switch to a custom SMTP such as Resend's free tier before launch).
+- Crew profile: display name, home region, sounds. 18+ confirmation and Terms acceptance at sign-up (the person ticks it).
+- Saves "going" on shows; RSVP counts shown as totals only.
+
+## Phase 3: crew chat
+- Supabase Realtime on a `crew_messages` table, RLS: signed-in, non-banned members read and post; one room per region plus a main room.
+- Moderation: report a message, John (and later mods) remove messages and ban members; rate limit posts; no images at first; links only from members older than a week.
+- Free tier fits early numbers (200 concurrent Realtime connections, 500 MB database).
+
+## Public data rule
+Only public listing info is shown. Fan data stays private; no raw IPs.
