@@ -5,11 +5,15 @@
 //   POST ?action=unsubscribe       header x-everydrop-token  body: {endpoint}
 //   POST ?action=test              header x-everydrop-token  -> sends a test push now
 //   POST ?action=daily             no token (GitHub Actions)  -> morning push, at most once per 18h
+//   GET  ?action=dms               token -> Instagram/Facebook conversations via RobinReach, with saved drafts
+//   POST ?action=draft             token, {thread_id} -> new AI draft (Gemini, or a template without a key)
+//   POST ?action=send              token, {thread_id, message} -> sends that reply through RobinReach
 //
 // The token is the same private key the phone alert inbox uses (notif_config id 1).
 // Digest text never leaves Supabase except to a caller holding that key.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
+import { draftFor, geminiKey, hashText, normThreads, rrKey, rrTool, type Thread } from "./dms.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -83,6 +87,29 @@ function summary(d: { item_count: number | null; alerts_count: number | null; di
   return parts.join(" · ");
 }
 
+async function lastInHash(t: Thread) {
+  const m = [...t.messages].reverse().find((x) => !x.mine);
+  return m ? await hashText(m.text + "|" + (m.at ?? "")) : null;
+}
+async function findThread(id: string): Promise<Thread> {
+  const t = normThreads(await rrTool("comments_list", { kind: "message" })).find((x) => x.id === id);
+  if (!t) throw new Error("conversation not found");
+  return t;
+}
+async function withDrafts(threads: Thread[]) {
+  if (!threads.length) return [];
+  const { data } = await db.from("dm_drafts").select("thread_id, draft, draft_model, for_message, sent_text, sent_at, send_error").in("thread_id", threads.map((t) => t.id));
+  const by = new Map((data ?? []).map((d) => [d.thread_id, d]));
+  const out = [];
+  for (const t of threads) {
+    const d = by.get(t.id);
+    const h = await lastInHash(t);
+    out.push({ ...t, draft: d && d.draft && d.for_message === h ? d.draft : null, draft_model: d?.draft_model ?? null,
+      sent_at: d?.sent_at ?? null, send_error: d?.send_error ?? null });
+  }
+  return out.sort((a, b) => Number(b.needs_reply) - Number(a.needs_reply) || Date.parse(b.last_at ?? "0") - Date.parse(a.last_at ?? "0"));
+}
+
 Deno.serve(async (req) => {
   const h = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -138,6 +165,39 @@ Deno.serve(async (req) => {
     if (action === "unsubscribe" && req.method === "POST") {
       const { endpoint } = await req.json();
       await db.from("app_push_subs").delete().eq("endpoint", String(endpoint ?? ""));
+      return json({ ok: true });
+    }
+
+
+    if (action === "dms" && req.method === "GET") {
+      const setup = { robinreach: Boolean(rrKey()), gemini: Boolean(geminiKey()) };
+      if (!setup.robinreach) return json({ ok: true, setup, threads: [] });
+      const raw = await rrTool("comments_list", { kind: "message" });
+      if (new URL(req.url).searchParams.get("raw") === "1") return json({ ok: true, raw: JSON.stringify(raw).slice(0, 3000) });
+      const threads = await withDrafts(normThreads(raw));
+      return json({ ok: true, setup, threads });
+    }
+
+    if (action === "draft" && req.method === "POST") {
+      const { thread_id } = await req.json();
+      const t = await findThread(String(thread_id ?? ""));
+      const { draft, model } = await draftFor(t);
+      await db.from("dm_drafts").upsert({ thread_id: t.id, draft, draft_model: model, for_message: await lastInHash(t), drafted_at: new Date().toISOString() });
+      return json({ ok: true, draft, model });
+    }
+
+    if (action === "send" && req.method === "POST") {
+      const { thread_id, message } = await req.json();
+      const text = String(message ?? "").trim();
+      if (!thread_id || !text) return json({ ok: false, error: "missing thread or message" }, 400);
+      if (text.length > 1000) return json({ ok: false, error: "message too long" }, 400);
+      try {
+        await rrTool("comments_reply", { thread_id: String(thread_id), message: text });
+      } catch (e) {
+        await db.from("dm_drafts").upsert({ thread_id: String(thread_id), send_error: String((e as Error).message).slice(0, 200) });
+        throw e;
+      }
+      await db.from("dm_drafts").upsert({ thread_id: String(thread_id), sent_text: text, sent_at: new Date().toISOString(), send_error: null, draft: null });
       return json({ ok: true });
     }
 

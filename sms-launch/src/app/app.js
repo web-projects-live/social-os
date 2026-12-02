@@ -106,7 +106,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -169,18 +169,125 @@
   $('install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installrow').hidden = true; refreshPushUI(); };
   addEventListener('appinstalled', () => { $('installrow').hidden = true; });
 
+
+  // ---------- DMs ----------
+  let threads = [];
+  let openId = null;
+  const ago = (iso) => {
+    if (!iso) return '';
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return 'now'; if (m < 60) return m + 'm'; if (m < 1440) return Math.round(m / 60) + 'h';
+    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  const left = (iso) => {
+    if (!iso) return null;
+    const ms = Date.parse(iso) - Date.now();
+    return ms > 0 ? ms : 0;
+  };
+  const plat = (p) => /insta|ig/.test(p) ? 'Instagram' : /face|fb|messenger/.test(p) ? 'Facebook' : (p || 'DM');
+
+  function showTab(t) {
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $('view-digest').hidden = t !== 'digest';
+    $('view-dms').hidden = t !== 'dms';
+    store.set('ed_tab', t);
+    if (t === 'dms') loadDms();
+  }
+  document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+
+  function renderList() {
+    const need = threads.filter((t) => t.needs_reply).length;
+    $('dmcount').textContent = need; $('dmcount').hidden = !need;
+    $('dmlist').innerHTML = threads.map((t) => {
+      const last = t.messages[t.messages.length - 1];
+      const w = left(t.window_ends);
+      const tag = t.needs_reply ? (w === 0 ? '<span class="tag">window closed</span>' : '<span class="tag need">needs reply</span>')
+        : t.sent_at ? '<span class="tag ok">replied</span>' : '';
+      return `<button class="dm" data-id="${esc(t.id)}"><div class="top2"><span class="who">${esc(t.name)}</span><span class="when">${esc(ago(t.last_at))}</span></div>` +
+        `<div class="prev"><span class="tag">${esc(plat(t.platform))}</span>${tag}${esc(last ? (last.mine ? 'You: ' : '') + last.text : '')}</div></button>`;
+    }).join('');
+    $('dmlist').querySelectorAll('.dm').forEach((b) => b.onclick = () => openThread(b.dataset.id));
+  }
+
+  function openThread(id) {
+    const t = threads.find((x) => x.id === id);
+    if (!t) return;
+    openId = id;
+    $('dmlist').hidden = true; $('dmthread').hidden = false;
+    $('dmhead').innerHTML = `${esc(t.name)} <span class="tag">${esc(plat(t.platform))}</span>`;
+    $('dmmsgs').innerHTML = t.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${esc(m.text)}<span class="t">${esc(m.mine ? 'You' : m.from)} · ${esc(ago(m.at))}</span></div>`).join('');
+    const w = left(t.window_ends);
+    $('dmwindow').textContent = w === null ? '' : w === 0 ? 'Their last message is over 24 hours old, so Instagram and Facebook won\'t accept a reply from here. Reply in the app itself.'
+      : `You can reply for ${Math.floor(w / 3600000)}h ${Math.floor(w / 60000) % 60}m more.`;
+    $('dmdraft').value = t.draft || store.get('ed_dm_' + id) || '';
+    $('dmai').textContent = t.draft ? 'Redraft with AI' : 'Draft with AI';
+    $('dmsend').disabled = w === 0;
+    $('dmnote').textContent = t.send_error ? 'Last send failed: ' + t.send_error : t.draft_model && t.draft ? `Draft by ${t.draft_model}. Edit it before you send.` : '';
+    scrollTo(0, 0);
+    if (!t.draft && t.needs_reply && w !== 0) aiDraft();
+  }
+  $('dmdraft').oninput = () => { if (openId) store.set('ed_dm_' + openId, $('dmdraft').value); };
+  $('dmback').onclick = () => { openId = null; $('dmthread').hidden = true; $('dmlist').hidden = false; };
+
+  async function aiDraft() {
+    const id = openId, b = $('dmai');
+    b.disabled = true; b.textContent = 'Drafting…';
+    try {
+      const r = await api('draft', 'POST', { thread_id: id });
+      if (openId === id) { $('dmdraft').value = r.draft; $('dmnote').textContent = `Draft by ${r.model}. Edit it before you send.`; store.del('ed_dm_' + id); }
+      const t = threads.find((x) => x.id === id); if (t) { t.draft = r.draft; t.draft_model = r.model; }
+    } catch (e) { $('dmnote').textContent = 'Couldn\'t draft: ' + e.message; }
+    b.disabled = false; b.textContent = 'Redraft with AI';
+  }
+  $('dmai').onclick = aiDraft;
+
+  $('dmsend').onclick = async () => {
+    const t = threads.find((x) => x.id === openId);
+    const text = $('dmdraft').value.trim();
+    if (!t || !text) return;
+    if (!confirm(`Send this to ${t.name} on ${plat(t.platform)}?\n\n${text}`)) return;
+    const b = $('dmsend'); b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await api('send', 'POST', { thread_id: t.id, message: text });
+      store.del('ed_dm_' + t.id);
+      $('dmnote').textContent = 'Sent.';
+      t.messages.push({ from: 'You', text, at: new Date().toISOString(), mine: true });
+      t.needs_reply = false; t.sent_at = new Date().toISOString(); t.draft = null;
+      openThread(t.id); $('dmdraft').value = ''; $('dmnote').textContent = 'Sent.';
+      renderList();
+    } catch (e) { $('dmnote').textContent = 'Not sent: ' + e.message; }
+    b.disabled = false; b.textContent = 'Send';
+  };
+
+  async function loadDms() {
+    $('dmstatus').textContent = threads.length ? '' : 'Loading DMs…';
+    try {
+      const j = await api('dms');
+      const s = j.setup || {};
+      $('dmsetup').hidden = s.robinreach && s.gemini;
+      $('dmsetupstate').textContent = `RobinReach key: ${s.robinreach ? 'added' : 'missing'} · Gemini key: ${s.gemini ? 'added' : 'missing'}`;
+      threads = j.threads || [];
+      if (!openId) renderList(); else { renderList(); $('dmlist').hidden = true; }
+      $('dmstatus').textContent = !s.robinreach ? '' : threads.length ? '' : 'No DMs right now.';
+    } catch (e) {
+      if (e.auth) { lock('That key didn\'t work. Paste it again.'); return; }
+      $('dmstatus').textContent = 'Couldn\'t load DMs: ' + e.message;
+    }
+  }
+
   // ---------- start ----------
   function unlocked() {
     $('locked').hidden = true;
-    $('refresh').hidden = false; $('menu').hidden = false;
+    $('refresh').hidden = false; $('menu').hidden = false; $('tabs').hidden = false;
+    showTab(new URLSearchParams(location.search).get('tab') || store.get('ed_tab') || 'digest');
     const c = store.get('ed_cache');
     if (c) { try { digests = JSON.parse(c); if (digests.length) { renderDays(); renderDigest(digests[0]); } } catch (_) {} }
     load();
     refreshPushUI();
   }
-  $('refresh').onclick = load;
+  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) load(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); } });
 
   (async () => {
     if ('serviceWorker' in navigator) {

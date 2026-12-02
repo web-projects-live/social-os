@@ -39,3 +39,24 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--lin
 .plain{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;font-size:.95rem}
 .copy{margin-top:8px}
 details.sec>summary{cursor:pointer;list-style:none}
+.tabs{position:sticky;top:61px;z-index:4;display:flex;gap:8px;padding:8px 16px;background:rgba(5,7,28,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:.95rem;cursor:pointer}
+.tabs button.on{background:var(--grad);color:#06071A;border-color:transparent}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--pink);color:#fff;font-size:.75rem;line-height:20px}
+.tabs button.on .count{background:#06071A;color:var(--text)}
+.small{font-size:.85rem}
+.btn-sm{min-height:36px;padding:7px 14px;font-size:.88rem}
+.dm{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;color:var(--text);cursor:pointer;font:inherit}
+.dm .top2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.dm .who{font-weight:700}
+.dm .when{color:var(--muted);font-size:.8rem;white-space:nowrap}
+.dm .prev{color:var(--muted);font-size:.92rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:999px;margin-right:6px;background:rgba(59,232,255,.12);color:var(--cyan)}
+.tag.need{background:rgba(240,66,214,.16);color:var(--pink)}
+.tag.ok{background:rgba(92,255,176,.12);color:var(--green)}
+.dmhead{margin:12px 0 8px;font-weight:800;font-size:1.15rem}
+.msgs{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.msg{max-width:85%;padding:9px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:rgba(122,162,255,.18)}
+.msg .t{display:block;font-size:.72rem;color:var(--muted);margin-top:3px}
+textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0b0f30;color:var(--text);font:inherit;resize:vertical;margin-top:8px}

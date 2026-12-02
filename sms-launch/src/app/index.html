@@ -19,6 +19,11 @@
   <button id="menu" class="icon-btn" aria-label="Settings" hidden>&#9881;</button>
 </header>
 
+<nav id="tabs" class="tabs" hidden>
+  <button data-tab="digest" class="on">Digest</button>
+  <button data-tab="dms">DMs <span id="dmcount" class="count" hidden></span></button>
+</nav>
+
 <main id="main">
   <section id="locked" class="card" hidden>
     <h1>Unlock your digest</h1>
@@ -42,9 +47,33 @@
     <p id="pusherr" class="err" hidden></p>
   </section>
 
+  <div id="view-digest">
   <nav id="days" class="days" hidden></nav>
   <article id="digest" hidden></article>
   <p id="status" class="muted center"></p>
+  </div>
+
+  <div id="view-dms" hidden>
+    <section id="dmsetup" class="card" hidden>
+      <h2>Turn on DMs</h2>
+      <p class="muted">DMs need your RobinReach API key, and AI drafts need your Gemini key. Both go in Supabase as Edge Function secrets. Until the Gemini key is in, drafts use a simple template.</p>
+      <p id="dmsetupstate" class="muted"></p>
+    </section>
+    <div id="dmlist"></div>
+    <section id="dmthread" hidden>
+      <button id="dmback" class="btn btn-ghost btn-sm">&larr; All DMs</button>
+      <div id="dmhead" class="dmhead"></div>
+      <div id="dmmsgs" class="msgs"></div>
+      <div id="dmwindow" class="muted small"></div>
+      <textarea id="dmdraft" rows="4" placeholder="Your reply"></textarea>
+      <div class="row">
+        <button id="dmai" class="btn btn-ghost">Draft with AI</button>
+        <button id="dmsend" class="btn">Send</button>
+      </div>
+      <p id="dmnote" class="muted small"></p>
+    </section>
+    <p id="dmstatus" class="muted center"></p>
+  </div>
 
   <section id="settings" class="card" hidden>
     <h2>Settings</h2>
