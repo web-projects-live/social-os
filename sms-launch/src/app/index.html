@@ -22,6 +22,7 @@
 <nav id="tabs" class="tabs" hidden>
   <button data-tab="digest" class="on">Digest</button>
   <button data-tab="dms">DMs <span id="dmcount" class="count" hidden></span></button>
+  <button data-tab="radiate">Radiate <span id="rdcount" class="count" hidden></span></button>
 </nav>
 
 <main id="main">
@@ -92,6 +93,33 @@
         <div class="row"><button class="btn" type="submit" id="ev_save">Add event</button><button class="btn btn-ghost" type="button" id="ev_cancel" hidden>Cancel</button></div>
         <p id="everr" class="err" hidden></p>
       </form>
+    </details>
+  </div>
+
+  <div id="view-radiate" hidden>
+    <p class="muted small">Radiate group chats your phone caught in the last 48 hours. Only what the notifications showed, and older messages are deleted.</p>
+    <div id="rdlist"></div>
+    <section id="rdthread" hidden>
+      <button id="rdback" class="btn btn-ghost btn-sm">&larr; All chats</button>
+      <div id="rdhead" class="dmhead"></div>
+      <div id="rdmsgs" class="msgs"></div>
+      <textarea id="rddraft" rows="4" placeholder="Your reply"></textarea>
+      <div class="row">
+        <button id="rdai" class="btn btn-ghost">Draft with AI</button>
+        <button id="rdcopy" class="btn btn-ghost">Copy</button>
+        <button id="rdsend" class="btn" hidden>Send via phone</button>
+      </div>
+      <p id="rdnote" class="muted small"></p>
+    </section>
+    <p id="rdstatus" class="muted center"></p>
+    <details id="rdhook" class="card">
+      <summary><h2>Reply from here</h2></summary>
+      <p class="muted small">Paste your MacroDroid webhook link (https://trigger.macrodroid.com/...) to send replies through your phone. Leave it empty to turn this off.</p>
+      <form id="rdhookform">
+        <input id="rdhookurl" type="url" placeholder="https://trigger.macrodroid.com/..." maxlength="300" autocomplete="off">
+        <button class="btn" type="submit">Save</button>
+      </form>
+      <p id="rdhooknote" class="muted small"></p>
     </details>
   </div>
 

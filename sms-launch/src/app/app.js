@@ -106,7 +106,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-radiate'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -193,8 +193,10 @@
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $('view-digest').hidden = t !== 'digest';
     $('view-dms').hidden = t !== 'dms';
+    $('view-radiate').hidden = t !== 'radiate';
     store.set('ed_tab', t);
     if (t === 'dms') loadDms();
+    if (t === 'radiate') loadRadiate();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 
@@ -329,6 +331,89 @@
     }
   }
 
+  // ---------- Radiate (group chats MacroDroid caught, last 48 hours) ----------
+  const RAD = API.replace(/everydrop-app$/, 'radiate');
+  let rdChats = [], rdOpen = null, rdHook = false;
+  async function rapi(action, method = 'GET', body) {
+    const r = await fetch(`${RAD}?action=${action}`, {
+      method,
+      headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw Object.assign(new Error('unauthorized'), { auth: true });
+    if (!r.ok || !j.ok) throw new Error(j.error || `error ${r.status}`);
+    return j;
+  }
+  function renderRadiate() {
+    const need = rdChats.filter((c) => c.needs_reply).length;
+    $('rdcount').textContent = rdChats.length; $('rdcount').hidden = !rdChats.length;
+    $('rdlist').innerHTML = rdChats.map((c, i) => {
+      const last = c.messages[c.messages.length - 1];
+      return `<button class="dm" data-i="${i}"><div class="top2"><span class="who">${esc(c.chat)}</span><span class="when">${esc(ago(c.last_at))}</span></div>` +
+        `<div class="prev"><span class="tag">${c.n} new</span>${esc(last ? (last.mine ? 'You: ' : last.from + ': ') + last.text : '')}</div></button>`;
+    }).join('');
+    $('rdlist').querySelectorAll('.dm').forEach((b) => b.onclick = () => openChat(rdChats[+b.dataset.i].chat));
+    $('rdstatus').textContent = rdChats.length ? '' : 'No Radiate messages in the last 48 hours.';
+    $('rdsend').hidden = !rdHook;
+  }
+  function openChat(chat) {
+    const c = rdChats.find((x) => x.chat === chat); if (!c) return;
+    rdOpen = chat;
+    $('rdlist').hidden = true; $('rdhook').hidden = true; $('rdthread').hidden = false;
+    $('rdhead').textContent = chat;
+    $('rdmsgs').innerHTML = c.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${linkify(m.text)}<span class="t">${esc(m.mine ? 'You' : m.from)} · ${esc(ago(m.at))}</span></div>`).join('');
+    $('rddraft').value = store.get('ed_rd_' + chat) || '';
+    $('rdnote').textContent = rdHook ? '' : 'Copy your reply and paste it in Radiate, or add your MacroDroid link below to send from here.';
+    scrollTo(0, 0);
+  }
+  $('rddraft').oninput = () => { if (rdOpen) store.set('ed_rd_' + rdOpen, $('rddraft').value); };
+  $('rdback').onclick = () => { rdOpen = null; $('rdthread').hidden = true; $('rdlist').hidden = false; $('rdhook').hidden = false; };
+  $('rdai').onclick = async () => {
+    const chat = rdOpen, b = $('rdai');
+    b.disabled = true; b.textContent = 'Drafting…';
+    try {
+      const r = await rapi('draft', 'POST', { chat });
+      if (rdOpen === chat) { $('rddraft').value = r.draft; store.set('ed_rd_' + chat, r.draft); $('rdnote').textContent = 'Edit it before you send.'; }
+    } catch (e) { $('rdnote').textContent = 'Couldn\'t draft: ' + e.message; }
+    b.disabled = false; b.textContent = 'Redraft with AI';
+  };
+  $('rdcopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('rddraft').value); $('rdnote').textContent = 'Copied. Paste it in Radiate.'; } catch (_) { $('rdnote').textContent = 'Copy failed.'; }
+  };
+  $('rdsend').onclick = async () => {
+    const chat = rdOpen, text = $('rddraft').value.trim();
+    if (!chat || !text) return;
+    if (!confirm(`Send this to ${chat} on Radiate?\n\n${text}`)) return;
+    const b = $('rdsend'); b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await rapi('send', 'POST', { chat, message: text });
+      store.del('ed_rd_' + chat); $('rddraft').value = '';
+      const c = rdChats.find((x) => x.chat === chat);
+      if (c) { c.messages.push({ from: 'You', text, at: new Date().toISOString(), mine: true }); c.needs_reply = false; openChat(chat); }
+      $('rdnote').textContent = 'Handed to your phone. Check Radiate that it went through.';
+    } catch (e) { $('rdnote').textContent = 'Not sent: ' + e.message; }
+    b.disabled = false; b.textContent = 'Send via phone';
+  };
+  $('rdhookform').onsubmit = async (e) => {
+    e.preventDefault();
+    try { rdHook = (await rapi('webhook_save', 'POST', { url: $('rdhookurl').value.trim() })).webhook; $('rdhookurl').value = ''; $('rdhooknote').textContent = rdHook ? 'Saved. Send via phone is on.' : 'Removed.'; renderRadiate(); }
+    catch (err) { $('rdhooknote').textContent = err.message; }
+  };
+  async function loadRadiate() {
+    $('rdstatus').textContent = rdChats.length ? '' : 'Loading Radiate…';
+    try {
+      const j = await rapi('chats');
+      rdChats = j.chats || []; rdHook = Boolean(j.webhook);
+      $('rdhooknote').textContent = rdHook ? 'Your MacroDroid link is saved.' : '';
+      renderRadiate();
+      if (rdOpen) openChat(rdOpen);
+    } catch (e) {
+      if (e.auth) { lock('That key didn\'t work. Paste it again.'); return; }
+      $('rdstatus').textContent = 'Couldn\'t load Radiate: ' + e.message;
+    }
+  }
+
   // ---------- start ----------
   function unlocked() {
     $('locked').hidden = true;
@@ -339,9 +424,9 @@
     load();
     refreshPushUI();
   }
-  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); };
+  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); } });
 
   (async () => {
     if ('serviceWorker' in navigator) {
