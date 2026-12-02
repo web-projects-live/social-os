@@ -13,7 +13,7 @@
 // Digest text never leaves Supabase except to a caller holding that key.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
-import { draftFor, geminiKey, hashText, normThreads, rrKey, rrTool, type Thread } from "./dms.ts";
+import { draftFor, geminiKey, hashText, normThreads, rrKey, rrBrandArgs, rrTool, type Thread } from "./dms.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -92,7 +92,7 @@ async function lastInHash(t: Thread) {
   return m ? await hashText(m.text + "|" + (m.at ?? "")) : null;
 }
 async function findThread(id: string): Promise<Thread> {
-  const t = normThreads(await rrTool("comments_list", { kind: "message" })).find((x) => x.id === id);
+  const t = normThreads(await rrTool("comments_list", { kind: "message", ...(await rrBrandArgs()) })).find((x) => x.id === id);
   if (!t) throw new Error("conversation not found");
   return t;
 }
@@ -172,10 +172,18 @@ Deno.serve(async (req) => {
     if (action === "dms" && req.method === "GET") {
       const setup = { robinreach: Boolean(rrKey()), gemini: Boolean(geminiKey()) };
       if (!setup.robinreach) return json({ ok: true, setup, threads: [] });
-      const raw = await rrTool("comments_list", { kind: "message" });
+      const raw = await rrTool("comments_list", { kind: "message", ...(await rrBrandArgs()) });
       if (new URL(req.url).searchParams.get("raw") === "1") return json({ ok: true, raw: JSON.stringify(raw).slice(0, 3000) });
       const threads = await withDrafts(normThreads(raw));
       return json({ ok: true, setup, threads });
+    }
+
+    if (action === "diag" && req.method === "GET") {
+      const brand = await rrBrandArgs().catch((e) => String(e));
+      const all = await rrTool("comments_list", { ...(await rrBrandArgs()) }).then((r: any) => ({ summary: r?.inbox_summary, by_platform: r?.by_platform, total: r?.total_count })).catch((e) => String(e));
+      const sample = { id: "diag", platform: "instagram", name: "Test Person", messages: [{ from: "Test Person", text: "yo is there an everydrop event coming up in orlando?", at: null, mine: false }], last_at: null, needs_reply: true, window_ends: null };
+      const draft = await draftFor(sample as any).catch((e) => ({ draft: "", model: String(e) }));
+      return json({ ok: true, brand, all, draft });
     }
 
     if (action === "draft" && req.method === "POST") {

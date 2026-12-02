@@ -66,6 +66,22 @@ export async function rrTool(name: string, args: Record<string, unknown>): Promi
   }
 }
 
+// The account has more than one RobinReach brand; use the one with connected profiles.
+let rrBrand: string | null = null;
+export async function rrBrandArgs(): Promise<Record<string, string>> {
+  if (!rrBrand) {
+    const env = Deno.env.get("ROBINREACH_BRAND_ID");
+    if (env) rrBrand = env;
+    else {
+      const r = await rrTool("account_brands", {});
+      const list: any[] = r?.brands ?? [];
+      list.sort((a, b) => (b.social_profiles_count ?? 0) - (a.social_profiles_count ?? 0));
+      rrBrand = list[0]?.id ? String(list[0].id) : "";
+    }
+  }
+  return rrBrand ? { brand_id: rrBrand } : {};
+}
+
 // ---------- normalizing (field names are read defensively) ----------
 const pick = (o: any, ...ks: string[]) => { for (const k of ks) { const v = k.split(".").reduce((a, p) => a?.[p], o); if (v !== undefined && v !== null && v !== "") return v; } return undefined; };
 const nameOf = (f: any): string => typeof f === "string" ? f : String(pick(f, "name", "username", "display_name", "handle") ?? "");
@@ -80,9 +96,9 @@ function normMsg(m: any): Msg {
   const from = nameOf(fromRaw);
   const dir = String(pick(m, "direction", "type") ?? "");
   const mine = Boolean(pick(m, "from_me", "is_from_page", "is_own", "outgoing", "is_reply", "from_brand")) ||
-    /out(bound|going)?|sent/i.test(dir) || OUR_NAMES.test(from);
+    /out(bound|going)?|sent/i.test(dir) || OUR_NAMES.test(from) || /^(account|brand|page)$/i.test(from);
   return {
-    from: from || (mine ? "You" : "Them"),
+    from: mine ? "You" : (from || "Them"),
     text: String(pick(m, "message", "text", "body", "content", "comment") ?? ""),
     at: (pick(m, "created_at", "timestamp", "sent_at", "created_time", "date") as string) ?? null,
     mine,
@@ -107,7 +123,9 @@ export function normThreads(res: any): Thread[] {
       messages,
       last_at: last?.at ?? (pick(t, "updated_at", "last_message_at") as string) ?? null,
       needs_reply: Boolean(last && !last.mine),
-      window_ends: Number.isFinite(lastInAt) ? new Date(lastInAt + 24 * 3600_000).toISOString() : null,
+      // RobinReach says directly whether Meta still allows a reply (24h after their last message)
+      window_ends: t.reply_window_open === false ? new Date(0).toISOString()
+        : Number.isFinite(lastInAt) ? new Date(lastInAt + 24 * 3600_000).toISOString() : null,
       url: pick(t, "url", "permalink") as string | undefined,
     };
   }).filter((t) => t.id && t.id !== "undefined");
@@ -121,7 +139,7 @@ export async function hashText(s: string): Promise<string> {
 // ---------- drafting ----------
 const VOICE = `You write Instagram/Facebook DM replies for John Carraway, who runs "everydrop" (always lowercase), a Florida rave and EDM event crew that's just getting started. Goal: build a crew of good people who meet, party together and look out for each other.
 Voice: warm, upbeat, short like a real text (1-3 sentences), casual but not cringe, at most one emoji, no hashtags, no dashes.
-Rules: never mention drugs or substances; never invent dates, prices, lineups, venues, guest lists or discounts; if asked something you don't know, say John will check and get back to them. Don't promise anything. If they want to join the crew, invite them to follow @everydroplive and sign up at everydroplive.com. Reply in the language they wrote in. Output only the reply text.`;
+Rules: never mention drugs or substances; never invent dates, prices, lineups, venues, guest lists or discounts; you ARE John, so write in first person; if asked something you don't know, say you'll check and get back to them. Don't promise anything. If they want to join the crew, invite them to follow @everydroplive and sign up at everydroplive.com. Reply in the language they wrote in. Output only the reply text.`;
 
 let geminiModel: string | null = null;
 async function pickGeminiModel(): Promise<string> {
@@ -156,11 +174,13 @@ export async function draftFor(t: Thread): Promise<{ draft: string; model: strin
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: VOICE }] },
       contents: [{ role: "user", parts: [{ text: `Platform: ${t.platform || "instagram"}\nConversation so far:\n${convo}\n\nWrite John's next reply.` }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 300 },
+      generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }, // newer models spend part of this on thinking
     }),
   });
   if (!r.ok) return { draft: template(t), model: `template (Gemini ${r.status})` };
   const j = await r.json();
-  const text = (j.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
+  const c = j.candidates?.[0];
+  const text = (c?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("").trim();
+  if (c?.finishReason === "MAX_TOKENS") return { draft: template(t), model: "template (Gemini cut off)" };
   return text ? { draft: text.replace(/^["']|["']$/g, ""), model } : { draft: template(t), model: "template (empty)" };
 }
