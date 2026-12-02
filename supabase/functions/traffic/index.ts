@@ -4,7 +4,7 @@
 //   POST ?action=hit    text/plain JSON beacon from /t.js: page view, ticket click, outbound click, signup
 //   POST ?action=go     {c} -> {url}; logs one tap on a tracked link everydroplive.com/go/<code>
 // App (x-everydrop-token = notif_config.token, same key as the rest of the everydrop app):
-//   GET  ?action=stats&days=7|30|90   totals, sources, pages, ticket clicks per show and placement, links
+//   GET  ?action=stats&days=7|30|90   totals, sources, pages, ticket clicks per show and placement, links, takeaways
 //   GET  ?action=links                tracked links
 //   POST ?action=link_save            {code?, label, channel, event_key, target_url, cost_cents, notes, active}
 //   POST ?action=weekly               (pg_cron, Mondays) writes traffic_insights and pushes a one-line summary
@@ -30,6 +30,9 @@ function sameString(a: string, b: string) {
 }
 
 const etDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const etHour = (d: Date) => Number(d.toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })) % 24;
+const etWeekday = (d: Date) => d.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long" });
+const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 let saltCache: { day: string; salt: string } | null = null;
 async function saltFor(day: string) {
@@ -150,6 +153,8 @@ async function buildStats(days: number, endMs = Date.now()) {
   const out = new Map<string, number>();
   const dev = new Map<string, number>();
   const daily = new Map<string, { views: number; ticket_clicks: number }>();
+  const hours = new Array(24).fill(0);
+  const weekdays = new Map<string, number>();
   type Lk = { taps: number; visitors: Set<string>; ticket_clicks: number; views: number; signups: number };
   const lk = new Map<string, Lk>();
   const newLk = (): Lk => ({ taps: 0, visitors: new Set(), ticket_clicks: 0, views: 0, signups: 0 });
@@ -163,6 +168,7 @@ async function buildStats(days: number, endMs = Date.now()) {
     const goTicket = h.kind === "go" && !!h.target_host && TICKET_HOST.test(h.target_host);
     if (h.kind === "view") {
       totals.views++; d.views++;
+      { const at = new Date(h.at), wd = etWeekday(at); hours[etHour(at)]++; weekdays.set(wd, (weekdays.get(wd) ?? 0) + 1); }
       pages.set(h.path ?? "/", (pages.get(h.path ?? "/") ?? 0) + 1);
       if (h.device) dev.set(h.device, (dev.get(h.device) ?? 0) + 1);
       if (s !== "(internal)") { const x = bump(src, s, newSrc); x.views++; if (h.visitor) x.visitors.add(`${day}|${h.visitor}`); }
@@ -208,6 +214,7 @@ async function buildStats(days: number, endMs = Date.now()) {
     outbound: top(out, 10, (v) => v).map(([k, n]) => ({ link: k, clicks: n })),
     devices: [...dev.entries()].map(([device, views]) => ({ device, views })),
     daily: [...daily.entries()].sort().map(([day, v]) => ({ day, ...v })),
+    hours, weekdays: [...weekdays.entries()].map(([day, views]) => ({ day, views })),
     links: (links ?? []).map((l) => {
       const v = lk.get(l.code) ?? newLk();
       const clicks = v.taps;
@@ -216,10 +223,60 @@ async function buildStats(days: number, endMs = Date.now()) {
         cost_cents: l.cost_cents, notes: l.notes, url: `https://${SITE}/go/${l.code}`,
         taps: clicks, people: v.visitors.size, ticket_clicks: v.ticket_clicks, signups: v.signups,
         cost_per_tap_cents: l.cost_cents && clicks ? Math.round(l.cost_cents / clicks) : null,
+        created_at: l.created_at as string,
       };
     }),
     _linkBy: linkBy,
   };
+}
+
+// Plain-words takeaways: what's working, what isn't, what to try. Rules, not a model, so they're free and steady.
+type Stats = Awaited<ReturnType<typeof buildStats>>;
+type Take = { kind: "working" | "not" | "try"; text: string };
+function takeaways(cur: Stats, prev: Stats): Take[] {
+  const out: Take[] = [];
+  const t = cur.totals, p = prev.totals, span = `in the last ${cur.days} day${cur.days === 1 ? "" : "s"}`;
+  const pct = (a: number, b: number) => Math.round((a / b) * 100);
+  const plural = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
+  const ageDays = (iso?: string) => (iso ? (Date.now() - Date.parse(iso)) / 86400_000 : 0);
+  const realSources = cur.sources.filter((s) => s.source !== "Direct or unknown");
+
+  // Working
+  const bestTix = [...cur.sources].filter((s) => s.ticket_clicks > 0).sort((a, b) => b.ticket_clicks - a.ticket_clicks)[0];
+  if (bestTix) out.push({ kind: "working", text: `${bestTix.source} sent the most people to tickets: ${plural(bestTix.ticket_clicks, "click")} ${span}.` });
+  const rate = cur.sources.filter((s) => s.views >= 5 && s.ticket_clicks > 0).sort((a, b) => b.ticket_clicks / b.views - a.ticket_clicks / a.views)[0];
+  if (rate && rate !== bestTix) out.push({ kind: "working", text: `Visitors from ${rate.source} are the most likely to click tickets (${rate.ticket_clicks} of ${rate.views} visits).` });
+  if (p.views >= 5 && t.views >= p.views * 1.2) out.push({ kind: "working", text: `Visits are up to ${t.views} from ${p.views} in the ${cur.days} days before.` });
+  for (const l of cur.links.filter((x) => x.active && x.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 2))
+    out.push({ kind: "working", text: `${l.label} got ${plural(l.taps, "tap")}${l.cost_cents ? `, ${money(l.cost_cents / l.taps)} each` : ""}${l.ticket_clicks ? `, and ${l.ticket_clicks} went on to tickets` : ""}.` });
+  const bestEv = cur.events[0];
+  if (bestEv) out.push({ kind: "working", text: `${bestEv.label} is your most clicked show: ${plural(bestEv.clicks, "ticket click")}.` });
+
+  // Not working
+  for (const l of cur.links.filter((x) => x.active && x.cost_cents && x.taps === 0 && ageDays(x.created_at) >= 2))
+    out.push({ kind: "not", text: `${l.label} cost ${money(l.cost_cents!)} and has no taps yet.` });
+  for (const s of realSources.filter((s) => s.views >= 10 && s.ticket_clicks === 0).slice(0, 2))
+    out.push({ kind: "not", text: `${s.source} brings visits (${s.views}) but no ticket clicks. Point that link straight at the show you're pushing.` });
+  if (t.views >= 20 && t.signups === 0) out.push({ kind: "not", text: `${t.views} visits and no crew signups. Give people a reason to join near the top of the page.` });
+  if (p.views >= 10 && t.views <= p.views * 0.7) out.push({ kind: "not", text: `Visits dropped to ${t.views} from ${p.views}. Posting slowed down, or a link stopped working.` });
+  const quiet = cur.links.filter((x) => x.active && !x.cost_cents && x.taps === 0 && ageDays(x.created_at) >= 7).map((x) => x.label);
+  if (quiet.length) out.push({ kind: "not", text: `No taps in over a week on: ${quiet.slice(0, 4).join(", ")}.` });
+
+  // Try
+  const ig = cur.links.find((x) => x.code === "ig-bio");
+  if (ig && ig.active && ig.taps === 0) out.push({ kind: "try", text: "Put everydroplive.com/go/ig-bio in your Instagram bio (Instagram only lets you change links in the phone app). Then bio taps show up apart from stories and DMs." });
+  const direct = cur.sources.find((s) => s.source === "Direct or unknown");
+  if (direct && t.views >= 20 && direct.views / t.views >= 0.4) out.push({ kind: "try", text: `${pct(direct.views, t.views)}% of visits have no source. That's usually a link typed in or pasted into texts and DMs, so use a tracked link there too.` });
+  if (t.views >= 30) {
+    const peak = cur.hours.indexOf(Math.max(...cur.hours));
+    const fmt = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+    const wd = [...cur.weekdays].sort((a, b) => b.views - a.views)[0];
+    out.push({ kind: "try", text: `Most visits come around ${fmt(peak)}${wd ? `, and ${wd.day} is your busiest day` : ""}. Schedule posts about an hour before.` });
+  }
+  if (bestTix && t.ticket_clicks >= 5 && pct(bestTix.ticket_clicks, t.ticket_clicks) >= 60)
+    out.push({ kind: "try", text: `${pct(bestTix.ticket_clicks, t.ticket_clicks)}% of ticket clicks come from ${bestTix.source}. Do more there before paying for other spots.` });
+  if (t.views < 20) out.push({ kind: "try", text: `${t.views ? `Only ${plural(t.views, "visit")}` : "No visits"} ${span}, too few to judge. Use a tracked link in every new post, listing and DM; after about 50 visits the patterns get clear.` });
+  return out;
 }
 
 function weeklyText(cur: Awaited<ReturnType<typeof buildStats>>, prev: Awaited<ReturnType<typeof buildStats>>) {
@@ -312,8 +369,11 @@ Deno.serve(async (req) => {
   try {
     if (action === "stats") {
       const days = Math.min(365, Math.max(1, Number(new URL(req.url).searchParams.get("days")) || 7));
-      const s = await buildStats(days);
+      const now = Date.now();
+      const [s, prev] = await Promise.all([buildStats(days, now), buildStats(days, now - days * 86400_000)]);
       delete (s as { _linkBy?: unknown })._linkBy;
+      (s as Record<string, unknown>).takeaways = takeaways(s, prev);
+      (s as Record<string, unknown>).prev_totals = prev.totals;
       const { data: ins } = await db.from("traffic_insights").select("week_start, summary").order("week_start", { ascending: false }).limit(1).maybeSingle();
       return json({ ok: true, ...s, insight: ins ?? null });
     }
@@ -357,7 +417,9 @@ Deno.serve(async (req) => {
     if (action === "weekly") {
       const now = Date.now();
       const [cur, prev] = await Promise.all([buildStats(7, now), buildStats(7, now - 7 * 86400_000)]);
-      const summary = weeklyText(cur, prev);
+      const tk = takeaways(cur, prev);
+      const tip = tk.find((x) => x.kind === "not") ?? tk.find((x) => x.kind === "try");
+      const summary = weeklyText(cur, prev) + (tip ? ` ${tip.kind === "not" ? "Not working" : "Try"}: ${tip.text}` : "");
       const weekStart = etDay(new Date(now - 7 * 86400_000));
       await db.from("traffic_insights").upsert({ week_start: weekStart, summary, stats: { totals: cur.totals, sources: cur.sources.slice(0, 8), events: cur.events.slice(0, 8) } });
       await db.from("site_hits").delete().lt("at", new Date(now - KEEP_DAYS * 86400_000).toISOString());

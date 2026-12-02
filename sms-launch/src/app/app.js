@@ -453,12 +453,18 @@
   function renderTraffic() {
     const d = tdata; if (!d) return;
     document.querySelectorAll('#trange button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === tdays));
+    const tk = d.takeaways || [];
+    const groups = [['working', "What's working", 'ok'], ['not', "What isn't", 'bad'], ['try', 'What to try', 'try']];
+    $('ttakes').innerHTML = `<h2>Takeaways</h2>` + (tk.length ? groups.filter(([k]) => tk.some((x) => x.kind === k)).map(([k, h, c]) =>
+      `<h3 class="tk-${c}">${h}</h3><ul class="tk">${tk.filter((x) => x.kind === k).map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul>`).join('')
+      : '<p class="muted">Nothing to say yet. Takeaways show up as visits come in.</p>');
     const ins = $('tinsight');
-    if (d.insight) { ins.hidden = false; ins.innerHTML = `<h2>Last week</h2><p>${esc(d.insight.summary)}</p>`; } else ins.hidden = true;
-    const t = d.totals;
+    if (d.insight) { ins.hidden = false; ins.innerHTML = `<h2>Last weekly summary</h2><p>${esc(d.insight.summary)}</p>`; } else ins.hidden = true;
+    const t = d.totals, pt = d.prev_totals || {};
+    const chg = (a, b) => (b == null ? '' : a === b ? '<em>same as before</em>' : `<em class="${a > b ? 'up' : 'down'}">${a > b ? '+' : ''}${a - b} vs prior ${tdays}d</em>`);
     $('ttotals').innerHTML = [
-      [t.views, 'page views'], [t.visitors, 'people (per day)'], [t.ticket_clicks, 'ticket clicks'], [t.signups, 'crew signups'],
-    ].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+      [t.views, 'page views', pt.views], [t.visitors, 'people (per day)', pt.visitors], [t.ticket_clicks, 'ticket clicks', pt.ticket_clicks], [t.signups, 'crew signups', pt.signups],
+    ].map(([n, l, b]) => `<div class="kpi"><b>${n}</b><span>${l}</span>${chg(n, b)}</div>`).join('');
     const maxV = Math.max(1, ...d.daily.map((x) => x.views));
     const parts = [];
     if (d.daily.length > 1) parts.push(`<section class="card"><h2>Views by day</h2><div class="bars">${d.daily.map((x) => `<i title="${esc(x.day)}: ${x.views}" style="height:${Math.round((x.views / maxV) * 100)}%"></i>`).join('')}</div></section>`);
