@@ -111,5 +111,7 @@ insert into public.ig_accounts (handle,name,kind,region,expected_words,evidence_
 ('selva_miami','Selva Miami (at Amazónico)','venue','south_fl',array['selva']::text[],'https://selva-club.com/locations/miami'),
 ('tampak_vip','TK Lounge / Tampa Karaoke VIP (Tampa)','venue','tampa_bay',array['karaoke','tampa']::text[],'http://www.tampakvip.com/'),
 ('miamimusicweek','Miami Music Week','festival','south_fl',array['miami','music','week']::text[],'https://miamimusicweek.com'),
-('daersouthfl','DAER South Florida (Seminole Hard Rock Hollywood)','venue','south_fl',array['daer']::text[],'https://hardrocknightlife.com/about')
+('daersouthfl','DAER South Florida (Seminole Hard Rock Hollywood)','venue','south_fl',array['daer']::text[],'https://hardrocknightlife.com/about'),
+-- DJ who posts flyers for shows and afters (added at Joel's request, Dec 2)
+('redaktedstatement','Redaktedstatement (DJ)','dj',null,array['redakted']::text[],null)
 on conflict (handle) do nothing;
