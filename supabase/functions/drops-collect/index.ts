@@ -734,7 +734,10 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
     const src = SOURCES[st.source];
     if (!src || !st.enabled || (only && only !== st.source)) continue;
     if (src.needsKey && !keys[src.needsKey]) {
-      results[st.source] = "waiting for key";
+      // Secret names only (never values), so a misnamed secret shows up in the run.
+      results[st.source] = st.source === "seatgeek"
+        ? { status: "waiting for key", secret_names: Object.keys(Deno.env.toObject()).filter((n) => /seat|geek/i.test(n)) }
+        : "waiting for key";
       continue;
     }
     const last = st.last_checked_at ? Date.parse(st.last_checked_at) : 0;
@@ -1057,7 +1060,9 @@ Deno.serve(async (req) => {
         EDMTRAIN_API_KEY: req.headers.get("x-edmtrain-key") || Deno.env.get("EDMTRAIN_API_KEY") || undefined,
         IG_ACCESS_TOKEN: req.headers.get("x-ig-token") || Deno.env.get("IG_ACCESS_TOKEN") || undefined,
         // SeatGeek keys come only from Supabase secrets, never from a request header.
-        SEATGEEK_CLIENT_ID: Deno.env.get("SEAT-GEEK-KEY") || Deno.env.get("SEATGEEK_CLIENT_ID") || undefined,
+        // The first secret was saved as SEAT-GEEK-KEY; accept the usual spellings of that name too.
+        SEATGEEK_CLIENT_ID: ["SEAT-GEEK-KEY", "SEAT_GEEK_KEY", "SEATGEEK_KEY", "SEATGEEK_CLIENT_ID"]
+          .map((n) => Deno.env.get(n)).find(Boolean) || undefined,
         SEATGEEK_CLIENT_SECRET: Deno.env.get("SEATGEEK_CLIENT_SECRET") || undefined,
       };
       const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
