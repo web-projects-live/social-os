@@ -539,7 +539,14 @@ async function collectInstagram(token: string) {
     .eq("enabled", true).in("status", ["pending", "ok", "error"])
     .order("checked_at", { ascending: true, nullsFirst: true }).limit(IG_BATCH);
   const since = Date.now() - IG_POST_DAYS * 86400_000;
-  const tally = { checked: 0, ok: 0, mismatch: 0, not_found: 0, errors: 0, posts_new: 0, relevant_new: 0 };
+  const tally = { checked: 0, ok: 0, mismatch: 0, not_found: 0, errors: 0, posts_new: 0, relevant_new: 0, token_expires: null as string | null };
+  // When the token runs out (a short Explorer token lasts hours, an extended one about 60 days).
+  // Only the date is kept; the token itself never leaves this function.
+  try {
+    const dt = await graph(`debug_token?input_token=${encodeURIComponent(token)}`, token);
+    const exp = Number(dt.data?.data_access_expires_at ? Math.min(dt.data.expires_at || Infinity, dt.data.data_access_expires_at) : dt.data?.expires_at ?? 0);
+    tally.token_expires = exp && isFinite(exp) ? new Date(exp * 1000).toISOString() : "never";
+  } catch (_) { /* optional */ }
   const one = async (a: IgAccount) => {
     const now = new Date().toISOString();
     try {
@@ -655,7 +662,7 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status, found: items.length, new: added });
       results[st.source] = { status, found: items.length, new: added, ms: Date.now() - t0 };
     } catch (e) {
-      const msg = String((e as Error).message ?? e).replace(/(client|apikey|access_token)=[^&\s)]+/g, "$1=***").replace(/EAA[A-Za-z0-9]{20,}/g, "***").slice(0, 500);
+      const msg = String((e as Error).message ?? e).replace(/(client|apikey|access_token|input_token)=[^&\s)]+/g, "$1=***").replace(/EAA[A-Za-z0-9]{20,}/g, "***").slice(0, 500);
       await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", st.source);
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "error", error: msg });
       results[st.source] = { status: "error", error: msg };
