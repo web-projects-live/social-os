@@ -669,7 +669,11 @@ async function seatgeekGaps(clientId: string, secret?: string): Promise<{ looked
     if (secret) q.set("client_secret", secret);
     q.append("taxonomies.name", "concert");
     q.append("taxonomies.name", "music_festival");
-    const j = JSON.parse(await get(`https://api.seatgeek.com/2/events?${q}`, "application/json"));
+    const r = await fetch(`https://api.seatgeek.com/2/events?${q}`, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    const body = await r.text();
+    // SeatGeek's error body says why (bad client ID, app not active); it never echoes the key.
+    if (!r.ok) throw new Error(`seatgeek ${r.status}: ${body.replace(/\s+/g, " ").slice(0, 200)}`);
+    const j = JSON.parse(body);
     const got = (j.events ?? []) as any[];
     evs.push(...got);
     if (got.length < 100 || evs.length >= (j.meta?.total ?? 0)) break;
