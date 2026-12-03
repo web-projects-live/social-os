@@ -12,6 +12,12 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const URL_RE = /https?:\/\/[^\s<>"']+/g;
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return 'link'; } };
+  // Tracked link row: what people did after landing on the site, with rates per tap.
+  const linkRates = (l) => {
+    if (host(l.target_url) !== 'everydroplive.com') return '';
+    const pct = (n) => (l.taps ? ` (${Math.min(100, Math.round((n / l.taps) * 100))}%)` : '');
+    return ` · ${l.ticket_clicks} to tickets${pct(l.ticket_clicks)} · ${l.signups} joined${pct(l.signups)}`;
+  };
   const linkify = (s) => esc(s).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${esc(host(u.replace(/&amp;/g, '&')))}</a>`);
 
   let key = store.get('ed_key');
@@ -478,7 +484,7 @@
     $('tlinks').innerHTML = d.links.length ? d.links.map((l) => `<div class="lk" data-code="${esc(l.code)}">
       <div><b>${esc(l.label)}</b>${l.active ? '' : ' <span class="tag">off</span>'}</div>
       <div class="u">${esc(l.url)}</div>
-      <div class="st">${l.taps} tap${l.taps === 1 ? '' : 's'}${l.ticket_clicks ? ` · ${l.ticket_clicks} to tickets` : ''}${l.signups ? ` · ${l.signups} joined` : ''}${l.cost_cents ? ` · cost ${money(l.cost_cents)}${l.cost_per_tap_cents != null ? `, ${money(l.cost_per_tap_cents)} a tap` : ''}` : ''} · goes to ${esc(host(l.target_url))}</div>
+      <div class="st">${l.taps} tap${l.taps === 1 ? '' : 's'}${linkRates(l)}${l.cost_cents ? ` · cost ${money(l.cost_cents)}${l.cost_per_tap_cents != null ? `, ${money(l.cost_per_tap_cents)} a tap` : ''}` : ''} · goes to ${esc(host(l.target_url))}</div>
       <div class="row"><button class="btn btn-ghost btn-sm" data-act="copy">Copy</button><button class="btn btn-ghost btn-sm" data-act="qr">QR</button><button class="btn btn-ghost btn-sm" data-act="toggle">${l.active ? 'Turn off' : 'Turn on'}</button></div>
     </div>`).join('') : '<p class="muted">No tracked links yet.</p>';
     // Targets for new links: shows on the site, plus anything already used.
