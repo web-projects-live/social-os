@@ -28,3 +28,5 @@ Only public listing info is shown. Fan data stays private; no raw IPs.
 - Unsubscribe: footer link to everydroplive.com/unsubscribe.html plus a one-click List-Unsubscribe header. It sets every crew_signups row for that email to unsubscribed.
 - Goes live when all are true: Joel approves the copy, a Resend account with everydroplive.com verified (DNS at Porkbun), `RESEND_API_KEY` secret set, `crew_app_config.mail_postal` filled (CAN-SPAM mailing address), `welcome_enabled` = true.
 - Resend free tier: 3,000/month, 100/day; `mail_daily_cap` is 90. Crew app sign-ins (phase 2) will reuse the same welcome.
+
+**Live Dec 3, 2026:** copy approved, footer address set, `welcome_enabled = true`, sender `John Carraway <john@mail.everydroplive.com>` (verified Resend domain), reply-to john@everydroplive.com, `RESEND_API_KEY` set in Supabase. First welcome sent to the one existing signup.
