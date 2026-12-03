@@ -123,7 +123,7 @@ async function sha(s: string): Promise<string> {
 
 async function get(url: string, accept = "text/html"): Promise<string> {
   const r = await fetch(url, { headers: { "User-Agent": UA, Accept: accept }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`${r.status} ${url.replace(/(client|apikey)=[^&]+/g, "$1=***")}`);
+  if (!r.ok) throw new Error(`${r.status} ${url.replace(/(client|client_id|client_secret|apikey)=[^&]+/g, "$1=***")}`);
   return await r.text();
 }
 
@@ -651,8 +651,69 @@ async function collectInstagram(token: string) {
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
+
+// ---------- private check: SeatGeek (key: Edge Function secret SEAT-GEEK-KEY, the client ID) ----------
+// SeatGeek's terms bar systematically storing their listings and ask for credit with a link to
+// seatgeek.com. So nothing from SeatGeek goes into drops: each check looks up Florida dance and
+// electronic shows, asks drops_find_match whether the tracker already has each one, and keeps only
+// the missing shows in seatgeek_gaps (replaced every check) for the private digest.
+const SG_DANCE = /electronic|edm|dance|house|techno|dubstep|trance|drum|bass|hardstyle|rave/i;
+type SgGap = { sg_id: number; event_date: string; title: string; venue: string | null; city: string | null; region: string; link: string; hint: string | null };
+async function seatgeekGaps(clientId: string, secret?: string): Promise<{ looked: number; gaps: SgGap[] }> {
+  const from = new Date().toISOString().slice(0, 19);
+  const to = new Date(Date.now() + 120 * 86400_000).toISOString().slice(0, 19);
+  const evs: any[] = [];
+  for (let page = 1; page <= 15; page++) {
+    const q = new URLSearchParams({ "venue.state": "FL", "datetime_utc.gte": from, "datetime_utc.lte": to,
+      per_page: "100", page: String(page), client_id: clientId });
+    if (secret) q.set("client_secret", secret);
+    q.append("taxonomies.name", "concert");
+    q.append("taxonomies.name", "music_festival");
+    const j = JSON.parse(await get(`https://api.seatgeek.com/2/events?${q}`, "application/json"));
+    const got = (j.events ?? []) as any[];
+    evs.push(...got);
+    if (got.length < 100 || evs.length >= (j.meta?.total ?? 0)) break;
+  }
+  const dance = evs.filter((e) => {
+    const genres = (e.performers ?? []).flatMap((p: any) => (p.genres ?? []).map((g: any) => `${g.name ?? ""} ${g.slug ?? ""}`)).join(" ");
+    return SG_DANCE.test(genres) || /\b(rave|edm|techno|house music|afters?)\b/i.test(e.title ?? "");
+  });
+  // Which of our sources already lists shows at a venue: says where a missing show should have come from.
+  const { data: vrows } = await db.from("drops").select("venue, sources").not("venue", "is", null)
+    .gte("event_date", new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10)).limit(5000);
+  const vkey = (v: string) => slug(v).slice(0, 14);
+  const venueSrc = new Map<string, Set<string>>();
+  for (const r of (vrows ?? []) as { venue: string; sources: string[] }[]) {
+    const k = vkey(r.venue);
+    if (!venueSrc.has(k)) venueSrc.set(k, new Set());
+    (r.sources ?? []).forEach((x) => venueSrc.get(k)!.add(x));
+  }
+  const gaps: SgGap[] = [];
+  for (let i = 0; i < dance.length; i += 20) {
+    const batch = dance.slice(i, i + 20).map((e) => {
+      const city = e.venue?.city ?? null;
+      const it = {
+        event_date: String(e.datetime_local ?? "").slice(0, 10), title: String(e.title ?? "").trim(),
+        artists: (e.performers ?? []).map((p: any) => p.name).filter(Boolean),
+        venue: e.venue?.name ?? null, city, region: regionFor(city),
+        kind: e.type === "music_festival" ? "festival" : looksLikeAfters(e.title ?? "", null) ? "afters" : "show",
+      };
+      return { e, it };
+    });
+    const found = await Promise.all(batch.map(({ it }) => db.rpc("drops_find_match", { it })));
+    batch.forEach(({ e, it }, n) => {
+      if (found[n].error) throw new Error(found[n].error!.message);
+      if (found[n].data) return;
+      const have = it.venue ? venueSrc.get(vkey(it.venue)) : undefined;
+      gaps.push({ sg_id: e.id, event_date: it.event_date, title: it.title, venue: it.venue, city: it.city, region: it.region,
+        link: e.url ?? `https://seatgeek.com/`, hint: have?.size ? `venue is in ${[...have].join(", ")}` : "venue not in any source yet" });
+    });
+  }
+  return { looked: dance.length, gaps };
+}
+
 type Keys = Record<string, string | undefined>;
-const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean; igOnly?: boolean }> = {
+const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean; igOnly?: boolean; sgOnly?: boolean }> = {
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
@@ -662,6 +723,8 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
   // Kept apart from drops too: relevant posts go to a private digest section (see collectInstagram).
   instagram: { run: async () => [], needsKey: "IG_ACCESS_TOKEN", igOnly: true },
+  // Private gap check only (see seatgeekGaps); nothing from SeatGeek is merged into drops.
+  seatgeek: { run: async () => [], needsKey: "SEATGEEK_CLIENT_ID", sgOnly: true },
 };
 
 async function collect(force: boolean, only: string | null, keys: Keys) {
@@ -690,6 +753,22 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
         results[st.source] = { status: "ok", ...t, ms: Date.now() - t0 };
         continue;
       }
+      if (src.sgOnly) {
+        const { looked, gaps } = await seatgeekGaps(keys.SEATGEEK_CLIENT_ID!, keys.SEATGEEK_CLIENT_SECRET);
+        const keep = gaps.map((g) => g.sg_id);
+        const del = db.from("seatgeek_gaps").delete();
+        const { error: de } = keep.length ? await del.not("sg_id", "in", `(${keep.join(",")})`) : await del.gte("sg_id", 0);
+        if (de) throw new Error(de.message);
+        if (gaps.length) {
+          const now = new Date().toISOString();
+          const { error } = await db.from("seatgeek_gaps").upsert(gaps.map((g) => ({ ...g, checked_at: now })), { onConflict: "sg_id", ignoreDuplicates: false });
+          if (error) throw new Error(error.message);
+        }
+        await db.from("drop_source_state").update({ last_hash: null, last_status: "ok", last_found: looked, last_new: gaps.length, last_error: null }).eq("source", st.source);
+        await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "ok", found: looked, new: gaps.length });
+        results[st.source] = { status: "ok", dance_shows: looked, missing: gaps.length, ms: Date.now() - t0 };
+        continue;
+      }
       const items = await src.run(keys);
       if (src.gapsOnly) {
         const { data, error } = await db.rpc("edmtrain_refresh", { p_items: items });
@@ -715,7 +794,7 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status, found: items.length, new: added });
       results[st.source] = { status, found: items.length, new: added, ms: Date.now() - t0 };
     } catch (e) {
-      const msg = String((e as Error).message ?? e).replace(/(client|apikey|access_token|input_token)=[^&\s)]+/g, "$1=***").replace(/EAA[A-Za-z0-9]{20,}/g, "***").slice(0, 500);
+      const msg = String((e as Error).message ?? e).replace(/(client|client_id|client_secret|apikey|access_token|input_token)=[^&\s)]+/g, "$1=***").replace(/EAA[A-Za-z0-9]{20,}/g, "***").slice(0, 500);
       await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", st.source);
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "error", error: msg });
       results[st.source] = { status: "error", error: msg };
@@ -899,6 +978,22 @@ async function digest(save: boolean, hours: number | null) {
        ...(newGaps.length > CAP ? [`  +${newGaps.length - CAP} more in edmtrain_events`] : [])].join("\n")
     : "";
 
+  // Private only: Florida dance shows on SeatGeek the tracker is missing (see seatgeekGaps),
+  // each with SeatGeek's link and credit as their terms ask.
+  const { data: sgRows } = await db.from("seatgeek_gaps")
+    .select("event_date, title, venue, city, region, link, hint, first_seen_at")
+    .gte("event_date", todayET()).order("event_date", { ascending: true }).limit(500);
+  const sgGaps = (sgRows ?? []) as { event_date: string; title: string; venue: string | null; city: string | null; region: string; link: string; hint: string | null; first_seen_at: string }[];
+  const sgNew = sgGaps.filter((g) => g.first_seen_at >= since)
+    .sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region) || a.event_date.localeCompare(b.event_date));
+  const sgLine = (g: typeof sgGaps[number]) =>
+    `- ${fmtDay(g.event_date)}: ${g.title}${[g.venue, g.city].filter(Boolean).length ? ` @ ${[g.venue, g.city].filter(Boolean).join(", ")}` : ""} (${g.hint ?? "?"}) ${g.link}`;
+  const sgText = sgGaps.length
+    ? [`Missing from the tracker, seen on SeatGeek (seatgeek.com) (${sgNew.length} new, ${sgGaps.length} upcoming in all)`,
+       ...(sgNew.length ? sgNew.slice(0, CAP).map(sgLine) : ["- nothing new since the last digest"]),
+       ...(sgNew.length > CAP ? [`  +${sgNew.length - CAP} more in seatgeek_gaps`] : [])].join("\n")
+    : "";
+
   // Private only: relevant Instagram posts from the watched accounts since the last digest,
   // ticket news first. Captions are shortened to one line; the permalink carries the rest.
   const { data: igRows } = await db.from("ig_posts")
@@ -930,7 +1025,7 @@ async function digest(save: boolean, hours: number | null) {
     ? [`Disco Presents (${mail.length})`, ...mail.map((m) => `- ${fmtWhen(m.received_at)}, ${KIND[m.kind] ?? "update"}: ${m.summary}`)].join("\n")
     : "";
 
-  const fullText = [digestText, mailText, igText, gapsText, alertText, insightsText].filter(Boolean).join("\n\n");
+  const fullText = [digestText, mailText, igText, gapsText, sgText, alertText, insightsText].filter(Boolean).join("\n\n");
 
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
@@ -947,7 +1042,7 @@ async function digest(save: boolean, hours: number | null) {
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
     alerts: alerts.length, leads: leads.length, instagram: igPosts.length, disco: mail.length,
-    chat_finds: finds.length, ig_finds: igf.length, links: lnk.length, hot: hotTop.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length,
+    chat_finds: finds.length, ig_finds: igf.length, links: lnk.length, hot: hotTop.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length, seatgeek_missing: sgGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };
 }
@@ -961,6 +1056,9 @@ Deno.serve(async (req) => {
         TICKETMASTER_API_KEY: req.headers.get("x-ticketmaster-key") || Deno.env.get("TICKETMASTER_API_KEY") || undefined,
         EDMTRAIN_API_KEY: req.headers.get("x-edmtrain-key") || Deno.env.get("EDMTRAIN_API_KEY") || undefined,
         IG_ACCESS_TOKEN: req.headers.get("x-ig-token") || Deno.env.get("IG_ACCESS_TOKEN") || undefined,
+        // SeatGeek keys come only from Supabase secrets, never from a request header.
+        SEATGEEK_CLIENT_ID: Deno.env.get("SEAT-GEEK-KEY") || Deno.env.get("SEATGEEK_CLIENT_ID") || undefined,
+        SEATGEEK_CLIENT_SECRET: Deno.env.get("SEATGEEK_CLIENT_SECRET") || undefined,
       };
       const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
       return Response.json({ ok: true, mode, results: res });
