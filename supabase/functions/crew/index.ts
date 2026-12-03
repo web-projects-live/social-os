@@ -1,15 +1,15 @@
 // everydrop crew app API (the public PWA lives at everydroplive.com/crew/).
 //
 //   GET  ?action=shows                       -> upcoming Florida shows, public listing fields only
-//   POST ?action=subscribe   {subscription, regions}  -> turn on weekend alerts for this device
-//   POST ?action=prefs       {endpoint, regions}      -> change the regions for this device
+//   POST ?action=subscribe   {subscription, regions, genres}  -> turn on weekend alerts for this device
+//   POST ?action=prefs       {endpoint, regions, genres}      -> change the regions/genres for this device
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
 //   POST ?action=test        {endpoint}               -> one test alert to this device (1 per 10 min)
 //   POST ?action=weekly      header x-everydrop-token -> the Thursday "this weekend" alert (cron)
 //
 // Public on purpose (no sign-in). It only reads drops whose every source is a public listing
 // site (crew_app_config.public_sources), and only returns listing fields. Nothing about fans is
-// stored except a device's push subscription and the regions it picked: no names, emails,
+// stored except a device's push subscription and the regions and genres it picked: no names, emails,
 // IP addresses or user agents.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
@@ -31,6 +31,8 @@ function cors(req: Request): Record<string, string> {
 }
 
 const REGIONS = ["central_fl", "tampa_bay", "south_fl", "north_fl", "other_fl"];
+// Crew genre slugs (public.crew_genres). No genres picked, or "any", means every show.
+const GENRES = ["house", "techno", "bass", "trance", "dnb", "bigroom", "hiphop", "rock", "indiepop", "any"];
 const REGION_NAME: Record<string, string> = {
   central_fl: "Orlando", tampa_bay: "Tampa Bay", south_fl: "Miami", north_fl: "North FL", other_fl: "Florida",
 };
@@ -53,12 +55,13 @@ type Show = {
   id: string; title: string; artists: string[]; venue: string | null; city: string | null; region: string | null;
   date: string; end: string | null; time: string | null; kind: string; onsale: string | null; presale: string | null;
   tickets: string | null; link: string | null; image: string | null; price: string | null; age: string | null; tags: string[];
+  genres: string[];
 };
 
 async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
   const cfg = await config();
   const { data, error } = await db.from("drops")
-    .select("id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, sources")
+    .select("id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources")
     .or(`event_date.gte.${from},end_date.gte.${from}`)
     .lte("event_date", to)
     .containedBy("sources", cfg.public_sources)
@@ -76,6 +79,7 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     tickets: https(d.ticket_url), link: https(d.event_url), image: https(d.image_url),
     price: clip(d.price_text, 40), age: clip(d.age, 10),
     tags: (d.tags ?? []).map((t: string) => clip(t, 30)).filter(Boolean).slice(0, 4) as string[],
+    genres: (d.genres ?? []).filter((g: string) => GENRES.includes(g)),
   }));
 }
 
@@ -88,7 +92,7 @@ async function setupVapid() {
   vapidReady = true;
 }
 
-type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[] };
+type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[]; genres?: string[] };
 type Note = { title: string; body: string; url: string; tag: string };
 
 async function sendTo(s: Sub, note: Note): Promise<"sent" | "gone" | "failed"> {
@@ -109,6 +113,14 @@ async function sendTo(s: Sub, note: Note): Promise<"sent" | "gone" | "failed"> {
 function validRegions(x: unknown): string[] {
   return Array.isArray(x) ? [...new Set(x.map(String).filter((r) => REGIONS.includes(r)))] : [];
 }
+function validGenres(x: unknown): string[] {
+  const g = Array.isArray(x) ? [...new Set(x.map(String).filter((v) => GENRES.includes(v)))] : [];
+  return g.includes("any") ? [] : g; // "any" = everything, stored as no filter
+}
+// A member who picked genres only hears about shows tagged with one of them; shows we
+// couldn't tag go only to members with no genre filter, so picks stay low-noise.
+const genreMatch = (picks: string[] | undefined, show: Show) =>
+  !picks?.length || show.genres.some((g) => picks.includes(g));
 function validEndpoint(x: unknown): string | null {
   const s = typeof x === "string" ? x : "";
   if (s.length > 800) return null;
@@ -129,11 +141,12 @@ async function weekly() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay(); // 4 = Thursday
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
   const list = (await shows(fri, sun)).filter((s) => s.date >= fri);
-  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions").limit(MAX_SUBS);
+  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres").limit(MAX_SUBS);
   const out = { subs: subs?.length ?? 0, sent: 0, gone: 0, failed: 0, empty: 0, shows: list.length };
   const rank = (s: Show) => (s.kind === "festival" ? 0 : 1) + (s.artists.length ? 0 : 1) + (s.image ? 0 : 0.5);
   for (const s of (subs ?? []) as Sub[]) {
-    const mine = s.regions.length ? list.filter((x) => s.regions.includes(x.region ?? "")) : list;
+    const mine = (s.regions.length ? list.filter((x) => s.regions.includes(x.region ?? "")) : list)
+      .filter((x) => genreMatch(s.genres, x));
     if (!mine.length) { out.empty++; continue; }
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 3);
     const where = s.regions.length === 1 ? ` around ${REGION_NAME[s.regions[0]]}` : " in Florida";
@@ -172,7 +185,7 @@ Deno.serve(async (req) => {
       if (!endpoint || !p256dh || !auth) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
       const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
       if ((count ?? 0) >= MAX_SUBS) return json({ ok: false, error: "Alerts are full right now. Try again later." }, 503);
-      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions) }, { onConflict: "endpoint" });
+      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions), genres: validGenres(body?.genres) }, { onConflict: "endpoint" });
       if (error) throw new Error(error.message);
       return json({ ok: true });
     }
@@ -180,7 +193,9 @@ Deno.serve(async (req) => {
     if (action === "prefs") {
       const endpoint = validEndpoint(body?.endpoint);
       if (!endpoint) return json({ ok: false, error: "bad endpoint" }, 400);
-      await db.from("crew_push_subs").update({ regions: validRegions(body?.regions) }).eq("endpoint", endpoint);
+      const upd: Record<string, string[]> = { regions: validRegions(body?.regions) };
+      if (Array.isArray(body?.genres)) upd.genres = validGenres(body.genres); // older app versions send no genres
+      await db.from("crew_push_subs").update(upd).eq("endpoint", endpoint);
       return json({ ok: true });
     }
 

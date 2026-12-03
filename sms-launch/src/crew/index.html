@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="everydrop">
-<link rel="stylesheet" href="crew.css?v=3">
+<link rel="stylesheet" href="crew.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -72,6 +72,19 @@
       <label><input type="checkbox" value="north_fl"> Jacksonville and North FL</label>
     </fieldset>
     <p class="muted small">Pick none for all of Florida.</p>
+    <fieldset id="agenres" class="grid2">
+      <legend>Sounds</legend>
+      <label><input type="checkbox" value="house"> House</label>
+      <label><input type="checkbox" value="techno"> Techno</label>
+      <label><input type="checkbox" value="bass"> Dubstep / bass</label>
+      <label><input type="checkbox" value="trance"> Trance</label>
+      <label><input type="checkbox" value="dnb"> Drum &amp; bass</label>
+      <label><input type="checkbox" value="bigroom"> Big room EDM</label>
+      <label><input type="checkbox" value="hiphop"> Hip-hop</label>
+      <label><input type="checkbox" value="rock"> Rock / metal</label>
+      <label><input type="checkbox" value="indiepop"> Indie / pop</label>
+    </fieldset>
+    <p class="muted small">Pick none for anything with a beat.</p>
     <p id="amsg" class="msg" hidden></p>
     <div class="row">
       <button type="button" id="aon" class="btn">Turn on alerts</button>
@@ -83,7 +96,7 @@
   </form>
 </dialog>
 
-<script src="crew.js?v=3"></script>
+<script src="crew.js?v=4"></script>
 <script src="../t.js?v=1" defer></script>
 </body>
 </html>

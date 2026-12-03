@@ -65,6 +65,8 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:8px 12px 10px;m
 legend{color:var(--muted);font-size:.85rem;padding:0 4px}
 fieldset label{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}
 fieldset input{width:20px;height:20px;accent-color:var(--cyan)}
+fieldset.grid2{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+fieldset.grid2 legend{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .msg{padding:10px 12px;border-radius:12px;background:rgba(92,255,176,.08);color:var(--green);font-size:.92rem}
 .msg.bad{background:rgba(255,77,109,.1);color:#ff9fb1}

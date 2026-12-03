@@ -179,6 +179,7 @@
   }
   const say = (t, bad) => { const m = $('amsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('bad', Boolean(bad)); };
   const pickedRegions = () => [...document.querySelectorAll('#aregions input:checked')].map((i) => i.value);
+  const pickedGenres = () => [...document.querySelectorAll('#agenres input:checked')].map((i) => i.value);
   async function currentSub() { return swReg ? swReg.pushManager.getSubscription() : null; }
   async function syncAlertUI() {
     const sub = await currentSub();
@@ -188,6 +189,8 @@
     const saved = JSON.parse(store.get('crew_alert_regions') || 'null');
     const pre = saved || [...state.regions];
     for (const i of document.querySelectorAll('#aregions input')) i.checked = pre.includes(i.value);
+    const g = JSON.parse(store.get('crew_alert_genres') || '[]');
+    for (const i of document.querySelectorAll('#agenres input')) i.checked = g.includes(i.value);
   }
   $('bell').addEventListener('click', async () => {
     say('');
@@ -207,9 +210,10 @@
       if (perm !== 'granted') throw new Error('Alerts need notification permission. You can allow it in your settings anytime.');
       swReg = swReg || (await navigator.serviceWorker.ready);
       const sub = (await swReg.pushManager.getSubscription()) || (await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) }));
-      const regions = pickedRegions();
-      await post('subscribe', { subscription: sub.toJSON(), regions });
+      const regions = pickedRegions(), genres = pickedGenres();
+      await post('subscribe', { subscription: sub.toJSON(), regions, genres });
       store.set('crew_alert_regions', JSON.stringify(regions));
+      store.set('crew_alert_genres', JSON.stringify(genres));
       say("You're set. Your first alert comes Thursday evening.");
     } catch (e) { say(e.message, true); }
     $('aon').disabled = false;
@@ -218,9 +222,10 @@
   $('asave').addEventListener('click', async () => {
     try {
       const sub = await currentSub(); if (!sub) return;
-      const regions = pickedRegions();
-      await post('prefs', { endpoint: sub.endpoint, regions });
+      const regions = pickedRegions(), genres = pickedGenres();
+      await post('prefs', { endpoint: sub.endpoint, regions, genres });
       store.set('crew_alert_regions', JSON.stringify(regions));
+      store.set('crew_alert_genres', JSON.stringify(genres));
       say('Saved.');
     } catch (e) { say(e.message, true); }
   });

@@ -441,6 +441,58 @@ async function srcTechnoAirlines(): Promise<Item[]> {
 }
 
 
+// ---------- source: Ticket Fairy public listing API (no key; robots.txt allows it) ----------
+// Iron Cow and other Florida DnB/club nights sell here. The API filters by full state name.
+const TF_TYPES = /clubShow|concert|festival|party/i;
+async function srcTicketFairy(): Promise<Item[]> {
+  const today = todayET();
+  const items: Item[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 5; page++) {
+    const q = `https://www.ticketfairy.com/api/v1/events/listing?country=US&state=Florida&section_type=upcoming&sort=start_date&order=asc&size=200&timezone=${TZ}` +
+      (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "");
+    const j = JSON.parse(await get(q, "application/json"));
+    if (!j?.success) throw new Error("ticketfairy: listing failed");
+    for (const e of j.data?.events ?? []) {
+      const types: string[] = e.eventTypes ?? [];
+      if (types.length && !types.some((t) => TF_TYPES.test(t))) continue;
+      const date = String(e.startDate ?? "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) continue;
+      const v = e.venue ?? {};
+      if (v.state && !/florida|^fl$/i.test(v.state)) continue;
+      // "JaxDnB Terrace Takeover at Myth Nightclub - Friday 04 Dec 2026" -> drop the trailing date
+      const title = decode(String(e.displayName ?? "")).replace(/\s*[-–]\s*(mon|tue|wed|thu|fri|sat|sun)\w*\s+\d{1,2}\s+[a-z]{3}\w*\s+\d{4}$/i, "").trim();
+      if (!title) continue;
+      const venue = v.hidden ? null : (v.name ? decode(String(v.name)) : null);
+      const t = String(e.startDate).match(/T(\d{2}):(\d{2})/);
+      const startLabel = t ? `${((+t[1] + 11) % 12) + 1}${t[2] === "00" ? "" : ":" + t[2]}${+t[1] < 12 ? "am" : "pm"}` : null;
+      const end = e.endDate ? String(e.endDate).slice(0, 10) : null;
+      const isFest = types.includes("festival") || /festival/i.test(title);
+      items.push({
+        dedup_key: key(date, venue ?? v.city, title),
+        title,
+        artists: splitArtists(title),
+        venue,
+        city: v.city ?? null,
+        region: regionFor(v.city),
+        event_date: date,
+        end_date: isFest && end && end > date ? end : null,
+        start_label: startLabel,
+        kind: looksLikeAfters(title, startLabel) ? "afters" : isFest ? "festival" : "show",
+        ticket_url: e.url ?? null,
+        event_url: e.url ?? null,
+        price_text: e.startingPrice ? `from $${e.startingPrice}` : null,
+        age: e.minimumAge ? `${e.minimumAge}+` : null,
+        tags: (e.tags ?? []).map((x: string) => String(x).toLowerCase()),
+        raw: { brand: e.brand?.name ?? null },
+      });
+    }
+    cursor = j.data?.pagination?.nextCursor ?? null;
+    if (!cursor) break;
+  }
+  return items;
+}
+
 // ---------- Instagram (official Graph API, Business Discovery) ----------
 // Reads the latest public posts of the accounts in ig_accounts through everydrop's own linked
 // IG business account. Nothing is scraped. Posts are kept apart from drops: a caption is not a
@@ -604,6 +656,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   insomniac: { run: srcInsomniac },
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
+  ticketfairy: { run: srcTicketFairy },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
