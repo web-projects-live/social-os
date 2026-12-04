@@ -652,7 +652,7 @@ async function collectInstagram(token: string) {
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
 
-// ---------- private check: SeatGeek (key: Edge Function secret SEAT-GEEK-KEY, the client ID) ----------
+// ---------- private check: SeatGeek (key: Edge Function secret SEATGEEK_CLIENT_ID / SEAT_GEEK_CLIENT_ID) ----------
 // SeatGeek's terms bar systematically storing their listings and ask for credit with a link to
 // seatgeek.com. So nothing from SeatGeek goes into drops: each check looks up Florida dance and
 // electronic shows, asks drops_find_match whether the tracker already has each one, and keeps only
@@ -678,7 +678,9 @@ async function seatgeekGaps(clientId: string, secret?: string): Promise<{ looked
     evs.push(...got);
     if (got.length < 100 || evs.length >= (j.meta?.total ?? 0)) break;
   }
-  const dance = evs.filter((e) => {
+  // SeatGeek's pages can repeat an event when listings shift between requests: keep each id once.
+  const seen = new Set<number>();
+  const dance = evs.filter((e) => !seen.has(e.id) && seen.add(e.id)).filter((e) => {
     const genres = (e.performers ?? []).flatMap((p: any) => (p.genres ?? []).map((g: any) => `${g.name ?? ""} ${g.slug ?? ""}`)).join(" ");
     return SG_DANCE.test(genres) || /\b(rave|edm|techno|house music|afters?)\b/i.test(e.title ?? "");
   });
