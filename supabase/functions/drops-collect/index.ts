@@ -1064,8 +1064,9 @@ Deno.serve(async (req) => {
         EDMTRAIN_API_KEY: req.headers.get("x-edmtrain-key") || Deno.env.get("EDMTRAIN_API_KEY") || undefined,
         IG_ACCESS_TOKEN: req.headers.get("x-ig-token") || Deno.env.get("IG_ACCESS_TOKEN") || undefined,
         // SeatGeek keys come only from Supabase secrets, never from a request header.
-        // The first secret was saved as SEAT-GEEK-KEY; accept the usual spellings of that name too.
-        SEATGEEK_CLIENT_ID: ["SEAT-GEEK-KEY", "SEAT_GEEK_KEY", "SEATGEEK_KEY", "SEATGEEK_CLIENT_ID"]
+        // SEATGEEK_CLIENT_ID holds the Client ID and wins. SEAT_GEEK_KEY (first saved as SEAT-GEEK-KEY)
+        // is kept as it is (John's other SeatGeek value) and is only a fallback.
+        SEATGEEK_CLIENT_ID: ["SEATGEEK_CLIENT_ID", "SEAT-GEEK-KEY", "SEAT_GEEK_KEY", "SEATGEEK_KEY"]
           .map((n) => Deno.env.get(n)).find(Boolean) || undefined,
         SEATGEEK_CLIENT_SECRET: Deno.env.get("SEATGEEK_CLIENT_SECRET") || undefined,
       };
