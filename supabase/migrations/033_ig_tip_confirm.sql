@@ -17,7 +17,7 @@ from (values
 where a.handle = v.handle;
 
 -- Flagged shows (not in drops yet) next to recent posts from the venue's own account that name
--- the artist. drops-collect checks that the post also names the date before adding anything.
+-- the artist, newest post first. drops-collect adds a show only when one of them also names the date.
 create or replace function public.ig_tip_candidates()
 returns table (tip_source text, event_date date, artist text, handle text, venue text, region text,
                media_id text, permalink text, posted_at timestamptz, post_text text)
@@ -31,8 +31,7 @@ language sql stable security definer set search_path to public, extensions as $$
       from seatgeek_gaps g
      where g.event_date >= (now() at time zone 'America/New_York')::date
   )
-  select distinct on (t.d, lower(t.a), a.handle)
-         t.s, t.d, t.a, a.handle, regexp_replace(a.name, '\s*\([^)]*\)\s*$', ''), a.region,
+  select t.s, t.d, t.a, a.handle, regexp_replace(a.name, '\s*\([^)]*\)\s*$', ''), a.region,
          p.media_id, p.permalink, p.posted_at,
          left(coalesce(p.caption, '') || E'\n' || coalesce(p.ocr_text, ''), 3000)
     from tips t

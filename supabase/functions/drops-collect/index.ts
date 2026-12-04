@@ -895,20 +895,26 @@ async function igConfirm(): Promise<{ looked: number; found: number; added: numb
   const { data, error } = await db.rpc("ig_tip_candidates");
   if (error) throw new Error(error.message);
   const cands = (data ?? []) as IgCand[];
-  const items = new Map<string, Item>();
+  // One drop per venue and night, with every artist a post confirmed for it (earliest named first).
+  const nights = new Map<string, { c: IgCand; artists: { name: string; at: number }[] }>();
   for (const c of cands) {
     const where = artistAt(c.post_text, c.artist);
     if (!where) continue;
     const postedYmd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(c.posted_at));
     const near = postDates(c.post_text, postedYmd).some((d) => d.date === c.event_date && Math.abs(d.at - where.at) <= 200);
     if (!near) continue;
-    // The artist's name as the flagged list spells it; the venue's post has just confirmed it.
-    const title = c.artist;
-    const k = key(c.event_date, c.venue, title);
-    const prev = items.get(k);
-    if (prev) continue;
+    const nk = `${c.event_date}|${c.handle}`;
+    const night = nights.get(nk) ?? { c, artists: [] };
+    if (!night.artists.some((x) => norm(x.name) === norm(c.artist))) night.artists.push({ name: c.artist, at: where.at });
+    nights.set(nk, night);
+  }
+  const items = new Map<string, Item>();
+  for (const { c, artists } of nights.values()) {
+    const names = artists.sort((x, y) => x.at - y.at).map((x) => x.name);
+    const title = names.length > 3 ? `${names.slice(0, 3).join(", ")} + more` : names.join(", ");
+    const k = key(c.event_date, c.venue, names[0]);
     items.set(k, {
-      dedup_key: k, title, artists: [title], venue: c.venue, city: null, region: c.region ?? "other_fl",
+      dedup_key: k, title, artists: names, venue: c.venue, city: null, region: c.region ?? "other_fl",
       event_date: c.event_date, start_label: null, kind: "show", onsale_at: null, presale_at: null, presale_note: null,
       ticket_url: null, event_url: c.permalink, image_url: null, price_text: null, tags: [],
       raw: { media_id: c.media_id, handle: c.handle, found_via: c.tip_source },
