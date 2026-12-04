@@ -493,6 +493,62 @@ async function srcTicketFairy(): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: The Orpheum (Tampa), the venue's own site ----------
+// theorpheum.com lists the club's upcoming shows on its home page, each linking to its Eventbrite
+// ticket page; robots.txt allows everything (read Dec 4, 2026). Only the venue's page is read,
+// never Eventbrite. Each show is found by its Eventbrite link; its date and title come from the
+// text around that link, and the title falls back to the link's own words.
+const DOW = "(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?";
+const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+async function srcOrpheum(): Promise<Item[]> {
+  const html = await get("https://www.theorpheum.com/");
+  const today = todayET();
+  const [ty, tm] = today.split("-").map(Number);
+  // Mark every Eventbrite ticket link as \u0001id|slug\u0002, then read the page as plain text.
+  const marked = html.replace(/<a\b[^>]*href="https?:\/\/(?:www\.)?eventbrite\.com\/e\/([a-z0-9-]+?)-tickets-(\d+)[^"]*"[^>]*>/gi,
+    (_m, sl, id) => ` \u0001${id}|${sl}\u0002 `);
+  const text = strip(marked);
+  const marks = [...text.matchAll(/\u0001(\d+)\|([a-z0-9-]+)\u0002/g)].map((m) => ({ id: m[1], slug: m[2], at: m.index!, end: m.index! + m[0].length }));
+  const ids = [...new Set(marks.map((m) => m.id))];
+  const items: Item[] = [];
+  ids.forEach((id, n) => {
+    const mine = marks.filter((m) => m.id === id);
+    const prevEnd = n ? Math.max(...marks.filter((m) => m.id === ids[n - 1]).map((m) => m.end)) : Math.max(0, mine[0].at - 600);
+    const nextStart = n + 1 < ids.length ? Math.min(...marks.filter((m) => m.id === ids[n + 1]).map((m) => m.at)) : mine[mine.length - 1].end + 600;
+    const region = text.slice(prevEnd, nextStart).replace(/\u0001[^\u0002]*\u0002/g, " ");
+    const d = region.match(new RegExp(`\\b${DOW}\\s+${MON}\\s+(\\d{1,2})\\b`, "i"));
+    if (!d) return;
+    const mo = MONTHS[d[1].toLowerCase().slice(0, 3)];
+    const date = ymd(mo < tm ? ty + 1 : ty, mo, +d[2]);
+    if (date < today) return;
+    const slugWords = mine[0].slug.split("-").filter(Boolean);
+    const inText = region.match(new RegExp(slugWords.map((w) => w.replace(/[^a-z0-9]/g, "")).join("[^a-z0-9]+") + "[^a-z0-9\\s]?", "i"));
+    // Eventbrite slugs drop punctuation ("k-pop-rave-holiday"): prefer the page's own wording.
+    let title = inText ? inText[0].replace(/[:\-–\s]+$/, "").trim()
+      : slugWords.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    const tm2 = region.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+    const startLabel = tm2 ? `${+tm2[1]}${tm2[2] && tm2[2] !== "00" ? ":" + tm2[2] : ""}${tm2[3].toLowerCase()}` : null;
+    const url = `https://www.eventbrite.com/e/${mine[0].slug}-tickets-${id}`;
+    items.push({
+      dedup_key: key(date, "The Orpheum", title),
+      title,
+      artists: splitArtists(title),
+      venue: "The Orpheum",
+      city: "Tampa",
+      region: "tampa_bay",
+      event_date: date,
+      start_label: startLabel,
+      kind: looksLikeAfters(title, startLabel) ? "afters" : /fest/i.test(title) ? "festival" : "show",
+      ticket_url: url,
+      event_url: "https://www.theorpheum.com/",
+      tags: [],
+      raw: { eventbrite_id: id },
+    });
+  });
+  if (!items.length && /eventbrite\.com\/e\//i.test(html)) throw new Error("orpheum: links found but no dates parsed");
+  return items;
+}
+
 // ---------- Instagram (official Graph API, Business Discovery) ----------
 // Reads the latest public posts of the accounts in ig_accounts through everydrop's own linked
 // IG business account. Nothing is scraped. Posts are kept apart from drops: a caption is not a
@@ -724,6 +780,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
   ticketfairy: { run: srcTicketFairy },
+  orpheum: { run: srcOrpheum },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
