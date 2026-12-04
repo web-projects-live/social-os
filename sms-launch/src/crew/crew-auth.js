@@ -90,7 +90,7 @@
   });
   $('acverify').addEventListener('click', async () => {
     const code = $('accodein').value.replace(/\D/g, '');
-    if (code.length !== 6) return say('The code is 6 digits.', true);
+    if (code.length < 6 || code.length > 10) return say('Type the whole code from the email.', true);
     $('acverify').disabled = true; say('');
     const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
     $('acverify').disabled = false;
