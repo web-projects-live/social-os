@@ -847,6 +847,82 @@ async function seatgeekGaps(clientId: string, secret?: string): Promise<{ looked
   return { looked: dance.length, gaps };
 }
 
+// ---------- Instagram confirmations: flagged shows the venue's own post names, with the date ----------
+// ig_tip_candidates() pairs a flagged show with recent posts from that venue's own account that
+// name the artist. The show is added only when the post also gives that night (12.04, Dec. 4th,
+// 1/16/27, "tonight" or "tomorrow" on the day it was posted) close to the artist's name. The drop
+// carries the venue's name, the post's link and the artist as the post writes it where it can.
+const MON_NAMES = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+function postDates(text: string, postedYmd: string): { date: string; at: number }[] {
+  const out: { date: string; at: number }[] = [];
+  const [py, pm, pd] = postedYmd.split("-").map(Number);
+  const posted = Date.UTC(py, pm - 1, pd);
+  const push = (m: number, d: number, y: number | null, at: number) => {
+    if (m < 1 || m > 12 || d < 1 || d > 31) return;
+    let yr = y == null ? py : y < 100 ? 2000 + y : y;
+    if (y == null && Date.UTC(yr, m - 1, d) < posted - 86400_000) yr++;
+    out.push({ date: ymd(yr, m, d), at });
+  };
+  const shift = (n: number, at: number) => {
+    const t = new Date(posted + n * 86400_000);
+    out.push({ date: ymd(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()), at });
+  };
+  const lower = text.toLowerCase();
+  for (const m of lower.matchAll(new RegExp(`\\b(${MON_NAMES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(\\d{4}))?`, "g"))) {
+    push(MONTHS[m[1].slice(0, 3)], +m[2], m[3] ? +m[3] : null, m.index!);
+  }
+  for (const m of lower.matchAll(/(?<![\d.\/:$])(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{2}|\d{4}))?(?![\d.\/:%]|\s*(?:am|pm))/g)) {
+    push(+m[1], +m[2], m[3] ? +m[3] : null, m.index!);
+  }
+  for (const m of lower.matchAll(/\b(tonight|today)\b/g)) shift(0, m.index!);
+  for (const m of lower.matchAll(/\btomorrow\b/g)) shift(1, m.index!);
+  return out;
+}
+// Where the artist is named: letters in order, with anything but letters and digits between them
+// (so "Sullivan King", "SULLIVAN KING" and "sullivanking" all count).
+function artistAt(text: string, artist: string): { at: number } | null {
+  const letters = artist.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+  if (letters.length < 4) return null;
+  const re = new RegExp(letters.split("").join("[^a-z0-9\\n]{0,2}"));
+  const plain = text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  const m = re.exec(plain);
+  if (!m) return null;
+  return { at: m.index };
+}
+type IgCand = { tip_source: string; event_date: string; artist: string; handle: string; venue: string; region: string | null;
+  media_id: string; permalink: string; posted_at: string; post_text: string };
+async function igConfirm(): Promise<{ looked: number; found: number; added: number }> {
+  const { data, error } = await db.rpc("ig_tip_candidates");
+  if (error) throw new Error(error.message);
+  const cands = (data ?? []) as IgCand[];
+  const items = new Map<string, Item>();
+  for (const c of cands) {
+    const where = artistAt(c.post_text, c.artist);
+    if (!where) continue;
+    const postedYmd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(c.posted_at));
+    const near = postDates(c.post_text, postedYmd).some((d) => d.date === c.event_date && Math.abs(d.at - where.at) <= 200);
+    if (!near) continue;
+    // The artist's name as the flagged list spells it; the venue's post has just confirmed it.
+    const title = c.artist;
+    const k = key(c.event_date, c.venue, title);
+    const prev = items.get(k);
+    if (prev) continue;
+    items.set(k, {
+      dedup_key: k, title, artists: [title], venue: c.venue, city: null, region: c.region ?? "other_fl",
+      event_date: c.event_date, start_label: null, kind: "show", onsale_at: null, presale_at: null, presale_note: null,
+      ticket_url: null, event_url: c.permalink, image_url: null, price_text: null, tags: [],
+      raw: { media_id: c.media_id, handle: c.handle, found_via: c.tip_source },
+    } as Item);
+  }
+  let added = 0;
+  if (items.size) {
+    const { data: n, error: ue } = await db.rpc("drops_upsert", { p_source: "instagram", p_items: [...items.values()] });
+    if (ue) throw new Error(ue.message);
+    added = Number(n ?? 0);
+  }
+  return { looked: cands.length, found: items.size, added };
+}
+
 type Keys = Record<string, string | undefined>;
 const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: string; gapsOnly?: boolean; igOnly?: boolean; sgOnly?: boolean }> = {
   insomniac: { run: srcInsomniac },
@@ -939,26 +1015,30 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       results[st.source] = { status: "error", error: msg };
     }
   }
-  // Shows the private lists flagged, looked up on Ticketmaster (see tipLookups).
-  const tl = (states ?? []).find((s) => s.source === "tm_lookup");
-  if (tl?.enabled && (!only || only === "tm_lookup")) {
-    const due = Date.now() - (tl.last_checked_at ? Date.parse(tl.last_checked_at) : 0) >= (force ? MIN_FLOOR_MIN : tl.min_interval_minutes - 2) * 60_000;
-    if (!keys.TICKETMASTER_API_KEY) results.tm_lookup = "waiting for key";
-    else if (!due) results.tm_lookup = "not due";
-    else {
-      const t0 = Date.now();
-      await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", "tm_lookup");
-      try {
-        const r = await tipLookups(keys.TICKETMASTER_API_KEY);
-        await db.from("drop_source_state").update({ last_status: "ok", last_found: r.found, last_new: r.added, last_error: null }).eq("source", "tm_lookup");
-        await db.from("drop_runs").insert({ source: "tm_lookup", ms: Date.now() - t0, status: "ok", found: r.found, new: r.added });
-        results.tm_lookup = { status: "ok", ...r, ms: Date.now() - t0 };
-      } catch (e) {
-        const msg = String((e as Error).message ?? e).replace(/apikey=[^&\s)]+/g, "apikey=***").slice(0, 500);
-        await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", "tm_lookup");
-        await db.from("drop_runs").insert({ source: "tm_lookup", ms: Date.now() - t0, status: "error", error: msg });
-        results.tm_lookup = { status: "error", error: msg };
-      }
+  // Shows the private lists flagged, confirmed by a source we may use: Ticketmaster (see tipLookups)
+  // and the venue's own Instagram posts (see igConfirm).
+  const extra: [string, string | null, () => Promise<{ looked: number; found: number; added: number }>][] = [
+    ["tm_lookup", "TICKETMASTER_API_KEY", () => tipLookups(keys.TICKETMASTER_API_KEY!)],
+    ["ig_confirm", null, igConfirm],
+  ];
+  for (const [name, needKey, run] of extra) {
+    const st = (states ?? []).find((s) => s.source === name);
+    if (!st?.enabled || (only && only !== name)) continue;
+    const due = Date.now() - (st.last_checked_at ? Date.parse(st.last_checked_at) : 0) >= (force ? MIN_FLOOR_MIN : st.min_interval_minutes - 2) * 60_000;
+    if (needKey && !keys[needKey]) { results[name] = "waiting for key"; continue; }
+    if (!due) { results[name] = "not due"; continue; }
+    const t0 = Date.now();
+    await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", name);
+    try {
+      const r = await run();
+      await db.from("drop_source_state").update({ last_status: "ok", last_found: r.found, last_new: r.added, last_error: null }).eq("source", name);
+      await db.from("drop_runs").insert({ source: name, ms: Date.now() - t0, status: "ok", found: r.found, new: r.added });
+      results[name] = { status: "ok", ...r, ms: Date.now() - t0 };
+    } catch (e) {
+      const msg = String((e as Error).message ?? e).replace(/apikey=[^&\s)]+/g, "apikey=***").slice(0, 500);
+      await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", name);
+      await db.from("drop_runs").insert({ source: name, ms: Date.now() - t0, status: "error", error: msg });
+      results[name] = { status: "error", error: msg };
     }
   }
   // EDMTrain shows the other sources picked up since stop counting as EDMTrain-only.
