@@ -16,13 +16,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="everydrop">
-<link rel="stylesheet" href="crew.css?v=4">
+<link rel="stylesheet" href="crew.css?v=5">
 </head>
 <body>
 <header class="top">
   <a href="../" class="home" aria-label="everydrop home"><img src="icon-192.png" alt="" class="logo"></a>
   <div class="brand"><b>everydrop</b><span>Florida shows</span></div>
   <button id="install" class="pill" hidden>Install</button>
+  <button id="acct" class="icon-btn" aria-label="Sign in" title="Your crew account"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg></button>
   <button id="bell" class="icon-btn" aria-label="Show alerts" title="Show alerts"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg><i id="belldot" hidden></i></button>
 </header>
 
@@ -45,9 +46,9 @@
 <main id="main">
   <section id="crewcard" class="card crew" hidden>
     <button class="x" id="crewx" aria-label="Hide">&times;</button>
-    <h2>Crew chat is coming</h2>
-    <p>A group chat for the everydrop crew, right in this app. No Instagram needed. Join the crew list and you'll be first in.</p>
-    <a class="btn" href="../#join">Join the crew</a>
+    <h2 id="crewtitle">Crew chat is coming</h2>
+    <p id="crewtext">A group chat for the everydrop crew, right in this app. No Instagram needed. Sign in now and you'll be in the day it opens.</p>
+    <button class="btn" id="crewbtn" type="button">Sign in</button>
   </section>
   <p id="iostip" class="tip" hidden>On iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b> to install the app and get alerts.</p>
   <div id="status" class="muted center">Loading shows…</div>
@@ -96,7 +97,43 @@
   </form>
 </dialog>
 
-<script src="crew.js?v=4"></script>
+<dialog id="account">
+  <form method="dialog" class="sheet" onsubmit="return false">
+    <div id="acmail">
+      <h2>Sign in to the crew</h2>
+      <p class="muted">We'll email you a 6-digit code. No password, and nothing to download.</p>
+      <label class="field">Email<input id="acemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com"></label>
+      <div class="row"><button type="button" id="acsend" class="btn">Email me a code</button></div>
+    </div>
+    <div id="accode" hidden>
+      <h2>Check your email</h2>
+      <p class="muted">We sent a code to <b id="acsent"></b>. Type it here, or tap the link in the email on this phone.</p>
+      <label class="field">Code<input id="accodein" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+      <div class="row"><button type="button" id="acverify" class="btn">Sign in</button><button type="button" id="acresend" class="btn btn-ghost">Send a new code</button><button type="button" id="acback" class="btn btn-ghost">Use another email</button></div>
+    </div>
+    <div id="acprofile" hidden>
+      <h2 id="pagetitle">Pick your crew name</h2>
+      <p class="muted">This is the name the crew sees in chat. Your email stays private.</p>
+      <label class="field">Crew name<input id="pname" type="text" maxlength="24" autocomplete="nickname" placeholder="e.g. BassFaceMia"></label>
+      <label class="field">Home area<select id="pregion"><option value="">Anywhere in Florida</option><option value="central_fl">Orlando and Central FL</option><option value="tampa_bay">Tampa Bay</option><option value="south_fl">Miami and South FL</option><option value="north_fl">Jacksonville and North FL</option></select></label>
+      <label class="check"><input id="page" type="checkbox"> I'm 18 or older</label>
+      <label class="check"><input id="pnews" type="checkbox"> Email me crew news (a welcome email and occasional updates). Unsubscribe anytime.</label>
+      <div class="row"><button type="button" id="psave" class="btn">Save</button></div>
+    </div>
+    <div id="acme" hidden>
+      <h2 id="mename"></h2>
+      <p class="muted" id="meinfo"></p>
+      <p class="muted small">Crew chat opens here soon. You're already in.</p>
+      <div class="row"><button type="button" id="meedit" class="btn btn-ghost">Edit profile</button><button type="button" id="meout" class="btn btn-ghost">Sign out</button></div>
+    </div>
+    <p id="acmsg" class="msg" hidden></p>
+    <div class="row"><button value="close" class="btn btn-ghost" formnovalidate onclick="this.closest('dialog').close()">Close</button></div>
+  </form>
+</dialog>
+
+<script src="crew.js?v=5"></script>
+<script src="supabase-2.49.4.js"></script>
+<script src="crew-auth.js?v=1"></script>
 <script src="../t.js?v=1" defer></script>
 </body>
 </html>
