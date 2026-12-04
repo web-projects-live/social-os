@@ -295,40 +295,113 @@ async function srcTicketmaster(apiKey: string): Promise<Item[]> {
   for (const q of queries) {
     const j = JSON.parse(await get(q, "application/json"));
     for (const e of j?._embedded?.events ?? []) {
-      const genre = e.classifications?.[0]?.genre?.name ?? "";
-      if (TM_SKIP_GENRES.test(genre) || /parking|upgrade|shuttle|suite|locker/i.test(e.name)) continue;
-      const v = e._embedded?.venues?.[0];
-      const date = e.dates?.start?.localDate;
-      if (!date) continue;
-      const pres = (e.sales?.presales ?? [])
-        .filter((p: { startDateTime?: string }) => p.startDateTime && p.startDateTime > now)
-        .sort((a: { startDateTime: string }, b: { startDateTime: string }) => a.startDateTime.localeCompare(b.startDateTime));
-      const onsale = e.sales?.public?.startDateTime && !e.sales?.public?.startTBD ? e.sales.public.startDateTime : null;
-      const pr = e.priceRanges?.[0];
-      const t = e.dates?.start?.localTime as string | undefined;
-      items.push({
-        dedup_key: key(date, v?.name ?? v?.city?.name, e.name),
-        title: e.name,
-        artists: (e._embedded?.attractions ?? []).map((a: { name: string }) => a.name),
-        venue: v?.name ?? null,
-        city: v?.city?.name ?? null,
-        region: regionFor(v?.city?.name),
-        event_date: date,
-        start_label: t ? (() => { const h = +t.slice(0, 2); return `${((h + 11) % 12) + 1}${t.slice(3, 5) === "00" ? "" : ":" + t.slice(3, 5)}${h < 12 ? "am" : "pm"}`; })() : null,
-        kind: /festival/i.test(e.name) ? "festival" : "show",
-        onsale_at: onsale,
-        presale_at: pres[0]?.startDateTime ?? null,
-        presale_note: pres[0]?.name ?? null,
-        ticket_url: e.url ?? null,
-        event_url: e.url ?? null,
-        image_url: e.images?.find((i: { ratio?: string }) => i.ratio === "16_9")?.url ?? e.images?.[0]?.url ?? null,
-        price_text: pr ? `$${pr.min}${pr.max && pr.max !== pr.min ? "-" + pr.max : ""}` : null,
-        tags: [genre, e.classifications?.[0]?.subGenre?.name].filter((g) => g && g !== "Undefined").map((g) => g.toLowerCase()),
-        raw: { id: e.id },
-      });
+      const it = tmItem(e, now);
+      if (it) items.push(it);
     }
   }
   return items;
+}
+
+// One Ticketmaster Discovery event as a drop, or null for skipped genres, add-ons and cancellations.
+// deno-lint-ignore no-explicit-any
+function tmItem(e: any, now: string): Item | null {
+  const genre = e.classifications?.[0]?.genre?.name ?? "";
+  if (TM_SKIP_GENRES.test(genre) || /parking|upgrade|shuttle|suite|locker/i.test(e.name ?? "")) return null;
+  if (/cancel/i.test(e.dates?.status?.code ?? "")) return null;
+  const v = e._embedded?.venues?.[0];
+  const date = e.dates?.start?.localDate;
+  if (!date) return null;
+  const pres = (e.sales?.presales ?? [])
+    .filter((p: { startDateTime?: string }) => p.startDateTime && p.startDateTime > now)
+    .sort((a: { startDateTime: string }, b: { startDateTime: string }) => a.startDateTime.localeCompare(b.startDateTime));
+  const onsale = e.sales?.public?.startDateTime && !e.sales?.public?.startTBD ? e.sales.public.startDateTime : null;
+  const pr = e.priceRanges?.[0];
+  const t = e.dates?.start?.localTime as string | undefined;
+  return {
+    dedup_key: key(date, v?.name ?? v?.city?.name, e.name),
+    title: e.name,
+    artists: (e._embedded?.attractions ?? []).map((a: { name: string }) => a.name),
+    venue: v?.name ?? null,
+    city: v?.city?.name ?? null,
+    region: regionFor(v?.city?.name),
+    event_date: date,
+    start_label: t ? (() => { const h = +t.slice(0, 2); return `${((h + 11) % 12) + 1}${t.slice(3, 5) === "00" ? "" : ":" + t.slice(3, 5)}${h < 12 ? "am" : "pm"}`; })() : null,
+    kind: /festival/i.test(e.name) ? "festival" : "show",
+    onsale_at: onsale,
+    presale_at: pres[0]?.startDateTime ?? null,
+    presale_note: pres[0]?.name ?? null,
+    ticket_url: e.url ?? null,
+    event_url: e.url ?? null,
+    image_url: e.images?.find((i: { ratio?: string }) => i.ratio === "16_9")?.url ?? e.images?.[0]?.url ?? null,
+    price_text: pr ? `$${pr.min}${pr.max && pr.max !== pr.min ? "-" + pr.max : ""}` : null,
+    tags: [genre, e.classifications?.[0]?.subGenre?.name].filter((g) => g && g !== "Undefined").map((g) => g.toLowerCase()),
+    raw: { id: e.id },
+  };
+}
+
+// ---------- tip lookups: shows EDMTrain or SeatGeek flag as missing, found on Ticketmaster ----------
+// The private lists only say which artist, night and venue to look for. When Ticketmaster has the
+// same show, it goes into drops with Ticketmaster's own details and link (raw.ticketmaster.found_via
+// notes which list prompted the lookup). Nothing from EDMTrain or SeatGeek is copied into drops.
+const TIP_BATCH = 60;
+const norm = (s: string | null | undefined) =>
+  (s ?? "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\bthe\b/g, "").replace(/[^a-z0-9]/g, "");
+function tipTerm(s: string): string {
+  return s.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    .split(/\s+(?:w\/|with|b2b|vs\.?|presents?|\+)\s+|,|\s&\s|:|\||\s-\s/i)[0]
+    .replace(/\b(21|18)\+/g, " ").replace(/\s+/g, " ").trim();
+}
+function venueLike(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return false;
+  if (x.includes(y) || y.includes(x)) return true;
+  const w = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/^the\s+/, "").split(/\s+/)[0].replace(/[^a-z0-9]/g, "");
+  return w(a).length >= 4 && w(a) === w(b);
+}
+type Tip = { tip_key: string; tip_source: string; event_date: string; term: string; venue: string | null };
+async function tipLookups(apiKey: string): Promise<{ looked: number; found: number; added: number }> {
+  await db.from("tip_lookups").delete().lt("event_date", todayET());
+  const { data: queue, error } = await db.rpc("tip_lookup_queue", { p_limit: TIP_BATCH });
+  if (error) throw new Error(error.message);
+  const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const items: Item[] = [];
+  const log: { tip_key: string; tip_source: string; event_date: string; looked_at: string; found_source: string | null; found_ref: string | null }[] = [];
+  for (const tip of (queue ?? []) as Tip[]) {
+    const term = tipTerm(tip.term);
+    let hit: Item | null = null;
+    if (term.length >= 3) {
+      const next = new Date(Date.parse(tip.event_date + "T00:00:00Z") + 86400_000).toISOString().slice(0, 10);
+      const url = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${encodeURIComponent(apiKey)}&keyword=${encodeURIComponent(term)}` +
+        `&stateCode=FL&countryCode=US&startDateTime=${tip.event_date}T00:00:00Z&endDateTime=${next}T12:00:00Z&size=20`;
+      const j = JSON.parse(await get(url, "application/json"));
+      const t = norm(term);
+      for (const e of j?._embedded?.events ?? []) {
+        if (e.dates?.start?.localDate !== tip.event_date) continue;
+        const v = e._embedded?.venues?.[0]?.name;
+        const byArtist = (e._embedded?.attractions ?? []).some((a: { name: string }) => norm(a.name) === t);
+        const byTitle = t.length >= 4 && norm(e.name).includes(t);
+        // Same night in Florida, and the artist billed (or named in the title) at the same venue.
+        if (!((byArtist && (!tip.venue || venueLike(v, tip.venue))) || (byTitle && venueLike(v, tip.venue)))) continue;
+        hit = tmItem(e, now);
+        if (hit) { hit.raw = { id: e.id, found_via: tip.tip_source }; break; }
+      }
+      await new Promise((r) => setTimeout(r, 250)); // Ticketmaster allows 5 calls a second
+    }
+    if (hit) items.push(hit);
+    log.push({ tip_key: tip.tip_key, tip_source: tip.tip_source, event_date: tip.event_date, looked_at: new Date().toISOString(),
+      found_source: hit ? "ticketmaster" : null, found_ref: hit ? String((hit.raw as { id: string }).id) : null });
+  }
+  let added = 0;
+  if (items.length) {
+    const { data, error: ue } = await db.rpc("drops_upsert", { p_source: "ticketmaster", p_items: items });
+    if (ue) throw new Error(ue.message);
+    added = Number(data ?? 0);
+  }
+  if (log.length) {
+    const { error: le } = await db.from("tip_lookups").upsert(log, { onConflict: "tip_key" });
+    if (le) throw new Error(le.message);
+  }
+  return { looked: log.length, found: items.length, added };
 }
 
 // ---------- source: EDMTrain API (key: GitHub secret EDMTRAIN_API_KEY) ----------
@@ -864,6 +937,28 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
       await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", st.source);
       await db.from("drop_runs").insert({ source: st.source, ms: Date.now() - t0, status: "error", error: msg });
       results[st.source] = { status: "error", error: msg };
+    }
+  }
+  // Shows the private lists flagged, looked up on Ticketmaster (see tipLookups).
+  const tl = (states ?? []).find((s) => s.source === "tm_lookup");
+  if (tl?.enabled && (!only || only === "tm_lookup")) {
+    const due = Date.now() - (tl.last_checked_at ? Date.parse(tl.last_checked_at) : 0) >= (force ? MIN_FLOOR_MIN : tl.min_interval_minutes - 2) * 60_000;
+    if (!keys.TICKETMASTER_API_KEY) results.tm_lookup = "waiting for key";
+    else if (!due) results.tm_lookup = "not due";
+    else {
+      const t0 = Date.now();
+      await db.from("drop_source_state").update({ last_checked_at: new Date().toISOString() }).eq("source", "tm_lookup");
+      try {
+        const r = await tipLookups(keys.TICKETMASTER_API_KEY);
+        await db.from("drop_source_state").update({ last_status: "ok", last_found: r.found, last_new: r.added, last_error: null }).eq("source", "tm_lookup");
+        await db.from("drop_runs").insert({ source: "tm_lookup", ms: Date.now() - t0, status: "ok", found: r.found, new: r.added });
+        results.tm_lookup = { status: "ok", ...r, ms: Date.now() - t0 };
+      } catch (e) {
+        const msg = String((e as Error).message ?? e).replace(/apikey=[^&\s)]+/g, "apikey=***").slice(0, 500);
+        await db.from("drop_source_state").update({ last_status: "error", last_error: msg }).eq("source", "tm_lookup");
+        await db.from("drop_runs").insert({ source: "tm_lookup", ms: Date.now() - t0, status: "error", error: msg });
+        results.tm_lookup = { status: "error", error: msg };
+      }
     }
   }
   // EDMTrain shows the other sources picked up since stop counting as EDMTrain-only.
