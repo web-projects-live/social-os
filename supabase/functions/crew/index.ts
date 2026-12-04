@@ -1,6 +1,7 @@
 // everydrop crew app API (the public PWA lives at everydroplive.com/crew/).
 //
-//   GET  ?action=shows                       -> upcoming Florida shows, public listing fields only
+//   GET  ?action=shows                       -> upcoming Florida shows (public listing fields only), genre/subgenre list
+//                                               and everydrop crew deals (public.crew_deals: confirmed discounts only)
 //   POST ?action=subscribe   {subscription, regions, genres}  -> turn on weekend alerts for this device
 //   POST ?action=prefs       {endpoint, regions, genres}      -> change the regions/genres for this device
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
@@ -55,11 +56,31 @@ type Show = {
   id: string; title: string; artists: string[]; venue: string | null; city: string | null; region: string | null;
   date: string; end: string | null; time: string | null; kind: string; onsale: string | null; presale: string | null;
   tickets: string | null; link: string | null; image: string | null; price: string | null; age: string | null; tags: string[];
-  genres: string[];
+  genres: string[]; subs: string[];
 };
 
+// Subgenres (public.crew_subgenres): listing-site tags grouped under a crew genre. Cached per instance.
+type Sub_ = { slug: string; label: string; parent: string; tags: string[]; sort: number };
+let subCache: { at: number; rows: Sub_[] } | null = null;
+async function subgenres(): Promise<Sub_[]> {
+  if (subCache && Date.now() - subCache.at < 10 * 60_000) return subCache.rows;
+  const { data, error } = await db.from("crew_subgenres").select("slug, label, parent, tags, sort").order("parent").order("sort");
+  if (error) throw new Error(error.message);
+  subCache = { at: Date.now(), rows: (data ?? []) as Sub_[] };
+  return subCache.rows;
+}
+async function genreMeta() {
+  const [{ data }, subs] = await Promise.all([db.from("crew_genres").select("slug, label, sort").order("sort"), subgenres()]);
+  return (data ?? []).filter((g) => g.slug !== "any").map((g) => ({
+    slug: g.slug, label: g.label,
+    subs: subs.filter((x) => x.parent === g.slug).map((x) => ({ slug: x.slug, label: x.label })),
+  }));
+}
+
 async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
-  const cfg = await config();
+  const [cfg, subRows] = await Promise.all([config(), subgenres()]);
+  const byTag = new Map<string, Sub_[]>();
+  for (const x of subRows) for (const t of x.tags) byTag.set(t, [...(byTag.get(t) ?? []), x]);
   const { data, error } = await db.from("drops")
     .select("id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources")
     .or(`event_date.gte.${from},end_date.gte.${from}`)
@@ -68,8 +89,11 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     .order("event_date").order("title")
     .limit(limit);
   if (error) throw new Error(error.message);
-  return (data ?? []).filter((d) => d.title && d.event_date).map((d) => ({
-    id: String(d.id).slice(0, 8),
+  return (data ?? []).filter((d) => d.title && d.event_date).map((d) => {
+    const matched = (d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []) as Sub_[];
+    const genres = [...new Set([...(d.genres ?? []), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
+    return {
+    id: String(d.id),
     title: clip(d.title, 140)!,
     artists: (d.artists ?? []).map((a: string) => clip(a, 60)).filter(Boolean).slice(0, 12) as string[],
     venue: clip(d.venue, 80), city: clip(d.city, 40), region: REGIONS.includes(d.region) ? d.region : "other_fl",
@@ -79,8 +103,34 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     tickets: https(d.ticket_url), link: https(d.event_url), image: https(d.image_url),
     price: clip(d.price_text, 40), age: clip(d.age, 10),
     tags: (d.tags ?? []).map((t: string) => clip(t, 30)).filter(Boolean).slice(0, 4) as string[],
-    genres: (d.genres ?? []).filter((g: string) => GENRES.includes(g)),
-  }));
+    genres, subs: [...new Set(matched.map((x) => x.slug))],
+  };
+  });
+}
+
+// everydrop crew deals: shows where John's link or code is cheaper than the public price (public.crew_deals).
+// The button is the tracked everydroplive.com/go/<code> link; the code shown comes from that go link's
+// ?eventpass= when it has one, so a code swap in go_links reaches the app too.
+type Deal = { title: string; place: string | null; start: string; end: string | null; url: string; code: string | null;
+  label: string; detail: string | null; drop: string | null };
+async function deals(today: string): Promise<Deal[]> {
+  const { data, error } = await db.from("crew_deals")
+    .select("title, place, starts, ends, drop_id, go_code, code, label, detail")
+    .eq("active", true).order("starts").limit(20);
+  if (error) throw new Error(error.message);
+  const live = (data ?? []).filter((d) => (d.ends ?? d.starts) >= today);
+  if (!live.length) return [];
+  const { data: links } = await db.from("go_links").select("code, target_url, active").in("code", live.map((d) => d.go_code));
+  const target = new Map((links ?? []).filter((l) => l.active).map((l) => [l.code, l.target_url as string]));
+  return live.filter((d) => target.has(d.go_code)).map((d) => {
+    let code = d.code as string | null;
+    try { code = new URL(target.get(d.go_code)!).searchParams.get("eventpass") || code; } catch (_) { /* keep stored code */ }
+    return {
+      title: clip(d.title, 80)!, place: clip(d.place, 40), start: d.starts, end: d.ends && d.ends !== d.starts ? d.ends : null,
+      url: `https://everydroplive.com/go/${d.go_code}`, code: code ? clip(code.toUpperCase(), 30) : null,
+      label: clip(d.label, 40)!, detail: clip(d.detail, 160), drop: d.drop_id ? String(d.drop_id) : null,
+    };
+  });
 }
 
 let vapidReady = false;
@@ -169,8 +219,8 @@ Deno.serve(async (req) => {
   try {
     if (action === "shows" && req.method === "GET") {
       const today = todayET();
-      const list = await shows(today, addDays(today, 180));
-      return json({ ok: true, today, updated: new Date().toISOString(), shows: list }, 200,
+      const [list, genres, crewDeals] = await Promise.all([shows(today, addDays(today, 180)), genreMeta(), deals(today)]);
+      return json({ ok: true, today, updated: new Date().toISOString(), genres, deals: crewDeals, shows: list }, 200,
         { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
     }
 

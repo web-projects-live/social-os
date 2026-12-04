@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="everydrop">
-<link rel="stylesheet" href="crew.css?v=5">
+<link rel="stylesheet" href="crew.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -40,7 +40,8 @@
     <button data-r="south_fl">Miami</button>
     <button data-r="north_fl">North FL</button>
   </div>
-  <input id="q" type="search" placeholder="Search artists, venues, sounds" autocomplete="off" enterkeyhint="search">
+  <div class="chips" id="genres" aria-label="Sounds"></div>
+  <div class="chips" id="subs" aria-label="Subgenres" hidden></div>
 </div>
 
 <main id="main">
@@ -51,6 +52,7 @@
     <button class="btn" id="crewbtn" type="button">Sign in</button>
   </section>
   <p id="iostip" class="tip" hidden>On iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b> to install the app and get alerts.</p>
+  <section id="deals" class="deals" aria-label="Crew deals" hidden></section>
   <div id="status" class="muted center">Loading shows…</div>
   <div id="list"></div>
   <button id="more" class="btn btn-ghost wide" hidden>Show more</button>
@@ -131,7 +133,7 @@
   </form>
 </dialog>
 
-<script src="crew.js?v=5"></script>
+<script src="crew.js?v=7"></script>
 <script src="supabase-2.49.4.js"></script>
 <script src="crew-auth.js?v=2"></script>
 <script src="../t.js?v=1" defer></script>

@@ -17,7 +17,10 @@
   const state = {
     when: params.get('when') || store.get('crew_when') || 'week',
     regions: new Set(JSON.parse(store.get('crew_regions') || '[]')),
-    q: '',
+    genres: new Set(JSON.parse(store.get('crew_genres') || '[]')),
+    subs: new Set(JSON.parse(store.get('crew_subs') || '[]')),
+    meta: [],
+    deals: [],
     shows: [],
     today: '',
     limit: PAGE,
@@ -48,20 +51,29 @@
   }
 
   // ---------- filtering and rendering ----------
-  function filtered() {
+  // Shows in the picked dates and cities, before the sound filter.
+  function inRange() {
     const [from, to] = range();
-    const q = state.q.trim().toLowerCase();
     return state.shows.filter((s) => {
       const end = s.end || s.date;
       if (end < from || s.date > to) return false;
       if (state.regions.size && !state.regions.has(s.region)) return false;
-      if (q) {
-        const hay = [s.title, s.venue, s.city, ...(s.artists || []), ...(s.tags || [])].join(' ').toLowerCase();
-        if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
-      }
       return true;
     });
   }
+  const subParent = (slug) => { for (const g of state.meta) if (g.subs.some((x) => x.slug === slug)) return g.slug; return ''; };
+  // A show matches a picked genre if it carries it and, when subgenres of that genre are picked, one of them.
+  function soundMatch(s) {
+    if (!state.genres.size) return true;
+    const subs = s.subs || [];
+    for (const g of state.genres) {
+      if (!(s.genres || []).includes(g)) continue;
+      const picked = [...state.subs].filter((x) => subParent(x) === g);
+      if (!picked.length || picked.some((x) => subs.includes(x))) return true;
+    }
+    return false;
+  }
+  const filtered = () => inRange().filter(soundMatch);
 
   function card(s) {
     const tix = safeUrl(s.tickets), info = safeUrl(s.link);
@@ -71,24 +83,44 @@
     const badge = s.kind === 'festival' ? '<span class="badge fest">Festival</span>' : s.kind === 'afters' ? '<span class="badge aft">Afters</span>' : '';
     const multi = s.end && s.end !== s.date ? `<span class="badge">${esc(shortDate(s.date))} to ${esc(shortDate(s.end))}</span>` : '';
     const img = safeUrl(s.image);
-    return `<article class="show${img ? ' has-img' : ''}">` +
+    const deal = state.deals.find((x) => x.drop && x.drop === s.id);
+    const dealLine = deal ? `<p class="dealline"><span class="badge deal">${esc(deal.label)}</span>${deal.code ? ` Code <b>${esc(deal.code)}</b>` : ''}</p>` : '';
+    return `<article class="show${img ? ' has-img' : ''}${deal ? ' is-deal' : ''}">` +
       (img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '') +
       `<div class="body"><div class="badges">${badge}${multi}</div>` +
-      `<h3>${esc(s.title)}</h3>` +
+      `<h3>${esc(s.title)}</h3>` + dealLine +
       (artists.length ? `<p class="artists">${esc(artists.slice(0, 6).join(', '))}${artists.length > 6 ? ' +' + (artists.length - 6) : ''}</p>` : '') +
       (where ? `<p class="where">${esc(where)}</p>` : '') +
       (meta ? `<p class="meta">${esc(meta)}</p>` : '') +
       ((s.tags || []).length ? `<p class="tags">${s.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : '') +
       `<div class="links">` +
-      (tix ? `<a class="btn btn-sm" href="${esc(tix)}" target="_blank" rel="noopener">Tickets</a>` : '') +
+      (deal ? `<a class="btn btn-sm" href="${esc(safeUrl(deal.url))}" target="_blank" rel="noopener">Crew discount tickets</a>` : tix ? `<a class="btn btn-sm" href="${esc(tix)}" target="_blank" rel="noopener">Tickets</a>` : '') +
       (info && info !== tix ? `<a class="btn btn-sm btn-ghost" href="${esc(info)}" target="_blank" rel="noopener">${esc(host(info))}</a>` : '') +
       `</div></div></article>`;
+  }
+
+  // everydrop crew deals: confirmed discounts through John's link or code, shown above the feed.
+  function renderDeals() {
+    const box = $('deals');
+    const list = state.deals.filter((d) => safeUrl(d.url) && (d.end || d.start) >= state.today);
+    box.hidden = !list.length;
+    if (!list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<h2>Crew deals</h2>` + list.map((d, i) =>
+      `<article class="deal"><span class="badge deal">${esc(d.label)}</span>` +
+      `<h3>${esc(d.title)}</h3>` +
+      `<p class="where">${esc([d.place, d.end ? `${shortDate(d.start)} to ${shortDate(d.end)}` : shortDate(d.start)].filter(Boolean).join(' · '))}</p>` +
+      (d.detail ? `<p class="muted small">${esc(d.detail)}</p>` : '') +
+      `<div class="links">` +
+      (d.code ? `<button type="button" class="code" data-code="${esc(d.code)}" aria-label="Copy code ${esc(d.code)}">${esc(d.code)} <i>Copy</i></button>` : '') +
+      `<a class="btn btn-sm" href="${esc(d.url)}" target="_blank" rel="noopener">Get tickets</a></div></article>`).join('');
   }
 
   function render() {
     for (const b of document.querySelectorAll('#when button')) b.classList.toggle('on', b.dataset.when === state.when);
     for (const b of document.querySelectorAll('#regions button')) b.classList.toggle('on', state.regions.has(b.dataset.r));
+    renderDeals();
     if (!state.shows.length) return;
+    renderSounds();
     const list = filtered();
     const [from] = range();
     const shown = list.slice(0, state.limit);
@@ -105,8 +137,25 @@
     $('status').textContent = n ? `${n} show${n === 1 ? '' : 's'}` : nothingText();
     $('status').classList.toggle('empty', !n);
   }
+  // Genre chips, then subgenre chips for the picked genres (only ones with shows in these dates and cities).
+  function renderSounds() {
+    const base = inRange();
+    const count = (fn) => base.filter(fn).length;
+    const gs = state.meta.filter((g) => state.genres.has(g.slug) || state.shows.some((s) => (s.genres || []).includes(g.slug)));
+    $('genres').innerHTML = gs.map((g) => `<button data-g="${esc(g.slug)}" class="${state.genres.has(g.slug) ? 'on' : ''}">${esc(g.label)}</button>`).join('');
+    let subs = '';
+    for (const g of state.meta) {
+      if (!state.genres.has(g.slug)) continue;
+      for (const x of g.subs) {
+        const n = count((s) => (s.subs || []).includes(x.slug));
+        if (n || state.subs.has(x.slug)) subs += `<button data-s="${esc(x.slug)}" class="${state.subs.has(x.slug) ? 'on' : ''}">${esc(x.label)} <i>${n}</i></button>`;
+      }
+    }
+    $('subs').innerHTML = subs;
+    $('subs').hidden = !subs;
+  }
   function nothingText() {
-    if (state.q) return `Nothing matches "${state.q}". Try another word or widen the dates.`;
+    if (state.genres.size) return 'Nothing in those sounds for these dates. Try another sound or widen the dates.';
     if (state.regions.size) return 'Nothing listed here yet for those dates. Try All or another city.';
     return 'Nothing listed for those dates yet.';
   }
@@ -118,13 +167,17 @@
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'error');
       state.shows = j.shows || [];
+      state.meta = j.genres || [];
+      state.deals = j.deals || [];
       state.today = j.today || state.today;
-      store.set('crew_cache', JSON.stringify({ at: Date.now(), today: j.today, shows: state.shows }));
+      store.set('crew_cache', JSON.stringify({ at: Date.now(), today: j.today, shows: state.shows, meta: state.meta, deals: state.deals }));
       $('updated').textContent = 'Updated ' + new Date(j.updated).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
     } catch (_) {
       const c = JSON.parse(store.get('crew_cache') || 'null');
       if (c && c.shows) {
         state.shows = c.shows;
+        state.meta = c.meta || [];
+        state.deals = c.deals || [];
         $('updated').textContent = "Offline. Showing what was saved " + new Date(c.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.';
       } else {
         $('status').textContent = "Couldn't load shows. Check your connection and pull to refresh.";
@@ -135,6 +188,12 @@
   }
 
   // ---------- controls ----------
+  $('deals').addEventListener('click', async (e) => {
+    const b = e.target.closest('button.code'); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.code); b.querySelector('i').textContent = 'Copied'; }
+    catch (_) { b.querySelector('i').textContent = 'Hold to copy'; }
+    setTimeout(() => { const i = b.querySelector('i'); if (i) i.textContent = 'Copy'; }, 2500);
+  });
   $('when').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     state.when = b.dataset.when; state.limit = PAGE; store.set('crew_when', state.when); render(); scrollTo(0, 0);
@@ -145,8 +204,20 @@
     state.regions.has(r) ? state.regions.delete(r) : state.regions.add(r);
     state.limit = PAGE; store.set('crew_regions', JSON.stringify([...state.regions])); render();
   });
-  let qt;
-  $('q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { state.q = e.target.value; state.limit = PAGE; render(); }, 150); });
+  const saveSounds = () => { store.set('crew_genres', JSON.stringify([...state.genres])); store.set('crew_subs', JSON.stringify([...state.subs])); };
+  $('genres').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const g = b.dataset.g;
+    if (state.genres.has(g)) { state.genres.delete(g); for (const x of [...state.subs]) if (subParent(x) === g) state.subs.delete(x); }
+    else state.genres.add(g);
+    state.limit = PAGE; saveSounds(); render();
+  });
+  $('subs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const x = b.dataset.s;
+    state.subs.has(x) ? state.subs.delete(x) : state.subs.add(x);
+    state.limit = PAGE; saveSounds(); render();
+  });
   $('more').addEventListener('click', () => { state.limit += PAGE; render(); });
 
   if (!store.get('crew_card_x')) $('crewcard').hidden = false;
