@@ -3,89 +3,337 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Project Wonderland, Dec 18 · {{BRAND_NAME}}</title>
-<meta name="description" content="Project Wonderland 2026, a Christmas rave in Sanford, FL on Fri, Dec 18. Get tickets, join the {{BRAND_NAME}} crew and hop in the group chat.">
+<title>Project Wonderland, Dec 18 · Christmas rave in Sanford · {{BRAND_NAME}}</title>
+<meta name="description" content="Project Wonderland 2026: a two-stage Christmas rave in Sanford, FL on Fri, Dec 18, 9 PM to 3 AM. Watch the walkthrough, pick GA, VIP or a squad pack, and plan your fit.">
 <meta name="theme-color" content="#05071C">
 <link rel="canonical" href="{{SITE_URL}}/wonderland">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{BRAND_NAME}}">
 <meta property="og:title" content="Project Wonderland · Fri, Dec 18 · Sanford, FL">
-<meta property="og:description" content="Christmas rave, two stages, 9 PM to 3 AM. Tickets, the crew and the group chat.">
+<meta property="og:description" content="Two stages, one night. The Ice Factory and Casa de Navidad, 9 PM to 3 AM. Christmas fits required.">
 <meta property="og:url" content="{{SITE_URL}}/wonderland">
 <meta property="og:image" content="{{SITE_URL}}/img/wonderland-1000.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="img/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Project Wonderland 2026: Christmas Rave","startDate":"2026-12-18T21:00:00-05:00","endDate":"2026-12-19T03:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Sanford, FL","address":{"@type":"PostalAddress","addressLocality":"Sanford","addressRegion":"FL","postalCode":"32773","addressCountry":"US"}},"image":"{{SITE_URL}}/img/wonderland-1000.webp","organizer":{"@type":"Organization","name":"All Access Crew"},"offers":{"@type":"Offer","url":"https://posh.vip/e/project-wonderland-2026?t=john","availability":"https://schema.org/InStock"}}</script>
+<link rel="preload" href="img/wl/stage-600.webp" as="image" media="(max-width:700px)">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Project Wonderland 2026: Christmas Rave","startDate":"2026-12-18T21:00:00-05:00","endDate":"2026-12-19T03:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Sanford, FL","address":{"@type":"PostalAddress","streetAddress":"2702 S French Ave","addressLocality":"Sanford","addressRegion":"FL","postalCode":"32773","addressCountry":"US"}},"image":"{{SITE_URL}}/img/wonderland-1000.webp","organizer":{"@type":"Organization","name":"All Access Crew"},"offers":{"@type":"Offer","url":"https://posh.vip/e/project-wonderland-2026?t=john","price":"22.74","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script>
 <link rel="stylesheet" href="home.css?v=8">
 <style>
-.wl-top{padding:96px 0 28px;text-align:center}
-.wl-top h1{margin:.2em 0 .25em;font-size:clamp(2rem,8vw,3.4rem);line-height:1.05}
-.wl-top .event-meta{justify-content:center}
-.wl-actions{display:grid;gap:12px;max-width:420px;margin:22px auto 0}
-.wl-actions .btn{width:100%}
-.wl-actions .note{color:#D3D9F5;font-size:.9rem;margin:4px 0 0}
-.wl-chat{text-align:center}
-.wl-chat p{color:#D3D9F5}
+:root{--ice:#9FF3FF;--casa:#FF5A7A;--gold:#FFD27A}
+body{overflow-x:hidden}
+section{scroll-margin-top:70px}
+.wl-sec{padding:64px 0;position:relative}
+.wl-sec h2{font-size:clamp(1.7rem,6.4vw,2.6rem);line-height:1.08;margin:.25em 0 .4em}
+.wl-sec .lede{color:#D3D9F5;font-size:1.05rem;line-height:1.6;max-width:640px}
+.center{text-align:center}.center .lede{margin-left:auto;margin-right:auto}
+.credit{color:var(--muted);font-size:.8rem;margin:10px 0 0}
+
+/* hero */
+.wl-hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;padding:110px 0 44px;overflow:hidden;isolation:isolate}
+.wl-hero-bg{position:absolute;inset:0;z-index:-2}
+.wl-hero-bg img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;transform:scale(1.06);animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{to{transform:scale(1.14) translateY(-2%)}}
+.wl-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,7,28,.35) 0%,rgba(5,7,28,.25) 35%,rgba(5,7,28,.92) 78%,var(--bg) 100%)}
+.wl-hero h1{font-size:clamp(2.6rem,12vw,5.4rem);line-height:.95;margin:.15em 0 .2em;letter-spacing:-.02em}
+.wl-hero h1 span{display:block;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wl-hero .tag{font-size:clamp(1.05rem,4.4vw,1.35rem);color:#EEF1FF;margin:0 0 14px;max-width:560px}
+.wl-hero .event-meta{margin:0 0 20px}
+.hero-cta{display:grid;gap:10px;max-width:440px}
+.hero-cta .btn{width:100%}
+.hero-cta .fine{color:#C6CDF0;font-size:.85rem;margin:2px 0 0}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.pill-row li{font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:7px 12px;border-radius:999px;background:rgba(5,7,28,.55);box-shadow:0 0 0 1px var(--line) inset;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pill-row .hot{background:rgba(240,66,214,.22);box-shadow:0 0 0 1px rgba(240,66,214,.55) inset}
+
+/* video */
+.vid-grid{display:grid;gap:22px;margin-top:26px}
+.vcard{position:relative;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 24px 60px -24px rgba(0,0,0,.9),0 0 0 1px var(--line);aspect-ratio:9/16;max-width:380px;width:100%;margin:0 auto}
+.vcard video{width:100%;height:100%;object-fit:cover;display:block}
+.vcard .play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:linear-gradient(180deg,rgba(0,0,0,0) 50%,rgba(0,0,0,.6));cursor:pointer;color:#fff}
+.vcard .play i{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);box-shadow:0 0 0 2px rgba(255,255,255,.5) inset,0 0 40px rgba(59,232,255,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .2s}
+.vcard .play:hover i{transform:scale(1.08)}
+.vcard .play svg{width:30px;height:30px;margin-left:4px}
+.vcard .vlabel{position:absolute;left:14px;right:14px;bottom:14px;font-weight:800;font-size:1rem;text-align:left;text-shadow:0 2px 10px #000}
+.vcard .vlabel small{display:block;font-weight:600;color:#D3D9F5;font-size:.8rem}
+.vcard.playing .play{display:none}
+@media(min-width:760px){.vid-grid{grid-template-columns:1fr 1fr;align-items:start}}
+
+/* stages */
+.stage-cards{display:grid;gap:18px;margin-top:26px}
+.scard{border-radius:22px;overflow:hidden;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px var(--line) inset}
+.scard img{width:100%;aspect-ratio:4/5;object-fit:cover}
+.scard .in{padding:18px 18px 22px}
+.scard h3{margin:0 0 6px;font-size:1.35rem}
+.scard p{margin:0;color:#D3D9F5;line-height:1.55}
+.scard .genres{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.scard .genres li{font-size:.75rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+.s-ice h3{color:var(--ice);text-shadow:0 0 18px rgba(59,232,255,.5)}
+.s-ice .genres li{background:rgba(59,232,255,.12);color:var(--ice)}
+.s-casa h3{color:var(--casa);text-shadow:0 0 18px rgba(255,77,109,.5)}
+.s-casa .genres li{background:rgba(255,77,109,.14);color:#FFB3C1}
+@media(min-width:760px){.stage-cards{grid-template-columns:1fr 1fr}}
+
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:24px}
+.gallery figure{margin:0;border-radius:14px;overflow:hidden;position:relative}
+.gallery img{width:100%;height:100%;object-fit:cover;aspect-ratio:4/5;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.gallery figure:hover img{transform:scale(1.05)}
+.gallery .wide{grid-column:span 2}.gallery .wide img{aspect-ratio:16/10}
+@media(min-width:760px){.gallery{grid-template-columns:repeat(3,1fr)}.gallery .wide{grid-column:span 3}.gallery .wide img{aspect-ratio:21/9}}
+
+/* tickets */
+.tiers{display:grid;gap:16px;margin-top:26px}
+.tier{position:relative;border-radius:22px;padding:24px 20px 22px;background:var(--card);box-shadow:0 0 0 1px var(--line) inset}
+.tier h3{margin:0;font-size:1.2rem}
+.tier .price{font-size:2.2rem;font-weight:900;margin:8px 0 2px;letter-spacing:-.02em}
+.tier .price small{font-size:.85rem;font-weight:700;color:var(--muted);letter-spacing:0}
+.tier .sub{color:var(--muted);font-size:.88rem;margin:0 0 14px}
+.tier ul{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:9px}
+.tier li{position:relative;padding-left:28px;line-height:1.45;color:#E2E6FA}
+.tier li::before{content:"";position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:rgba(59,232,255,.16) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.2 4L19 7' fill='none' stroke='%239FF3FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.tier .btn{width:100%}
+.tier-vip{background:linear-gradient(160deg,rgba(255,210,122,.14),rgba(240,66,214,.12) 55%,rgba(14,18,52,.85));box-shadow:0 0 0 1.5px rgba(255,210,122,.55) inset,0 30px 70px -30px rgba(240,66,214,.6)}
+.tier-vip h3{color:var(--gold)}
+.tier-vip li::before{background-color:rgba(255,210,122,.18);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.2 4L19 7' fill='none' stroke='%23FFD27A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.badge{position:absolute;top:-12px;right:18px;font-size:.72rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:linear-gradient(100deg,var(--gold),#FF9DE6);color:#1A0B1E}
+.tier .note{font-size:.8rem;color:var(--muted);margin:12px 0 0;line-height:1.45}
+.asof{color:var(--muted);font-size:.85rem;margin-top:16px}
+@media(min-width:860px){.tiers{grid-template-columns:1fr 1.15fr 1fr;align-items:center}}
+
+/* vip feature */
+.vip-why{display:grid;gap:12px;margin-top:22px}
+.vip-why div{padding:16px 18px;border-radius:16px;background:rgba(255,210,122,.07);box-shadow:0 0 0 1px rgba(255,210,122,.22) inset}
+.vip-why b{display:block;color:var(--gold);margin-bottom:4px}
+.vip-why p{margin:0;color:#D3D9F5;font-size:.95rem;line-height:1.5}
+@media(min-width:760px){.vip-why{grid-template-columns:repeat(3,1fr)}}
+
+/* dress code */
+.dress{border-radius:24px;overflow:hidden;display:grid;background:linear-gradient(135deg,rgba(255,77,109,.18),rgba(59,232,255,.12));box-shadow:0 0 0 1px var(--line) inset}
+.dress img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.dress .in{padding:24px 20px 26px}
+.dress h2{margin-top:.1em}
+@media(min-width:760px){.dress{grid-template-columns:1fr 1fr}.dress img{height:100%;aspect-ratio:auto}.dress .in{padding:40px}}
+
+/* proof */
+.proof{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.proof div{text-align:center;padding:18px 8px;border-radius:16px;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px var(--line) inset}
+.proof b{display:block;font-size:clamp(1.4rem,6vw,2rem);background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.proof span{font-size:.78rem;color:var(--muted)}
+
+/* faq */
+.faq details{border-radius:14px;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px var(--line) inset;margin:0 0 10px;padding:0 18px}
+.faq summary{cursor:pointer;padding:16px 0;font-weight:800;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:1.3rem;line-height:1;color:var(--cyan)}
+.faq details[open] summary::after{content:"–"}
+.faq details p{margin:0 0 16px;color:#D3D9F5;line-height:1.55}
+
+/* final cta */
+.final{text-align:center;padding:70px 0 40px}
+.final h2{font-size:clamp(2rem,8vw,3.2rem)}
+
+/* sticky bar */
+.tbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(5,7,28,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 -1px 0 var(--line);transform:translateY(110%);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.tbar.show{transform:none}
+.tbar .t{flex:1;min-width:0;font-size:.82rem;line-height:1.25}
+.tbar .t b{display:block;font-size:.95rem}
+.tbar .btn{padding:12px 20px;flex:none}
+@media(min-width:860px){.tbar{left:auto;right:20px;bottom:20px;border-radius:999px;padding:8px 8px 8px 20px;max-width:440px}}
+.foot{padding-bottom:110px}
+@media (prefers-reduced-motion:reduce){.wl-hero-bg img{animation:none}}
 </style>
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body data-event="project-wonderland" data-event-name="Project Wonderland">
 <nav class="nav" aria-label="Main">
   <a href="./" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
-  <div class="nav-links"><a href="#chat" class="nav-link">Group chat</a><a href="#join" class="btn btn-sm">Join the crew</a></div>
+  <div class="nav-links"><a href="#tickets" class="nav-link">Tickets</a><a href="wonderland-outfits" class="nav-link">Outfits</a><a href="https://posh.vip/e/project-wonderland-2026?t=john" class="btn btn-sm" rel="noopener">Get tickets</a></div>
 </nav>
 
-<header class="wl-top" id="top">
-  <div class="wrap narrow">
-    <p class="kicker">All Access Crew &amp; Vice present</p>
-    <h1>Project Wonderland</h1>
-    <ul class="event-meta">
-      <li><b>Fri, Dec 18</b></li>
-      <li>9 PM to 3 AM</li>
-      <li>Sanford, FL</li>
-      <li>18+</li>
+<header class="wl-hero" id="top">
+  <div class="wl-hero-bg" aria-hidden="true">
+    <img src="img/wl/stage-600.webp" srcset="img/wl/stage-600.webp 600w, img/wl/stage-1100.webp 1100w" sizes="100vw" alt="" width="1100" height="1375" fetchpriority="high">
+  </div>
+  <div class="wrap">
+    <ul class="pill-row">
+      <li class="hot">Fri, Dec 18</li><li>2 stages</li><li>9 PM to 3 AM</li><li>Sanford, FL</li>
     </ul>
-    <div class="wl-actions" data-event="project-wonderland" data-event-name="Project Wonderland">
-      <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets</a>
-      <a class="btn btn-ghost" href="#join">Join the crew</a>
-      <a class="btn btn-ghost" href="#chat">Join the group chat</a>
-      <p class="note">Tickets are on Posh, and the price goes up as each tier sells out. Christmas attire required.</p>
+    <p class="kicker">All Access Crew &amp; Vice present</p>
+    <h1>Project <span>Wonderland</span></h1>
+    <p class="tag">One warehouse, two worlds. Underground house in The Ice Factory, reggaeton heat in Casa de Navidad, and a room full of people in Santa hats who came to go all night.</p>
+    <div class="hero-cta" data-event="project-wonderland" data-event-name="Project Wonderland">
+      <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets, from $22.74</a>
+      <a class="btn btn-ghost" href="#walkthrough">▶ Watch the walkthrough</a>
+      <p class="fine">Tier 1 price with fees, on Posh as of Dec 5. It goes up as each tier sells out.</p>
     </div>
   </div>
 </header>
 
-<section class="events" id="events" aria-labelledby="pw-title">
+<section class="wl-sec" id="walkthrough" aria-labelledby="wt-h">
   <div class="snow" aria-hidden="true"></div>
-  <div class="wrap">
-    <article class="event reveal" id="project-wonderland">
-      <a class="event-flyer" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener" aria-label="Project Wonderland tickets on Posh">
-        <img src="img/wonderland-600.webp" srcset="img/wonderland-600.webp 600w, img/wonderland-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Project Wonderland 2026 flyer: All Access Crew and Vice present a Christmas rave, Friday December 18 in Sanford, Florida" width="1000" height="1250" loading="lazy">
-      </a>
-      <div class="event-body">
-        <p class="event-by">All Access Crew &amp; Vice present</p>
-        <h2 class="event-title" id="pw-title">Project <span>Wonderland</span></h2>
-        <ul class="event-meta">
-          <li><b>Fri, Dec 18</b></li>
-          <li>9 PM to 3 AM</li>
-          <li>Sanford, FL</li>
-          <li>18+</li>
-        </ul>
-        <p class="event-lede">A Christmas rave with two stages and two whole moods under one roof. Wear your best holiday rave fit, because that's part of the ticket.</p>
-        <div class="stages">
-          <div class="stage stage-ice"><span class="stage-ico" aria-hidden="true">❄</span><h3>The Ice Factory</h3><p>A warehouse turned underground winter wonderland. House, tech house and bass.</p></div>
-          <div class="stage stage-casa"><span class="stage-ico" aria-hidden="true">✦</span><h3>Casa de Navidad</h3><p>Nightclub heat with reggaeton, dembow and Latin club anthems.</p></div>
+  <div class="wrap center">
+    <p class="kicker reveal">See it before you're in it</p>
+    <h2 class="reveal" id="wt-h">Take the walkthrough</h2>
+    <p class="lede reveal">Turn your sound on. This is the actual venue, both stages, the bars and the vendors, before the crowd shows up.</p>
+    <div class="vid-grid">
+      <div class="reveal">
+        <div class="vcard">
+          <video src="vid/walkthrough.mp4" poster="vid/walkthrough-poster.webp" playsinline preload="none" controls width="540" height="960"></video>
+          <button class="play" type="button" aria-label="Play the Project Wonderland walkthrough with sound"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></i><span class="vlabel">Come inside Project Wonderland<small>The walkthrough · 1 min</small></span></button>
         </div>
-        <div class="cta event-cta">
-          <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets</a>
-          <a class="btn btn-ghost" href="#join">Roll with the crew</a>
-        </div>
-        <p class="event-note">Tickets are on Posh, and the price goes up as each tier sells out.</p>
+        <p class="credit">Video: All Access Crew</p>
       </div>
-    </article>
+      <div class="reveal">
+        <div class="vcard">
+          <video src="vid/two-sides.mp4" poster="vid/two-sides-poster.webp" playsinline preload="none" controls width="540" height="960"></video>
+          <button class="play" type="button" aria-label="Play the two stages video with sound"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></i><span class="vlabel">Two sides, one night<small>The Ice Factory + Casa de Navidad · 20 sec</small></span></button>
+        </div>
+        <p class="credit">Cut by {{BRAND_NAME}}</p>
+      </div>
+    </div>
   </div>
 </section>
+
+<section class="wl-sec" id="stages" aria-labelledby="st-h">
+  <div class="wrap">
+    <p class="kicker reveal">Pick a room. Or don't.</p>
+    <h2 class="reveal" id="st-h">Two stages, two whole moods</h2>
+    <p class="lede reveal">Every ticket gets you into both. Lose yourself in the warehouse, then walk across and catch your second wind on the Latin side.</p>
+    <div class="stage-cards">
+      <article class="scard s-ice reveal">
+        <img src="img/wl/ice-poster-600.webp" srcset="img/wl/ice-poster-600.webp 600w, img/wl/ice-poster-1100.webp 1080w" sizes="(min-width:760px) 45vw, 92vw" alt="The Ice Factory stage poster" width="1080" height="1350" loading="lazy">
+        <div class="in">
+          <h3>❄ The Ice Factory</h3>
+          <p>The warehouse stage. Cold blue light, lasers and a winter wonderland built for people who like their kick drums heavy.</p>
+          <ul class="genres"><li>House</li><li>Tech house</li><li>Bass house</li></ul>
+        </div>
+      </article>
+      <article class="scard s-casa reveal">
+        <img src="img/wl/casa-poster-600.webp" srcset="img/wl/casa-poster-600.webp 600w, img/wl/casa-poster-1100.webp 1080w" sizes="(min-width:760px) 45vw, 92vw" alt="Casa de Navidad stage poster" width="1080" height="1350" loading="lazy">
+        <div class="in">
+          <h3>✦ Casa de Navidad</h3>
+          <p>The nightclub side, hosted with Vice. Red light, warm bodies and the songs everyone screams the words to.</p>
+          <ul class="genres"><li>Reggaeton</li><li>Latin</li><li>Dembow</li></ul>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="wl-sec" id="vibe" aria-labelledby="vb-h">
+  <div class="wrap">
+    <p class="kicker reveal">The vibe</p>
+    <h2 class="reveal" id="vb-h">This is what Christmas looks like here</h2>
+    <p class="lede reveal">Santa hats on the dance floor, the snowflake photo spot, and a crowd that dressed up for each other.</p>
+    <div class="gallery">
+      <figure class="wide reveal"><img src="img/wl/crowd-600.webp" srcset="img/wl/crowd-600.webp 600w, img/wl/crowd-1100.webp 1100w" sizes="92vw" alt="A packed dance floor in Santa hats" width="1100" height="1375" loading="lazy"></figure>
+      <figure class="reveal"><img src="img/wl/santas-600.webp" srcset="img/wl/santas-600.webp 600w, img/wl/santas-1100.webp 1100w" sizes="(min-width:760px) 30vw, 46vw" alt="A group of friends in matching Santa outfits" width="1100" height="1375" loading="lazy"></figure>
+      <figure class="reveal"><img src="img/wl/snowflake-600.webp" srcset="img/wl/snowflake-600.webp 600w, img/wl/snowflake-1100.webp 1100w" sizes="(min-width:760px) 30vw, 46vw" alt="Three friends posing at the snowflake photo spot" width="1100" height="1375" loading="lazy"></figure>
+      <figure class="reveal"><img src="img/wl/dancefloor-600.webp" srcset="img/wl/dancefloor-600.webp 600w, img/wl/dancefloor-1100.webp 1100w" sizes="(min-width:760px) 30vw, 46vw" alt="People dancing under the lights" width="1100" height="1375" loading="lazy"></figure>
+    </div>
+    <p class="credit reveal">Photos: All Access Crew</p>
+  </div>
+</section>
+
+<section class="wl-sec" id="tickets" aria-labelledby="tk-h">
+  <div class="wrap">
+    <p class="kicker reveal">Tickets</p>
+    <h2 class="reveal" id="tk-h">Choose how you do the night</h2>
+    <p class="lede reveal">Every ticket gets you into both stages. Posh says tickets are limited and prices rise as each tier sells out, so today's price is the lowest it gets.</p>
+    <div class="tiers" data-event="project-wonderland" data-event-name="Project Wonderland">
+      <div class="tier reveal">
+        <h3>GA, Tier 1</h3>
+        <p class="price">$22.74 <small>with fees</small></p>
+        <p class="sub">Early access price</p>
+        <ul><li>Entry to both stages</li><li>9 PM to 3 AM</li><li>18+ to enter</li></ul>
+        <a class="btn btn-ghost" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get GA</a>
+      </div>
+      <div class="tier tier-vip reveal">
+        <span class="badge">The upgrade</span>
+        <h3>VIP Experience</h3>
+        <p class="price">$68.79 <small>with fees</small></p>
+        <p class="sub">GA admission, plus:</p>
+        <ul>
+          <li><b>All you can drink</b> top shelf liquor</li>
+          <li>Access to the VIP area</li>
+          <li>VIP lanyard</li>
+          <li>Candy and Xmas trinkets</li>
+        </ul>
+        <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Go VIP</a>
+        <p class="note">21+ to buy. The drink special is on the warehouse stage only, and only for guests 21 and older.</p>
+      </div>
+      <div class="tier reveal">
+        <h3>GA Squad Pack</h3>
+        <p class="price">$86.87 <small>for 5</small></p>
+        <p class="sub">About $17.37 each, with fees</p>
+        <ul><li>5 GA tickets in one order</li><li>Posh says it saves over $26 vs 5 single GA tickets</li><li>Bring the whole group chat</li></ul>
+        <a class="btn btn-ghost" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get the squad pack</a>
+      </div>
+    </div>
+    <p class="asof center">Prices and perks as listed on Posh on Dec 5, 2026. All sales are final.</p>
+
+    <div class="vip-why">
+      <div class="reveal"><b>Drinks included</b><p>All you can drink top shelf liquor on the warehouse stage, built into your ticket.</p></div>
+      <div class="reveal"><b>Somewhere to breathe</b><p>Access to the VIP area when you need a break from the floor.</p></div>
+      <div class="reveal"><b>Leave with the goodies</b><p>A VIP lanyard, candy and Xmas trinkets to take home.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="wl-sec" id="dress" aria-labelledby="dr-h">
+  <div class="wrap">
+    <div class="dress reveal">
+      <img src="img/wl/santas-600.webp" srcset="img/wl/santas-600.webp 600w, img/wl/santas-1100.webp 1100w" sizes="(min-width:760px) 45vw, 92vw" alt="Friends in Santa outfits at a Christmas rave" width="1100" height="1375" loading="lazy">
+      <div class="in">
+        <p class="kicker">Dress code</p>
+        <h2 id="dr-h">Christmas rave attire is required for entry</h2>
+        <p class="lede">Santa hats, ugly sweaters, elf ears, festive streetwear, red, green and white. If it sparkles and says Christmas, you're in.</p>
+        <p><a class="btn" href="wonderland-outfits">Get outfit ideas</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wl-sec" id="hosts" aria-labelledby="ho-h">
+  <div class="wrap center">
+    <p class="kicker reveal">Who's throwing it</p>
+    <h2 class="reveal" id="ho-h">All Access Crew &amp; Vice</h2>
+    <p class="lede reveal">All Access Crew is a verified host on Posh. Here's their track record, straight from their Posh profile.</p>
+    <div class="proof reveal">
+      <div><b>17</b><span>events hosted</span></div>
+      <div><b>3,945</b><span>people through the door</span></div>
+      <div><b>2</b><span>stages this time</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="wl-sec faq" id="faq" aria-labelledby="fq-h">
+  <div class="wrap narrow">
+    <p class="kicker reveal">Good to know</p>
+    <h2 class="reveal" id="fq-h">Questions</h2>
+    <details class="reveal"><summary>When and where?</summary><p>Friday, December 18, 9 PM to 3 AM, at 2702 S French Ave, Sanford, FL 32773.</p></details>
+    <details class="reveal"><summary>How old do I need to be?</summary><p>18+ to enter and 21+ to drink. The VIP ticket is 21+ to buy. Bring a government ID.</p></details>
+    <details class="reveal"><summary>Is there a dress code?</summary><p>Yes. Christmas rave attire is required for entry. Check the <a href="wonderland-outfits">outfit ideas</a> if you need a plan.</p></details>
+    <details class="reveal"><summary>What does VIP get me?</summary><p>GA admission plus all you can drink top shelf liquor, access to the VIP area, a VIP lanyard, candy and Xmas trinkets. The drink special is only on the warehouse stage and only for guests 21 and older.</p></details>
+    <details class="reveal"><summary>Can I get a refund?</summary><p>Posh lists all sales as final, so lock in your plans before you buy.</p></details>
+    <details class="reveal"><summary>I'm coming alone. Is that weird?</summary><p>Not at all. Join the {{BRAND_NAME}} group chat below, meet people before the night and find each other inside.</p></details>
+  </div>
+</section>
+
+<section class="final" aria-labelledby="fn-h">
+  <div class="wrap narrow" data-event="project-wonderland" data-event-name="Project Wonderland">
+    <p class="kicker reveal">Dec 18 · Sanford</p>
+    <h2 class="reveal" id="fn-h">See you in Wonderland</h2>
+    <p class="reveal"><a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets on Posh</a></p>
+  </div>
+</section>
+
+<div class="tbar" id="tbar" data-event="project-wonderland" data-event-name="Project Wonderland" aria-hidden="true">
+  <div class="t"><b>Project Wonderland</b>Fri, Dec 18 · GA from $22.74</div>
+  <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener" tabindex="-1">Tickets</a>
+</div>
 
 <section class="join wl-chat" id="chat">
   <div class="wrap narrow">
@@ -211,6 +459,33 @@
   els.forEach(function (e) { io.observe(e); });
   var nav = document.querySelector('.nav');
   addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
+})();
+</script>
+<script>
+(function () {
+  // tap-to-play with sound; only one video plays at a time
+  var vids = document.querySelectorAll('.vcard');
+  vids.forEach(function (c) {
+    var v = c.querySelector('video'), b = c.querySelector('.play');
+    v.controls = false;
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.vcard video').forEach(function (o) { if (o !== v) o.pause(); });
+      v.controls = true; v.muted = false; c.classList.add('playing'); v.play();
+    });
+  });
+  // sticky ticket bar after the hero
+  var bar = document.getElementById('tbar'), hero = document.getElementById('top'), fin = document.querySelector('.final');
+  function tick() {
+    var show = hero.getBoundingClientRect().bottom < 0 && fin.getBoundingClientRect().top > innerHeight * 0.6;
+    bar.classList.toggle('show', show); bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+  addEventListener('scroll', tick, { passive: true }); tick();
+  // keep the tracked-link source on links to our other pages
+  var via = new URLSearchParams(location.search).get('via');
+  if (via && /^[a-z0-9-]{1,60}$/i.test(via)) document.querySelectorAll('a[href]').forEach(function (a) {
+    var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { return; }
+    if (u.origin === location.origin && u.pathname !== location.pathname) { u.searchParams.set('via', via); a.href = u.href; }
+  });
 })();
 </script>
 <script src="t.js?v=1" defer></script>
