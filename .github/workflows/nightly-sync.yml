@@ -1,1 +1,12 @@
-# Phase 3 placeholder — not implemented yet. See DESIGN.md.
+# Placeholder, not built yet (see DESIGN.md and docs/DESIGN-v3.md).
+# The live site deploys through deploy-site.yml. This file used to hold only a
+# comment, which GitHub treats as an invalid workflow and fails on every push.
+# It now runs only when started by hand, so pushes no longer send failure emails.
+name: nightly-sync (placeholder)
+on:
+  workflow_dispatch:
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Placeholder workflow, nothing to do yet."
