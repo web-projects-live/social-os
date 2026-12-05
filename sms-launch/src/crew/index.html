@@ -92,19 +92,24 @@
       <legend>How to reach you</legend>
       <label><input type="checkbox" value="push"> <span>Push alerts on this phone <small id="pushnote" class="muted"></small></span></label>
       <label><input type="checkbox" value="email"> <span>Email <small id="emailnote" class="muted"></small></span></label>
-      <label class="dim"><input type="checkbox" value="sms" disabled> <span>Text <small class="muted">(coming soon)</small></span></label>
+      <label><input type="checkbox" value="sms"> <span>Text <small id="smsnote" class="muted"></small></span></label>
     </fieldset>
     <div id="pemailadd" class="wstep" hidden>
       <label class="field">Your email<input id="pemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com"></label>
       <label class="check"><input id="pemailok" type="checkbox"> <span>I'm 18+ and OK with everydrop emails. We keep it light, and you can unsubscribe anytime.</span></label>
+    </div>
+    <div id="psmsadd" class="wstep" hidden>
+      <label class="field">Your mobile number<input id="pphone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="20" placeholder="(407) 555-0123"></label>
+      <label class="check"><input id="psmsok" type="checkbox"> <span id="psmsconsent">I'm 18 or older. Yes, text me everydrop crew alerts at this number (the weekend roundup and crew deals I picked). I agree to get recurring automated marketing texts. Consent is not a condition of any purchase. Up to 8 msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. See Terms and Privacy at everydroplive.com.</span></label>
+      <p class="muted small">We text you once to confirm. Reply YES and you're in. <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy</a></p>
     </div>
     <details id="padv">
       <summary>Advanced</summary>
       <table class="matrix">
         <thead><tr><th></th><th>Push</th><th>Email</th><th>Text</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Weekend roundup<small>Thursdays</small></th><td><input type="checkbox" data-t="roundup" value="push" aria-label="Weekend roundup by push"></td><td><input type="checkbox" data-t="roundup" value="email" aria-label="Weekend roundup by email"></td><td><input type="checkbox" disabled aria-label="Text, coming soon"></td></tr>
-          <tr><th scope="row">Crew deals<small id="dealnote">Push when a deal drops; email on Thursdays</small></th><td><input type="checkbox" data-t="deals" value="push" aria-label="Crew deals by push"></td><td><input type="checkbox" data-t="deals" value="email" aria-label="Crew deals by email"></td><td><input type="checkbox" disabled aria-label="Text, coming soon"></td></tr>
+          <tr><th scope="row">Weekend roundup<small>Thursdays</small></th><td><input type="checkbox" data-t="roundup" value="push" aria-label="Weekend roundup by push"></td><td><input type="checkbox" data-t="roundup" value="email" aria-label="Weekend roundup by email"></td><td><input type="checkbox" data-t="roundup" value="sms" aria-label="Weekend roundup by text"></td></tr>
+          <tr><th scope="row">Crew deals<small id="dealnote">Push when a deal drops; email on Thursdays</small></th><td><input type="checkbox" data-t="deals" value="push" aria-label="Crew deals by push"></td><td><input type="checkbox" data-t="deals" value="email" aria-label="Crew deals by email"></td><td><input type="checkbox" data-t="deals" value="sms" aria-label="Crew deals by text"></td></tr>
         </tbody>
       </table>
       <fieldset id="pregions">

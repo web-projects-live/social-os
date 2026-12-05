@@ -1,10 +1,12 @@
 // everydrop crew app: alert settings (the bell). Easy presets on top, Advanced underneath, and the
-// channels for each: push on this phone, email, and text once texting is live.
+// channels for each: push on this phone, email, and text. A phone typed here is linked only after it replies YES
+// to the confirm text (the sms function's optin with pid/t); the consent wording sits right above the box.
 // The crew Edge Function stores the choices in public.crew_prefs. This browser keeps {id, t} for its row
 // ('crew_prefs'): from the join form, from a signed-in crew account, from this phone's push alerts, or
 // from the "Manage what you get" link in any crew email (?p=<id>.<t>, taken out of the address bar).
 (() => {
   const API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew';
+  const SMS_API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/sms';
   const VAPID = 'BMdsb9Hrjgv2WZ3uGubZtGBwKbxsYlhHaN1XwCsgTWxJ3Ke01Hq_bkZbyVsI1vqfapF1jPbqzXI882Y91Xiehv8';
   const $ = (id) => document.getElementById(id);
   const all = (sel) => [...document.querySelectorAll(sel)];
@@ -25,6 +27,20 @@
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) { const e = new Error(j.error && j.error !== 'expired' ? j.error : 'Something went wrong. Try again.'); e.code = j.error; throw e; }
     return j;
+  }
+  async function smsPost(action, body) {
+    const r = await fetch(`${SMS_API}?action=${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      const m = { phone: 'Enter a 10-digit US mobile number.', 'slow down': 'Too many tries. Give it an hour.', busy: 'Texts are busy right now. Try again tomorrow.', expired: 'expired' }[j.error];
+      const e = new Error(m || "That didn't go through. Try again in a minute."); e.code = j.error; throw e;
+    }
+    return j;
+  }
+  let smsState = null; // {live, phone, status} from the sms function, for this crew member
+  async function loadSms() {
+    smsState = null;
+    if (creds) { try { smsState = await smsPost('crew_status', creds); } catch (_) { smsState = null; } }
   }
   const say = (t, bad) => { const m = $('pmsg'); m.textContent = t || ''; m.hidden = !t; m.classList.toggle('bad', Boolean(bad)); };
 
@@ -92,8 +108,8 @@
   const emailUsable = () => Boolean(st.email && st.email_ok);
   function fromServer(p, live) {
     st = p
-      ? { email: p.email, email_ok: p.email_ok, roundup: new Set(p.roundup), deals: new Set(p.deals), regions: p.regions, genres: p.genres, kinds: p.kinds, live: p.live, saved: true }
-      : { email: null, email_ok: false, roundup: new Set(), deals: new Set(), regions: JSON.parse(store.get('crew_regions') || '[]'), genres: [], kinds: [], live: live || { push: true, email: false, sms: false }, saved: false };
+      ? { email: p.email, email_ok: p.email_ok, sms_ok: p.sms_ok, roundup: new Set(p.roundup), deals: new Set(p.deals), regions: p.regions, genres: p.genres, kinds: p.kinds, live: p.live, saved: true }
+      : { email: null, email_ok: false, sms_ok: false, roundup: new Set(), deals: new Set(), regions: JSON.parse(store.get('crew_regions') || '[]'), genres: [], kinds: [], live: live || { push: true, email: false, sms: false }, saved: false };
     if (!p) { // nothing saved yet: suggest everything, by push where this phone can do it
       const c = pushable ? ['push'] : [];
       st.roundup = new Set(c); st.deals = new Set(c);
@@ -107,7 +123,7 @@
     $('pcustom').hidden = preset !== 'custom';
     const union = new Set([...st.roundup, ...st.deals]);
     const shown = union.size ? union : chans;
-    for (const i of all('#pchan input')) if (!i.disabled || i.value !== 'sms') i.checked = shown.has(i.value);
+    for (const i of all('#pchan input')) i.checked = shown.has(i.value);
     for (const i of all('#padv input[data-t]')) i.checked = st[i.dataset.t].has(i.value);
     for (const [id, key] of [['pregions', 'regions'], ['pgenres', 'genres'], ['pkinds', 'kinds']]) {
       for (const i of all(`#${id} input`)) i.checked = st[key].includes(i.value);
@@ -127,6 +143,13 @@
     $('emailnote').textContent = en;
     $('pemailadd').hidden = !(wantEmail && !emailUsable());
     $('pemail').closest('label').hidden = Boolean(st.email);
+    // Text
+    const wantSms = union.has('sms') || (!union.size && chans.has('sms'));
+    let sn = '';
+    if (smsState && smsState.phone) sn = `(${smsState.phone}${smsState.status === 'active' ? '' : smsState.status === 'stopped' ? ', stopped' : ', waiting for your YES'})`;
+    if (st.live && !st.live.sms) sn += (sn ? ' ' : '') + '(starts soon)';
+    $('smsnote').textContent = sn;
+    $('psmsadd').hidden = !(wantSms && !st.sms_ok);
     $('pstop').hidden = !creds;
     const sub = await currentSub().catch(() => null);
     const pushOnHere = Boolean(sub) && pushable && Notification.permission === 'granted';
@@ -188,6 +211,15 @@
           note = " That email is already on the list, so its settings stay as they are. Change them with the \"Manage what you get\" link in any everydrop email.";
         }
       }
+      const wantSms = st.roundup.has('sms') || st.deals.has('sms');
+      let phone = null;
+      if (wantSms && !st.sms_ok) {
+        phone = $('pphone').value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+        if (!/^[2-9]\d{9}$/.test(phone)) throw new Error('Add your 10-digit mobile number, or untick text.');
+        if (!$('psmsok').checked) throw new Error("Tick the box to confirm you're 18+ and OK with everydrop texts.");
+        if (!creds && !sub && !wantEmail) throw new Error('Texts link to your crew alerts, so turn on push or add your email too. For texts only, sign up at everydroplive.com/text.');
+      }
+      const smsWant = ['roundup', 'deals'].filter((t) => st[t].has('sms'));
       if (!creds) {
         if (!sub) throw new Error('Turn on push or add your email to save your alerts.');
         setCreds((await post('prefs_device', { subscription: sub.toJSON(), prefs: body() })).p);
@@ -198,7 +230,13 @@
       const r = await post('prefs_save', { pid: creds.id, t: creds.t, prefs: body(), subscription: wantPush && sub ? sub.toJSON() : null,
         endpoint: here ? here.endpoint : null, email_optin: optin });
       if (!wantPush && here) await here.unsubscribe().catch(() => {});
+      if (phone) {
+        const sr = await smsPost('optin', { phone, is_18_plus: true, consent_text: $('psmsconsent').innerText, page_url: location.origin + location.pathname,
+          pid: creds.id, t: creds.t, crew_want: smsWant, website: '' });
+        note += sr.linked ? '' : sr.held ? " Texts start soon. We'll text you then to confirm, and you reply YES." : ' Check your phone and reply YES to turn on texts.';
+      }
       fromServer(r.prefs);
+      await loadSms();
       await paint();
       const live = st.live || {};
       const emailOn = st.roundup.has('email') || st.deals.has('email');
@@ -249,6 +287,7 @@
       } else {
         fromServer(null, (await post('prefs_get', {})).live);
       }
+      await loadSms();
     } catch (e) {
       if (!st) fromServer(null);
       say(e.message, true);

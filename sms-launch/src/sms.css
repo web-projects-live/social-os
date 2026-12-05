@@ -30,3 +30,14 @@ footer a{margin-right:12px}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .links a{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-weight:600}
 .soon{display:inline-block;font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#001015;background:var(--green);border-radius:999px;padding:3px 10px}
+/* text signup (text.html) */
+.txt-hero{text-align:center;padding:8px 0 4px}
+.txt-mark{width:96px;height:96px;border-radius:50%;display:block;margin:0 auto 10px;box-shadow:0 0 0 2px var(--line),0 0 28px rgba(0,240,255,.25)}
+.chips label:has(input:checked){border-color:var(--cyan);background:rgba(0,240,255,.12)}
+.chips input{accent-color:var(--cyan)}
+.bigbtn{display:block;margin-top:20px;padding:16px;border-radius:14px;background:linear-gradient(90deg,var(--cyan),var(--magenta));color:#001015;font-weight:800;font-size:1.1rem;text-align:center;text-decoration:none}
+.disclosure{margin-top:10px}
+.savecard{display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;margin:16px auto 0;padding:8px 16px 8px 8px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--text)}
+.savecard img{width:36px;height:36px;border-radius:50%}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;color:var(--cyan)}

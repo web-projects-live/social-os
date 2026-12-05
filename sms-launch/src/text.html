@@ -4,107 +4,158 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Get {{BRAND_NAME}} texts</title>
-<meta name="description" content="Opt in to texts about Florida shows, festivals, afters and crew meetups from {{BRAND_NAME}}.">
+<meta name="description" content="Florida ticket drops, free tickets and crew meetups from {{BRAND_NAME}}, by text. One tap to join, and you only get what you pick.">
 <link rel="stylesheet" href="sms.css">
 <link rel="icon" href="favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#05071C">
+<meta property="og:title" content="Get {{BRAND_NAME}} texts">
+<meta property="og:description" content="One tap to join. Only the drops, sounds and cities you pick.">
+<meta property="og:image" content="{{SITE_URL}}/img/og-image.jpg">
 </head>
 <body>
 <main>
   <header><a href="./" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="180" height="48"></a></header>
-  <h1>Never miss a show or a crew afters</h1>
-  <p>Get a text when there's a Florida show, afters or crew meetup that matches what you're into. Pick your regions and vibes below.</p>
 
-  <form id="optin" class="card" novalidate>
-    <label for="phone">Mobile number (US)</label>
-    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 555-0123" required>
+  <div class="txt-hero">
+    <img class="txt-mark" src="img/mark-480.webp" alt="" width="96" height="96">
+    <h1 id="title">Get {{BRAND_NAME}} texts</h1>
+    <p id="lede">Ticket drops, free tickets and crew meetups in Florida. Tap what you're into, then one tap to join.</p>
+  </div>
 
-    <label for="first_name">First name <span class="small">(optional)</span></label>
-    <input id="first_name" name="first_name" type="text" autocomplete="given-name" maxlength="40">
-
+  <form id="picks" class="card" novalidate>
     <fieldset>
-      <legend>Regions</legend>
+      <legend>What do you want texts about? <span class="small">Pick none for everything</span></legend>
       <div class="chips">
-        <label><input type="checkbox" name="regions" value="central_fl"> Orlando / Central FL</label>
-        <label><input type="checkbox" name="regions" value="tampa_bay"> Tampa Bay</label>
-        <label><input type="checkbox" name="regions" value="south_fl"> South FL</label>
-        <label><input type="checkbox" name="regions" value="north_fl"> North FL / Jax</label>
-        <label><input type="checkbox" name="regions" value="panhandle"> Panhandle</label>
+        <label><input type="checkbox" name="topics" value="drops" data-word="ticket drops"> Ticket drops</label>
+        <label><input type="checkbox" name="topics" value="free" data-word="free tickets"> Free tickets</label>
+        <label><input type="checkbox" name="topics" value="meetups" data-word="crew meetups"> Crew meetups</label>
+        <label><input type="checkbox" name="topics" value="weekend" data-word="weekend"> This weekend roundup</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Sounds <span class="small">Pick none for all</span></legend>
+      <div class="chips">
+        <label><input type="checkbox" name="genres" value="house" data-word="house"> House</label>
+        <label><input type="checkbox" name="genres" value="techno" data-word="techno"> Techno</label>
+        <label><input type="checkbox" name="genres" value="bass" data-word="dubstep"> Dubstep / bass</label>
+        <label><input type="checkbox" name="genres" value="trance" data-word="trance"> Trance</label>
+        <label><input type="checkbox" name="genres" value="dnb" data-word="dnb"> Drum &amp; bass</label>
+        <label><input type="checkbox" name="genres" value="bigroom" data-word="big room"> Big room EDM</label>
+        <label><input type="checkbox" name="genres" value="hiphop" data-word="hip-hop"> Hip-hop</label>
+        <label><input type="checkbox" name="genres" value="rock" data-word="rock"> Rock / metal</label>
+        <label><input type="checkbox" name="genres" value="indiepop" data-word="indie"> Indie / pop</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Where <span class="small">Pick none for all of Florida</span></legend>
+      <div class="chips">
+        <label><input type="checkbox" name="regions" value="central_fl" data-word="orlando"> Orlando</label>
+        <label><input type="checkbox" name="regions" value="tampa_bay" data-word="tampa"> Tampa Bay</label>
+        <label><input type="checkbox" name="regions" value="south_fl" data-word="miami"> Miami / South FL</label>
+        <label><input type="checkbox" name="regions" value="north_fl" data-word="jacksonville"> North FL / Jax</label>
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>What you want to hear about</legend>
-      <div class="chips">
-        <label><input type="checkbox" name="show_types" value="festivals"> Festivals</label>
-        <label><input type="checkbox" name="show_types" value="club_shows"> Club shows</label>
-        <label><input type="checkbox" name="show_types" value="afters"> Afters</label>
-        <label><input type="checkbox" name="show_types" value="crew_meetups"> Crew meetups</label>
-      </div>
-    </fieldset>
+    <!-- Join by text: one tap opens their messaging app with JOIN and their picks. Their text is the opt-in. -->
+    <div id="join">
+      <a id="joinbtn" class="bigbtn" href="sms:{{SMS_NUMBER}}">Text JOIN to {{SMS_NUMBER_DISPLAY}}</a>
+      <p class="small" id="preview"></p>
+      <p class="small disclosure">By texting JOIN to {{SMS_NUMBER_DISPLAY}}, you confirm you're 18 or older and agree to get recurring automated marketing texts from {{BRAND_NAME}} about the things you picked. Consent is not a condition of any purchase. Up to 8 msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+      <a class="savecard" href="everydrop.vcf" download="everydrop.vcf"><img src="img/mark-480.webp" alt="" width="36" height="36"><span><span class="small">{{BRAND_NAME}}</span><br><strong>Save contact</strong></span></a>
+    </div>
 
-    <fieldset>
-      <legend>Sounds <span class="small">(optional)</span></legend>
-      <div class="chips">
-        <label><input type="checkbox" name="sounds" value="bass"> Bass / dubstep</label>
-        <label><input type="checkbox" name="sounds" value="house_techno"> House / techno</label>
-        <label><input type="checkbox" name="sounds" value="trance"> Trance</label>
-        <label><input type="checkbox" name="sounds" value="dnb"> Drum &amp; bass</label>
-        <label><input type="checkbox" name="sounds" value="melodic"> Melodic</label>
-        <label><input type="checkbox" name="sounds" value="rock_metal"> Rock / metal</label>
-        <label><input type="checkbox" name="sounds" value="hip_hop"> Hip-hop</label>
-        <label><input type="checkbox" name="sounds" value="anything"> Anything with a beat</label>
-      </div>
-    </fieldset>
+    <!-- On a computer: type the number, we text once, they reply YES. -->
+    <details id="web">
+      <summary>On a computer? Get a text instead</summary>
+      <label for="phone">Mobile number (US)</label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 555-0123">
+      <label class="consent"><input type="checkbox" id="age"> I'm 18 or older.</label>
+      <label class="consent"><input type="checkbox" id="consent">
+        <span id="consent_text">Yes, text me {{BRAND_NAME}} alerts about the things I picked at the number above. I agree to get recurring automated marketing texts. Consent is not a condition of any purchase. Up to 8 msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. See Terms and Privacy at everydroplive.com.</span>
+      </label>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button id="webbtn" type="button" disabled>Text me</button>
+      <p class="small">You'll get one text asking you to reply YES. Nothing else is sent until you do.</p>
+    </details>
 
-    <label class="consent"><input type="checkbox" id="age" name="is_18_plus" value="true"> I'm 18 or older.</label>
+    <!-- Change picks: opened from the private link in their welcome text (?t=...). -->
+    <div id="save" hidden>
+      <button id="savebtn" type="button">Save my picks</button>
+      <p class="small">To stop all texts, reply STOP to any {{BRAND_NAME}} text.</p>
+    </div>
 
-    <label class="consent"><input type="checkbox" id="consent" name="consent" value="sms-consent-2026-12-01">
-      <span id="consent_text">Yes, text me about Florida shows, festivals, afters and crew meetups from {{BRAND_NAME}}. I agree to receive recurring automated marketing texts at the number above. Consent is not a condition of any purchase. Msg frequency varies, up to 8 msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out. See <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy</a>.</span>
-    </label>
-
-    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button id="submit" type="submit" disabled>Text me</button>
     <p id="msg" class="small" role="status" aria-live="polite"></p>
-    <p class="small">You'll get one text asking you to reply YES to confirm. Nothing else is sent until you do.</p>
   </form>
 
-  <footer><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
+  <footer><a href="./#join">Join the crew</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
 </main>
 <script>
-// Endpoint of the public-api Edge Function (sms_optin action). Set at build time.
-const ENDPOINT = "{{SMS_OPTIN_ENDPOINT}}";
-const f = document.getElementById('optin');
-const btn = document.getElementById('submit');
-const msg = document.getElementById('msg');
-const consent = document.getElementById('consent');
-const age = document.getElementById('age');
-function sync(){ btn.disabled = !(consent.checked && age.checked); }
-consent.addEventListener('change', sync); age.addEventListener('change', sync);
-function toE164(v){ const d = v.replace(/\D/g,''); const n = d.length===11 && d[0]==='1' ? d.slice(1) : d; return /^[2-9]\d{9}$/.test(n) ? '+1'+n : null; }
-f.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const phone = toE164(f.phone.value);
-  if (!phone) { msg.textContent = 'Enter a 10-digit US mobile number.'; msg.className='small err'; return; }
-  const pick = n => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
-  const body = {
-    action: 'sms_optin', phone, first_name: f.first_name.value.trim() || null,
-    regions: pick('regions'), show_types: pick('show_types'), sounds: pick('sounds'),
-    is_18_plus: age.checked, consent_version: consent.value,
-    consent_text: document.getElementById('consent_text').innerText,
-    page_url: location.href, website: f.website.value
-  };
-  btn.disabled = true; msg.textContent = 'Sending…'; msg.className = 'small';
-  try {
-    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(r.status);
-    msg.textContent = 'Check your phone and reply YES to confirm.'; msg.className = 'small ok';
-    f.reset(); sync();
-  } catch (err) {
-    msg.textContent = "That didn't go through. Try again in a minute."; msg.className = 'small err'; sync();
-  }
+const API = "{{SMS_OPTIN_ENDPOINT}}";
+const NUMBER = "{{SMS_NUMBER}}";
+const f = document.getElementById('picks'), msg = document.getElementById('msg');
+const say = (t, cls) => { msg.textContent = t; msg.className = 'small ' + (cls || ''); };
+const picked = n => [...f.querySelectorAll(`input[name="${n}"]:checked`)];
+const vals = n => picked(n).map(i => i.value);
+
+// The JOIN text carries their picks in plain words, so they can see exactly what they're asking for.
+function joinText() {
+  const words = ['topics', 'genres', 'regions'].flatMap(n => picked(n).map(i => i.dataset.word));
+  return words.length ? 'JOIN: ' + words.join(', ') : 'JOIN';
+}
+function updateJoin() {
+  const body = joinText();
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  document.getElementById('joinbtn').href = 'sms:' + NUMBER + (apple ? '&' : '?') + 'body=' + encodeURIComponent(body);
+  document.getElementById('preview').textContent = 'Your text will say: "' + body + '"';
+}
+f.addEventListener('change', updateJoin);
+updateJoin();
+document.getElementById('joinbtn').addEventListener('click', () => {
+  setTimeout(() => say("Sent it? You'll get a welcome text with our contact card in a few seconds.", 'ok'), 800);
 });
+
+// Computer path
+const age = document.getElementById('age'), consent = document.getElementById('consent'), webbtn = document.getElementById('webbtn');
+const syncWeb = () => { webbtn.disabled = !(age.checked && consent.checked); };
+age.addEventListener('change', syncWeb); consent.addEventListener('change', syncWeb);
+webbtn.addEventListener('click', async () => {
+  const d = f.phone.value.replace(/\D/g, ''), n = d.length === 11 && d[0] === '1' ? d.slice(1) : d;
+  if (!/^[2-9]\d{9}$/.test(n)) return say('Enter a 10-digit US mobile number.', 'err');
+  webbtn.disabled = true; say('Sending…');
+  try {
+    const r = await fetch(API + '?action=optin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      phone: '+1' + n, topics: vals('topics'), genres: vals('genres'), regions: vals('regions'), is_18_plus: age.checked,
+      consent_text: document.getElementById('consent_text').innerText, page_url: location.origin + location.pathname, website: f.website.value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    say(j.already ? "You're already in. We saved your new picks." : j.held ? "You're on the list. Texts start in a few days, and we'll text you then to confirm with YES." : 'Check your phone and reply YES to confirm.', 'ok');
+  } catch (e) { say("That didn't go through. Try again in a minute.", 'err'); syncWeb(); }
+});
+
+// Change-picks path (?t= from their welcome text). The token is never stored on this device.
+const token = new URLSearchParams(location.search).get('t');
+if (token) {
+  history.replaceState(null, '', location.pathname);
+  document.getElementById('title').textContent = 'Change your {{BRAND_NAME}} texts';
+  document.getElementById('lede').textContent = 'Tap what you want. Pick nothing in a group to get all of it.';
+  document.getElementById('join').hidden = true; document.getElementById('web').hidden = true;
+  const save = document.getElementById('save'); save.hidden = false;
+  fetch(API + '?action=prefs&t=' + encodeURIComponent(token)).then(r => r.json()).then(j => {
+    if (j.error) { say('This link has expired. Text PICKS to {{SMS_NUMBER_DISPLAY}} for a new one.', 'err'); save.hidden = true; return; }
+    for (const n of ['topics', 'genres', 'regions']) for (const v of j[n] || []) { const i = f.querySelector(`input[name="${n}"][value="${v}"]`); if (i) i.checked = true; }
+  }).catch(() => say("Couldn't load your picks. Try again in a minute.", 'err'));
+  document.getElementById('savebtn').addEventListener('click', async () => {
+    say('Saving…');
+    try {
+      const r = await fetch(API + '?action=prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ t: token, topics: vals('topics'), genres: vals('genres'), regions: vals('regions') }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      say("Saved. You'll get " + j.picks + '.', 'ok');
+    } catch (e) { say("That didn't save. Try again in a minute.", 'err'); }
+  });
+}
 </script>
 <script src="t.js?v=1" defer></script>
 </body>

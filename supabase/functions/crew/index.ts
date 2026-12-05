@@ -17,9 +17,11 @@
 //   POST ?action=prefs_stop    {pid, t}                  -> stop everything: no alerts, off the email list
 //   POST ?action=deal_alerts   header x-everydrop-token -> push new crew deals to phones that want them (cron)
 //
-// Preferences (public.crew_prefs): the Thursday roundup and crew deal alerts, each by any mix of push and
-// email (SMS later). {pid, t} is the row id and an HMAC of it; the app keeps it, and every crew email's
-// "Manage what you get" link carries it. The Thursday email itself is sent by crew-mail.
+// Preferences (public.crew_prefs): the Thursday roundup and crew deal alerts, each by any mix of push,
+// email and text. Text ("sms") can only be picked once this person's phone is linked and confirmed in the
+// `sms` function (sms_subscribers.prefs_id, after they reply YES), and only goes out while sms_config.enabled
+// is on and the crew_deal / crew_roundup wording is approved. The texts themselves are sent by `sms`.
+// {pid, t} is the row id and an HMAC of it; the app keeps it, and every crew email's "Manage what you get" link carries it. The Thursday email itself is sent by crew-mail.
 //
 // Public on purpose (no sign-in). It only reads drops whose every source is a public listing
 // site (crew_app_config.public_sources), and only returns listing fields. Nothing about fans is
@@ -226,7 +228,8 @@ async function weekly() {
     const r = await sendTo(s, { title: `${mine.length} show${mine.length === 1 ? "" : "s"} this weekend${where}`, body, url: "/crew/?when=weekend", tag: "crew-weekend" });
     out[r]++;
   }
-  await db.from("crew_app_config").update({ last_weekly_at: new Date().toISOString(), last_weekly_result: out }).eq("id", 1);
+  const sms = await smsRoundup(list, rank);
+  await db.from("crew_app_config").update({ last_weekly_at: new Date().toISOString(), last_weekly_result: { ...out, sms } }).eq("id", 1);
   return out;
 }
 
@@ -293,9 +296,46 @@ async function prefsForEmail(email: string, defaults: Record<string, unknown>): 
   }
   return { row: made as Prefs, created: true };
 }
+async function smsLive(): Promise<boolean> {
+  const { data } = await db.from("sms_config").select("enabled").eq("id", 1).maybeSingle();
+  return Boolean(data?.enabled);
+}
 async function liveChannels() {
   const { data } = await db.from("crew_app_config").select("digest_enabled").eq("id", 1).single();
-  return { push: true, email: Boolean(data?.digest_enabled), sms: false };
+  return { push: true, email: Boolean(data?.digest_enabled), sms: await smsLive() };
+}
+// This person's phone is linked and confirmed (replied YES, hasn't texted STOP).
+async function smsOk(id: string): Promise<boolean> {
+  const { count } = await db.from("sms_subscribers").select("id", { count: "exact", head: true }).eq("prefs_id", id).eq("status", "active");
+  return (count ?? 0) > 0;
+}
+// Hand crew texts to the `sms` function (it checks the switch, wording approval, quiet hours and monthly cap).
+async function smsCall(payload: Record<string, unknown>): Promise<{ ok: boolean; [k: string]: unknown }> {
+  const { data } = await db.from("notif_config").select("token").eq("id", 1).maybeSingle();
+  if (!data?.token) return { ok: false, error: "no token" };
+  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sms?action=crew_send`, {
+    method: "POST", headers: { "content-type": "application/json", "x-everydrop-token": data.token }, body: JSON.stringify(payload),
+  });
+  const j = await r.json().catch(() => ({}));
+  return { ...j, ok: r.ok && j?.ok === true };
+}
+// Thursday roundup by text: same picks as the push roundup, for people who chose text and have a linked phone.
+async function smsRoundup(list: Show[], rank: (s: Show) => number) {
+  if (!(await smsLive())) return { skipped: "texts off" };
+  const { data: subs } = await db.from("sms_subscribers").select("prefs_id").eq("status", "active").not("prefs_id", "is", null).limit(MAX_SUBS);
+  const ids = (subs ?? []).map((s) => s.prefs_id as string);
+  if (!ids.length) return { people: 0 };
+  const { data: rows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["sms"]).in("id", ids);
+  const people = ((rows ?? []) as Prefs[]).map((pf) => {
+    const mine = (pf.regions.length ? list.filter((x) => pf.regions.includes(x.region ?? "")) : list)
+      .filter((x) => genreMatch(pf.genres, x)).filter((x) => !pf.kinds.length || pf.kinds.includes(x.kind));
+    const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 2)
+      .map((x) => `${x.artists[0] ?? x.title} (${DOW(x.date)})`).join(" and ");
+    const where = pf.regions.length === 1 ? ` around ${REGION_NAME[pf.regions[0]]}` : "";
+    return { prefs_id: pf.id, count: mine.length, where, top };
+  }).filter((x) => x.count > 0);
+  if (!people.length) return { people: 0 };
+  return await smsCall({ kind: "roundup", people });
 }
 function presetOf(roundup: string[], deals: string[], kinds: string[]): string {
   const r = roundup.length > 0, d = deals.length > 0;
@@ -305,8 +345,8 @@ function presetOf(roundup: string[], deals: string[], kinds: string[]): string {
   if (d && kinds.length === 1 && kinds[0] === "festival") return "big";
   return "custom";
 }
-function cleanPrefs(b: Record<string, unknown> | null, emailAllowed: boolean) {
-  const ch = (v: unknown) => pick(v, CHANNELS).filter((c) => c !== "sms" && (c !== "email" || emailAllowed));
+function cleanPrefs(b: Record<string, unknown> | null, emailAllowed: boolean, smsAllowed = false) {
+  const ch = (v: unknown) => pick(v, CHANNELS).filter((c) => (c !== "sms" || smsAllowed) && (c !== "email" || emailAllowed));
   const roundup = ch(b?.roundup), deals = ch(b?.deals);
   let kinds = pick(b?.kinds, KINDS);
   if (kinds.length === KINDS.length) kinds = [];
@@ -325,7 +365,7 @@ const maskEmail = (e: string | null) => {
   return `${u.slice(0, 2)}${u.length > 2 ? "***" : ""}@${d}`;
 };
 async function prefsView(p: Prefs) {
-  return { email: maskEmail(p.email), email_ok: await emailOk(p.email), preset: p.preset, roundup: p.roundup,
+  return { email: maskEmail(p.email), email_ok: await emailOk(p.email), sms_ok: await smsOk(p.id), preset: p.preset, roundup: p.roundup,
     deals: p.deals, regions: p.regions, genres: p.genres, kinds: p.kinds, live: await liveChannels() };
 }
 function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined) {
@@ -345,13 +385,46 @@ async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, 
   return null;
 }
 
+// Crew deals by text (crew_deals.sms_at is null): only while texts are on. A deal stays pending through quiet
+// hours or unapproved wording, and goes out on a later run.
+async function smsDeals(today: string) {
+  if (!(await smsLive())) return null;
+  const { data: rows } = await db.from("crew_deals").select("id, go_code, drop_id, starts, ends")
+    .eq("active", true).is("sms_at", null).limit(5);
+  const pending = (rows ?? []).filter((d) => (d.ends ?? d.starts) >= today);
+  if (!pending.length) return { deals: 0 };
+  const pub = await deals(today);
+  const out = { deals: 0, sent: 0, held: null as unknown };
+  for (const d of pending) {
+    const shown = pub.find((x) => x.url === `https://everydroplive.com/go/${d.go_code}`);
+    if (!shown) continue;
+    let region: string | null = null;
+    if (d.drop_id) {
+      const { data: dr } = await db.from("drops").select("region").eq("id", d.drop_id).maybeSingle();
+      region = dr?.region && REGIONS.includes(dr.region) ? dr.region : null;
+    }
+    const { data: claimed } = await db.from("crew_deals").update({ sms_at: new Date().toISOString() })
+      .eq("id", d.id).is("sms_at", null).select("id");
+    if (!claimed?.length) continue;
+    const r = await smsCall({ kind: "deal", deal: { title: shown.title, label: shown.label, code: shown.code, url: shown.url, region } });
+    if (!r.ok) { // off, quiet hours or wording not approved: put it back for a later run
+      await db.from("crew_deals").update({ sms_at: null }).eq("id", d.id);
+      out.held = r.error ?? "not sent";
+      break;
+    }
+    out.deals++; out.sent += Number(r.sent ?? 0);
+  }
+  return out;
+}
+
 // New crew deals (crew_deals.alerted_at is null) to phones whose preferences want deals by push.
 async function dealAlerts() {
   const today = todayET();
   const { data: rows } = await db.from("crew_deals").select("id, go_code, drop_id, starts, ends")
     .eq("active", true).is("alerted_at", null).limit(10);
   const fresh = (rows ?? []).filter((d) => (d.ends ?? d.starts) >= today);
-  if (!fresh.length) return { deals: 0 };
+  const sms = await smsDeals(today);
+  if (!fresh.length) return { deals: 0, sms };
   const pub = await deals(today);
   const { data: pfRows } = await db.from("crew_prefs").select("id, regions").contains("deals", ["push"]).limit(MAX_SUBS);
   const want = new Map<string, string[]>((pfRows ?? []).map((p) => [p.id as string, p.regions as string[]] as [string, string[]]));
@@ -380,8 +453,8 @@ async function dealAlerts() {
       out[await sendTo(s, note)]++;
     }
   }
-  await db.from("crew_app_config").update({ last_deal_alert_result: { at: new Date().toISOString(), ...out } }).eq("id", 1);
-  return out;
+  await db.from("crew_app_config").update({ last_deal_alert_result: { at: new Date().toISOString(), ...out, sms } }).eq("id", 1);
+  return { ...out, sms };
 }
 
 Deno.serve(async (req) => {
@@ -550,7 +623,7 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.message);
         ok = true;
       }
-      const next = cleanPrefs(body?.prefs ?? null, ok);
+      const next = cleanPrefs(body?.prefs ?? null, ok, await smsOk(p.id));
       const { error } = await db.from("crew_prefs").update(next).eq("id", p.id);
       if (error) throw new Error(error.message);
       const pushOn = next.roundup.includes("push") || next.deals.includes("push");
