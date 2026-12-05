@@ -7,11 +7,14 @@
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
 //   POST ?action=test        {endpoint}               -> one test alert to this device (1 per 10 min)
 //   POST ?action=weekly      header x-everydrop-token -> the Thursday "this weekend" alert (cron)
+//   POST ?action=join        {email, consent, from, website} -> quick crew join (email first); returns {id, key}
+//   POST ?action=join_more   {id, key, name, instagram, regions, genres, wants, events} -> optional profile step
 //
 // Public on purpose (no sign-in). It only reads drops whose every source is a public listing
 // site (crew_app_config.public_sources), and only returns listing fields. Nothing about fans is
 // stored except a device's push subscription and the regions and genres it picked: no names, emails,
-// IP addresses or user agents.
+// IP addresses or user agents. The join actions write public.crew_signups (the crew email list) with no IP;
+// the optional profile step needs the one-time key the joining browser got back (only its hash is stored).
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
 
@@ -209,6 +212,18 @@ async function weekly() {
   return out;
 }
 
+// Quick join (crew_signups). Labels match the site's original join form.
+const JOIN_REGIONS = ["Orlando", "Tampa Bay", "Miami / South FL", "Jacksonville", "Daytona / Volusia", "Gainesville", "Anywhere I can travel", "Outside Florida"];
+const JOIN_GENRES = ["House", "Techno", "Dubstep / bass", "Trance", "Drum & bass", "Big room EDM", "Hip-hop", "Rock / metal", "Indie / pop", "Anything with a beat"];
+const JOIN_WANTS = ["New shows near me", "Crew discounts and ticket deals", "Free and budget raves", "Crew meetups", "Afters", "Festival trips"];
+const JOIN_CONSENT = "email-consent-2026-12-05: I'm 18 or older. Email me everydrop show news, meetups and crew updates. Unsubscribe anytime.";
+const pick = (v: unknown, allowed: string[]) =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && allowed.includes(x)))] : [];
+async function sha256hex(s: string) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (req) => {
   const h = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -271,6 +286,44 @@ Deno.serve(async (req) => {
       const got = req.headers.get("x-everydrop-token") ?? "";
       if (!data?.token || got.length !== data.token.length || got !== data.token) return json({ ok: false, error: "unauthorized" }, 401);
       return json({ ok: true, ...(await weekly()) });
+    }
+
+    if (action === "join") {
+      const email = typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Check your email address." }, 400);
+      if (body?.consent !== true) return json({ ok: false, error: "Tick the box to confirm you're 18+ and OK with crew emails." }, 400);
+      if (body?.website) return json({ ok: true, id: null, key: null }); // honeypot: look fine, save nothing
+      const dayAgo = new Date(Date.now() - 86400_000).toISOString();
+      const { count } = await db.from("crew_signups").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", dayAgo);
+      if ((count ?? 0) >= 3) return json({ ok: true, id: null, key: null });
+      const key = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const from = typeof body?.from === "string" && /^\/[A-Za-z0-9/_.-]{0,60}$/.test(body.from) ? body.from : "/crew/";
+      const { data, error } = await db.from("crew_signups").insert({
+        email, email_consent: true, age_confirmed: true, email_consent_text: JOIN_CONSENT, sms_consent: false,
+        source_page: from + "#quick", user_agent: clip(req.headers.get("user-agent"), 300), profile_key_hash: await sha256hex(key),
+      }).select("id").single();
+      if (error || !data) throw new Error(error?.message ?? "join failed");
+      return json({ ok: true, id: data.id, key });
+    }
+
+    if (action === "join_more") {
+      const id = typeof body?.id === "string" && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : "";
+      const key = typeof body?.key === "string" && /^[0-9a-f]{48}$/.test(body.key) ? body.key : "";
+      if (!id || !key) return json({ ok: false, error: "expired" }, 400);
+      const { data: row } = await db.from("crew_signups").select("id, profile_key_hash, created_at, status").eq("id", id).maybeSingle();
+      const fresh = row && Date.now() - Date.parse(row.created_at) < 30 * 86400_000;
+      if (!row || !fresh || row.status !== "active" || !row.profile_key_hash || row.profile_key_hash !== await sha256hex(key)) {
+        return json({ ok: false, error: "expired" }, 403);
+      }
+      const name = clip(body?.name, 80);
+      const ig = clip(body?.instagram, 31)?.replace(/^@/, "") ?? null;
+      if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) return json({ ok: false, error: "Instagram handles use letters, numbers, dots and underscores." }, 400);
+      const { error } = await db.from("crew_signups").update({
+        name, instagram: ig, regions: pick(body?.regions, JOIN_REGIONS), genres: pick(body?.genres, JOIN_GENRES),
+        wants: pick(body?.wants, JOIN_WANTS), events: clip(body?.events, 500), profile_done_at: new Date().toISOString(),
+      }).eq("id", id);
+      if (error) throw new Error(error.message);
+      return json({ ok: true });
     }
 
     return json({ ok: false, error: "unknown action" }, 404);
