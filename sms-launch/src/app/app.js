@@ -112,7 +112,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-comments', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-texts', 'view-comments', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -199,11 +199,13 @@
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $('view-digest').hidden = t !== 'digest';
     $('view-dms').hidden = t !== 'dms';
+    $('view-texts').hidden = t !== 'texts';
     $('view-comments').hidden = t !== 'comments';
     $('view-radiate').hidden = t !== 'radiate';
     $('view-traffic').hidden = t !== 'traffic';
     store.set('ed_tab', t);
     if (t === 'dms') loadDms();
+    if (t === 'texts') loadTexts();
     if (t === 'comments') loadComments();
     if (t === 'radiate') loadRadiate();
     if (t === 'traffic') loadTraffic();
@@ -586,6 +588,84 @@
     } finally { cmBusy = false; }
   }
 
+  // ---------- texts (people who texted the everydrop number; one-to-one replies) ----------
+  const SMS = API.replace(/everydrop-app$/, 'sms');
+  async function smsApi(action, method = 'GET', body) {
+    const r = await fetch(`${SMS}?action=${action}`, {
+      method, headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw Object.assign(new Error('unauthorized'), { auth: true });
+    if (!r.ok || !j.ok) throw new Error(j.error || `error ${r.status}`);
+    return j;
+  }
+  const fmtPhone = (p) => { const d = String(p).replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
+  const txName = (c) => c.name ? `${c.name} · ${fmtPhone(c.phone)}` : fmtPhone(c.phone);
+  const WHY = { off: 'Replies turn on once the text campaign is approved and texts are switched on.',
+    stopped: 'They texted STOP, so nothing can be sent to them.', old: 'Their last text is over 30 days old, so replies are off for this number.' };
+  let convos = [], txOpen = null, txBusy = false;
+  function renderTexts() {
+    const need = convos.filter((c) => c.needs_reply).length;
+    $('txcount').textContent = need; $('txcount').hidden = !need;
+    $('txlist').innerHTML = convos.map((c) => {
+      const last = c.messages[c.messages.length - 1];
+      const tag = c.why_not === 'stopped' ? '<span class="tag">stopped</span>' : c.needs_reply ? '<span class="tag need">needs reply</span>' : '';
+      return `<button class="dm" data-p="${esc(c.phone)}"><div class="top2"><span class="who">${esc(txName(c))}</span><span class="when">${esc(ago(c.last_at))}</span></div>` +
+        `<div class="prev">${tag}${esc(last ? (last.mine ? 'You: ' : '') + last.text : '')}</div></button>`;
+    }).join('');
+    $('txlist').querySelectorAll('.dm').forEach((b) => b.onclick = () => openText(b.dataset.p));
+  }
+  function openText(phone) {
+    const c = convos.find((x) => x.phone === phone);
+    if (!c) return;
+    txOpen = phone;
+    $('txlist').hidden = true; $('txoff').hidden = true; $('txthread').hidden = false;
+    $('txhead').textContent = txName(c);
+    $('txmsgs').innerHTML = c.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${esc(m.text)}<span class="t">` +
+      `${esc([m.mine ? 'You' : 'Them', m.label, ago(m.at), m.status && !['sent', 'delivered'].includes(m.status) ? m.status : ''].filter(Boolean).join(' · '))}</span></div>`).join('');
+    $('txwhy').textContent = c.can_reply ? '' : WHY[c.why_not] || '';
+    $('txwhy').hidden = c.can_reply;
+    $('txdraft').hidden = !c.can_reply; $('txsend').hidden = !c.can_reply;
+    $('txdraft').value = store.get('ed_tx_' + phone) || '';
+    $('txnote').textContent = '';
+    scrollTo(0, 0);
+  }
+  $('txdraft').oninput = () => { if (txOpen) store.set('ed_tx_' + txOpen, $('txdraft').value); };
+  $('txback').onclick = () => { txOpen = null; $('txthread').hidden = true; $('txlist').hidden = false; loadTexts(); };
+  $('txsend').onclick = async () => {
+    const c = convos.find((x) => x.phone === txOpen);
+    let text = $('txdraft').value.trim();
+    if (!c || !text) return;
+    if (!/everydrop/i.test(text)) text = 'everydrop: ' + text; // every text names the brand
+    if (!confirm(`Text this to ${txName(c)}?\n\n${text}`)) return;
+    const b = $('txsend'); b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await smsApi('text_reply', 'POST', { phone: c.phone, text });
+      store.del('ed_tx_' + c.phone);
+      c.messages.push({ mine: true, text, at: new Date().toISOString(), label: null, status: 'sent' });
+      c.needs_reply = false; c.last_at = new Date().toISOString();
+      openText(c.phone); $('txnote').textContent = 'Sent.';
+      renderTexts();
+    } catch (e) { $('txnote').textContent = e.auth ? 'That key didn\'t work.' : e.message; }
+    b.disabled = false; b.textContent = 'Send';
+  };
+  async function loadTexts() {
+    if (txBusy) return; txBusy = true;
+    if (!convos.length) $('txstatus').textContent = 'Loading texts…';
+    try {
+      const j = await smsApi('texts');
+      convos = j.conversations || [];
+      $('txoff').hidden = j.live || Boolean(txOpen);
+      renderTexts();
+      if (txOpen) openText(txOpen);
+      $('txstatus').textContent = convos.length ? '' : 'No texts yet.';
+    } catch (e) {
+      if (e.auth) return lock('That key didn\'t work. Paste it again.');
+      $('txstatus').textContent = 'Couldn\'t load texts: ' + e.message;
+    } finally { txBusy = false; }
+  }
+
   // ---------- start ----------
   function unlocked() {
     $('locked').hidden = true;
@@ -597,10 +677,11 @@
     load();
     refreshPushUI();
     if ($('view-comments').hidden) loadComments(); // fills the tab's count
+    if ($('view-texts').hidden) loadTexts();
   }
-  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
+  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
 
   (async () => {
     if ('serviceWorker' in navigator) {

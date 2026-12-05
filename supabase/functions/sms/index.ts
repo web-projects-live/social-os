@@ -13,6 +13,10 @@
 //        kind "deal"    {deal: {title, label, code, url, region}} -> linked phones whose crew prefs want deals by text
 //        kind "roundup" {people: [{prefs_id, count, where, top}]}  -> the Thursday roundup by text
 //   POST ?action=release_held  header x-everydrop-token -> at launch, send the "reply YES" texts held while texts were off
+//   GET  ?action=texts       header x-everydrop-token -> the everydrop app's Texts tab: conversations with anyone who
+//                                                       texted the number in the last 90 days
+//   POST ?action=text_reply {phone, text}  header x-everydrop-token -> John's one-to-one reply (customer care).
+//        Only while texts are switched on, only to a number that texted in within 30 days and hasn't texted STOP since.
 //
 // Crew link: optin also takes {pid, t, crew_want} (the crew app's preferences id, its HMAC, and which alerts it
 // wants by text). The number waits in pending_prefs_id until that phone replies YES; it is then linked to that
@@ -40,7 +44,7 @@ function cors(req: Request): Record<string, string> {
   const o = req.headers.get("origin") ?? "";
   return {
     "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : SITE,
-    "Access-Control-Allow-Headers": "content-type",
+    "Access-Control-Allow-Headers": "content-type, x-everydrop-token",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -175,7 +179,7 @@ async function replyAlert(phone: string, text: string, firstName: string | null)
   await fetch(`${env("SUPABASE_URL")}/functions/v1/rr-alerts?action=notify`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-everydrop-token": tok },
-    body: JSON.stringify({ title: `Text from ${who}`, body: clip(text, 160) ?? "(no text)", url: "/app/", tag: `sms-${phone.slice(-4)}` }),
+    body: JSON.stringify({ title: `Text from ${who}`, body: clip(text, 160) ?? "(no text)", url: "/app/?tab=texts", tag: `sms-${phone.slice(-4)}` }),
   }).catch((e) => console.error("reply alert", String(e).slice(0, 120)));
 }
 
@@ -521,6 +525,76 @@ async function crewSend(req: Request, b: Record<string, unknown>) {
   return json(req, { ok: true, ...out });
 }
 
+// ---------- the everydrop app's Texts tab (customer care, one-to-one) ----------
+async function appAuthed(req: Request) {
+  const tok = await everydropToken();
+  return Boolean(tok) && safeEq((req.headers.get("x-everydrop-token") ?? "").trim(), tok);
+}
+const REPLY_WINDOW_DAYS = 30;
+const AUTO_LABEL: Record<string, string> = {
+  confirm: "auto: reply YES", crew_confirm: "auto: crew YES", welcome: "auto: welcome", already: "auto: already in",
+  prefs_saved: "auto: picks saved", help: "auto: help", stopped: "auto: unsubscribed", crew_linked: "auto: crew linked", alert: "alert",
+};
+async function textsList(req: Request) {
+  if (!(await appAuthed(req))) return json(req, { ok: false, error: "unauthorized" }, 401);
+  const cfg = await config();
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
+  const { data, error } = await db.from("sms_messages").select("id, subscriber_id, phone, direction, kind, body, status, error, created_at")
+    .gte("created_at", since).order("created_at", { ascending: false }).limit(1500);
+  if (error) throw error;
+  const by = new Map<string, any[]>();
+  for (const m of data ?? []) { const a = by.get(m.phone) ?? []; a.push(m); by.set(m.phone, a); }
+  const phones = [...by.keys()].filter((ph) => by.get(ph)!.some((m) => m.direction === "in"));
+  const { data: subs } = phones.length
+    ? await db.from("sms_subscribers").select("phone, first_name, status").in("phone", phones) : { data: [] };
+  const who = new Map((subs ?? []).map((x) => [x.phone, x]));
+  const convos = phones.slice(0, 60).map((ph) => {
+    const msgs = by.get(ph)!.slice(0, 40).reverse();
+    const ins = msgs.filter((m) => m.direction === "in");
+    const lastIn = ins[ins.length - 1];
+    const lastStop = [...ins].reverse().find((m) => ["stop", "start", "join", "yes"].includes(m.kind));
+    const stopped = who.get(ph)?.status === "stopped" || lastStop?.kind === "stop";
+    const open = Boolean(lastIn) && Date.now() - Date.parse(lastIn.created_at) < REPLY_WINDOW_DAYS * 864e5;
+    const lastHuman = [...msgs].reverse().find((m) => m.direction === "in" || m.kind === "reply");
+    return {
+      phone: ph, name: who.get(ph)?.first_name ?? null, subscribed: who.get(ph)?.status ?? null,
+      can_reply: cfg.enabled && open && !stopped,
+      why_not: !cfg.enabled ? "off" : stopped ? "stopped" : !open ? "old" : null,
+      needs_reply: Boolean(lastHuman && lastHuman.direction === "in" && ["reply", "help"].includes(lastHuman.kind)),
+      last_at: msgs[msgs.length - 1]?.created_at ?? null,
+      messages: msgs.map((m) => ({
+        mine: m.direction === "out", text: m.body ?? "", at: m.created_at,
+        label: m.direction === "in" ? (m.kind === "reply" ? null : m.kind.toUpperCase()) : (m.kind === "reply" ? null : AUTO_LABEL[m.kind] ?? "auto"),
+        status: m.direction === "out" ? m.status : null,
+      })),
+    };
+  });
+  return json(req, { ok: true, live: cfg.enabled, conversations: convos });
+}
+async function textReply(req: Request, b: Record<string, unknown>) {
+  if (!(await appAuthed(req))) return json(req, { ok: false, error: "unauthorized" }, 401);
+  const phone = toE164(b.phone);
+  const text = String(b.text ?? "").trim();
+  if (!phone || !text) return json(req, { ok: false, error: "missing number or message" }, 400);
+  if (text.length > 600) return json(req, { ok: false, error: "keep it under 600 characters" }, 400);
+  const cfg = await config();
+  if (!cfg.enabled) return json(req, { ok: false, error: "Replies turn on once the text campaign is approved and texts are switched on." }, 409);
+  const { data: sub } = await db.from("sms_subscribers").select("id, status").eq("phone", phone).maybeSingle();
+  const { data: ins } = await db.from("sms_messages").select("kind, created_at").eq("phone", phone).eq("direction", "in")
+    .order("created_at", { ascending: false }).limit(50);
+  const lastIn = ins?.[0];
+  if (!lastIn || Date.now() - Date.parse(lastIn.created_at) > REPLY_WINDOW_DAYS * 864e5) {
+    return json(req, { ok: false, error: `They haven't texted in the last ${REPLY_WINDOW_DAYS} days, so a reply isn't allowed from here.` }, 409);
+  }
+  const lastKey = (ins ?? []).find((m) => ["stop", "start", "join", "yes"].includes(m.kind));
+  if (sub?.status === "stopped" || lastKey?.kind === "stop") return json(req, { ok: false, error: "They texted STOP, so nothing can be sent to them." }, 409);
+  const res = await providerSend(phone, text);
+  await db.from("sms_messages").insert({ subscriber_id: sub?.id ?? null, phone, direction: "out", kind: "reply", body: text,
+    provider_id: res.id ?? null, status: res.error ? "failed" : "sent", error: res.error ?? null });
+  if (res.error) return json(req, { ok: false, error: "Not sent: " + res.error.slice(0, 160) }, 502);
+  return json(req, { ok: true });
+}
+
 async function status(req: Request) {
   let id = "", st = "", err: string | null = null;
   if (PROVIDER === "twilio") {
@@ -563,6 +637,8 @@ Deno.serve(async (req) => {
     if (action === "send" && req.method === "POST") return await sendCampaign(req, b);
     if (action === "crew_send" && req.method === "POST") return await crewSend(req, b);
     if (action === "release_held" && req.method === "POST") return await releaseHeld(req);
+    if (action === "texts" && req.method === "GET") return await textsList(req);
+    if (action === "text_reply" && req.method === "POST") return await textReply(req, b);
     if (action === "crew_status" && req.method === "POST") {
       const pid = await crewPrefsId(b.pid, b.t);
       if (!pid) return json(req, { error: "expired" }, 403);
