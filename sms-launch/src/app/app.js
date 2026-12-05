@@ -112,7 +112,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-comments', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -199,10 +199,12 @@
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $('view-digest').hidden = t !== 'digest';
     $('view-dms').hidden = t !== 'dms';
+    $('view-comments').hidden = t !== 'comments';
     $('view-radiate').hidden = t !== 'radiate';
     $('view-traffic').hidden = t !== 'traffic';
     store.set('ed_tab', t);
     if (t === 'dms') loadDms();
+    if (t === 'comments') loadComments();
     if (t === 'radiate') loadRadiate();
     if (t === 'traffic') loadTraffic();
   }
@@ -559,6 +561,31 @@
     }
   };
 
+  // ---------- comments (read-only) ----------
+  let cmBusy = false;
+  async function loadComments() {
+    if (cmBusy) return; cmBusy = true;
+    if (!$('cmlist').innerHTML) $('cmstatus').textContent = 'Loading comments...';
+    try {
+      const j = await api('comments');
+      const posts = j.posts || [];
+      const fresh = posts.reduce((n, p) => n + (p.new_count || 0), 0);
+      $('cmcount').textContent = fresh; $('cmcount').hidden = !fresh;
+      if (!j.setup?.robinreach) { $('cmlist').innerHTML = ''; $('cmstatus').textContent = 'Comments need the RobinReach connection.'; return; }
+      $('cmstatus').textContent = posts.length ? '' : 'No comments yet.';
+      $('cmlist').innerHTML = posts.map((p) => `<section class="post">
+        <div><span class="tag">${esc(p.platform)}</span>${p.new_count ? `<span class="tag need">${p.new_count} new</span>` : ''}</div>
+        <div class="on">On: ${esc(p.preview || 'a post')}</div>
+        ${p.comments.slice().reverse().map((c) => `<div class="cm${c.mine ? ' mine' : ''}">
+          <div class="top2"><span class="who">${c.mine ? 'You' : esc(c.author)}${!c.mine && c.at && Date.now() - Date.parse(c.at) < 864e5 ? ' <span class="tag need">new</span>' : ''}</span><span class="when">${c.at ? esc(ago(c.at)) : ''}</span></div>
+          <div class="txt">${linkify(c.text)}</div></div>`).join('')}
+      </section>`).join('');
+    } catch (e) {
+      if (e.auth) return lock();
+      $('cmstatus').textContent = `Couldn't load comments: ${e.message}`;
+    } finally { cmBusy = false; }
+  }
+
   // ---------- start ----------
   function unlocked() {
     $('locked').hidden = true;
@@ -569,15 +596,25 @@
     if (c) { try { digests = JSON.parse(c); if (digests.length) { renderDays(); renderDigest(digests[0]); } } catch (_) {} }
     load();
     refreshPushUI();
+    if ($('view-comments').hidden) loadComments(); // fills the tab's count
   }
-  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
+  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-radiate').hidden) loadRadiate(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
 
   (async () => {
     if ('serviceWorker' in navigator) {
       try { swReg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready; } catch (_) {}
-      navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'refresh' && key) load(); });
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (!key) return;
+        if (e.data === 'refresh') return load();
+        if (e.data && e.data.type === 'refresh') {
+          load();
+          let t = null; try { t = new URL(e.data.url, location.origin).searchParams.get('tab'); } catch (_) {}
+          if (t && document.querySelector(`#tabs button[data-tab="${t}"]`)) showTab(t);
+          else if (!$('view-comments').hidden) loadComments();
+        }
+      });
     }
     if (key) unlocked(); else lock();
   })();

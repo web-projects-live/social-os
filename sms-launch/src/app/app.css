@@ -39,8 +39,8 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--lin
 .plain{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;font-size:.95rem}
 .copy{margin-top:8px}
 details.sec>summary{cursor:pointer;list-style:none}
-.tabs{position:sticky;top:61px;z-index:4;display:flex;gap:8px;padding:8px 16px;background:rgba(5,7,28,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.tabs button{flex:1;padding:9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:.95rem;cursor:pointer}
+.tabs{position:sticky;top:61px;z-index:4;display:flex;gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;background:rgba(5,7,28,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.tabs button{flex:1 0 auto;padding:8px 10px;white-space:nowrap;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:.85rem;cursor:pointer}
 .tabs button.on{background:var(--grad);color:#06071A;border-color:transparent}
 .count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--pink);color:#fff;font-size:.75rem;line-height:20px}
 .tabs button.on .count{background:#06071A;color:var(--text)}
@@ -98,3 +98,11 @@ textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--
 #ttakes ul.tk { margin: 0; padding-left: 1.1rem; } #ttakes ul.tk li { margin: .25rem 0; line-height: 1.35; }
 .kpi em { display: block; font-style: normal; font-size: .72rem; opacity: .75; margin-top: .15rem; }
 .kpi em.up { color: #4ade80; opacity: 1; } .kpi em.down { color: #f87171; opacity: 1; }
+.post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.post .on{color:var(--muted);font-size:.85rem;margin:6px 0 8px}
+.cm{border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px}
+.cm .top2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cm .who{font-weight:700;font-size:.92rem}
+.cm .when{color:var(--muted);font-size:.8rem;white-space:nowrap}
+.cm .txt{font-size:.95rem;margin-top:2px;overflow-wrap:anywhere}
+.cm.mine{opacity:.55}

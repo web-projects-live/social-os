@@ -1,5 +1,5 @@
 // everydrop app service worker: offline shell + morning push notifications.
-const SHELL = 'everydrop-app-v9';
+const SHELL = 'everydrop-app-v10';
 const FILES = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', (e) => {
@@ -37,7 +37,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/app/', self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
-    for (const w of wins) if (w.url.startsWith(self.location.origin + '/app/')) { w.postMessage('refresh'); return w.focus(); }
+    for (const w of wins) if (w.url.startsWith(self.location.origin + '/app/')) { w.postMessage({ type: 'refresh', url }); return w.focus(); }
     return self.clients.openWindow(url);
   }));
 });

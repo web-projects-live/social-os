@@ -22,6 +22,7 @@
 <nav id="tabs" class="tabs" hidden>
   <button data-tab="digest" class="on">Digest</button>
   <button data-tab="dms">DMs <span id="dmcount" class="count" hidden></span></button>
+  <button data-tab="comments">Comments <span id="cmcount" class="count" hidden></span></button>
   <button data-tab="radiate">Radiate <span id="rdcount" class="count" hidden></span></button>
   <button data-tab="traffic">Traffic</button>
 </nav>
@@ -95,6 +96,12 @@
         <p id="everr" class="err" hidden></p>
       </form>
     </details>
+  </div>
+
+  <div id="view-comments" hidden>
+    <p class="muted small">Comments on your Instagram and Facebook posts, newest first. Read-only: reply in the app itself. TikTok comments don't come through.</p>
+    <div id="cmlist"></div>
+    <p id="cmstatus" class="muted center"></p>
   </div>
 
   <div id="view-traffic" hidden>

@@ -15,6 +15,9 @@
 //   POST ?action=event_delete      token, {id}
 //   POST ?action=followup_done     token, {id} -> a "maybe" reminder is handled
 //   POST ?action=preview           token, {name, messages:[{mine,text}], promos?} -> a dry-run draft, nothing saved
+//   GET  ?action=comments          token -> post comments via RobinReach, grouped by post, read live (read-only)
+//   POST ?action=inbox_check       token (pg_cron, every 5 min) -> one push per post or DM conversation with
+//                                  something new from someone else; stores only hashed ids (inbox_seen)
 //
 // The token is the same private key the phone alert inbox uses (notif_config id 1).
 // Digest text never leaves Supabase except to a caller holding that key.
@@ -22,6 +25,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
 import { geminiKey, normThreads, rrKey, rrBrandArgs, rrTool, type Thread } from "./dms.ts";
 import { activePromos, draftFor, ensurePulse, lastInHash, markSent, todayET } from "./brain.ts";
+import { checkInbox, commentPosts, inboxRaw } from "./inbox.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -281,6 +285,16 @@ Deno.serve(async (req) => {
     }
 
     if (action === "tick" && req.method === "POST") return json({ ok: true, ...(await tick()) });
+
+    if (action === "comments" && req.method === "GET") {
+      if (!rrKey()) return json({ ok: true, setup: { robinreach: false }, posts: [] });
+      return json({ ok: true, setup: { robinreach: true }, posts: commentPosts(await inboxRaw()) });
+    }
+
+    if (action === "inbox_check" && req.method === "POST") {
+      if (!rrKey()) return json({ ok: true, skipped: "no RobinReach key" });
+      return json({ ok: true, ...(await checkInbox(db, pushAll)) });
+    }
 
     if (action === "events" && req.method === "GET") return json({ ok: true, events: await activePromos(db) });
 
