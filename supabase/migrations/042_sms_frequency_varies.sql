@@ -1,0 +1,8 @@
+-- 042: no stated monthly cap (John, Dec 5): every disclosure says
+-- "Msg frequency varies based on your alert preferences." HELP wording OK'd by John Dec 5.
+update public.sms_journey_texts set body = 'everydrop Texts: reply YES to get Florida show alerts you picked. Msg frequency varies based on your alert preferences. Msg & data rates may apply. Reply HELP for help, STOP to cancel.' where key = 'confirm';
+update public.sms_journey_texts set body = 'everydrop: reply YES to get your crew app alerts by text at this number. Msg frequency varies based on your alert preferences. Msg & data rates may apply. Reply HELP for help, STOP to cancel.' where key = 'crew_confirm';
+update public.sms_journey_texts set body = 'everydrop: you''re in! You''ll get {picks}. Save our card so you know it''s us. Change picks anytime: {prefs} Msg frequency varies based on your alert preferences. Msg & data rates may apply. Reply HELP for help, STOP to cancel.' where key = 'welcome';
+update public.sms_journey_texts set body = 'everydrop Texts: show alerts, deals and merch you picked. Msg frequency varies based on your alert preferences. Need help? Reply here and a person will answer, or email john@everydroplive.com. Msg & data rates may apply. Reply STOP to cancel.', approved = true where key = 'help';
+update public.sms_config set monthly_cap = 30 where id = 1;  -- internal safety limit only (about one alert a day), raised from 8 so crew deals aren't cut off
+comment on column public.sms_config.monthly_cap is 'Internal safety limit on alert texts per subscriber per 30 days. Not shown to subscribers (no stated cap since Dec 5).';

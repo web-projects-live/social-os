@@ -8,7 +8,7 @@ Our own version of the Laylo-style text signup (Celine Orlando uses Laylo), with
 2. One big button, **Text JOIN to (407) …**, opens their messaging app with the text already written, e.g. `JOIN: ticket drops, house, orlando`. They hit send. That text is their opt-in.
 3. Seconds later they get the welcome text with the everydrop contact card (logo, name, number) and a private link to change their picks.
 4. On a computer, they type their number instead, get one "reply YES" text, and the welcome follows their YES.
-5. They only ever get alerts that match their picks, max 8 a month, never before 10 AM or after 7:30 PM Eastern.
+5. They only ever get alerts that match their picks, as often as their alert picks call for, never before 10 AM or after 7:30 PM Eastern.
 
 ## Journeys (all wording lives in `sms_journey_texts`; nothing sends until John approves each one)
 
