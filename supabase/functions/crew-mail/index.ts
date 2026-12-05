@@ -260,10 +260,18 @@ function spread(shows: DShow[]): DShow[] {
   return out.sort((a, b) => a.date.localeCompare(b.date) || shows.indexOf(a) - shows.indexOf(b));
 }
 
-export function digest(list: { shows: DShow[]; deals: DDeal[] }, manageUrl: string, unsubUrl: string, postal: string) {
+const REGION_NAME: Record<string, string> = {
+  central_fl: "Orlando", tampa_bay: "Tampa Bay", south_fl: "Miami", north_fl: "North FL", other_fl: "Florida",
+};
+// "around Orlando" for one picked area, otherwise "in Florida" (the list is statewide).
+const whereFor = (regions: string[]) => (regions.length === 1 && REGION_NAME[regions[0]] && regions[0] !== "other_fl"
+  ? `around ${REGION_NAME[regions[0]]}` : "in Florida");
+const placeholder = (x: DShow) => /^artist\s*\d+$/i.test(who(x).trim());
+
+export function digest(list: { shows: DShow[]; deals: DDeal[] }, manageUrl: string, unsubUrl: string, postal: string, where = "in Florida") {
   const n = list.shows.length;
   const subject = n
-    ? `${n} show${n === 1 ? "" : "s"} this weekend near you`
+    ? `${n} show${n === 1 ? "" : "s"} this weekend ${where}`
     : "This week's everydrop crew deals";
   const top = spread(list.shows);
   const more = n - top.length;
@@ -333,19 +341,22 @@ async function weekendList() {
   const today = todayET();
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
-  const shows = ((j.shows ?? []) as DShow[]).filter((x) => x.date >= fri && x.date <= sun);
+  // Leave out listings that only carry a placeholder name like "Artist 2".
+  const shows = ((j.shows ?? []) as DShow[]).filter((x) => x.date >= fri && x.date <= sun && !placeholder(x));
   const rank = (s: DShow) => (s.kind === "festival" ? 0 : 1) + (s.artists.length ? 0 : 1);
   shows.sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
   return { fri, shows, deals: (j.deals ?? []) as DDeal[] };
 }
 
-async function runDigest(preview: boolean) {
+async function runDigest(preview: boolean, pick: { regions?: unknown } = {}) {
   const cfg = await config();
   const week = await weekendList();
   if (preview) {
-    const sample = { id: "", email: "", roundup: ["email"], deals: ["email"], regions: [], genres: [], kinds: [] };
+    // A sample person who picked everything, or only the areas passed in; sends nothing.
+    const regions = Array.isArray(pick.regions) ? pick.regions.map(String).filter((r) => r in REGION_NAME) : [];
+    const sample = { id: "", email: "", roundup: ["email"], deals: ["email"], regions, genres: [], kinds: [] };
     return { ok: true, weekend: week.fri, ...digest(forPerson(sample, week.shows, week.deals), `${SITE}/crew/?p=sample`,
-      `${SITE}/unsubscribe.html?s=sample&t=sample`, cfg.mail_postal ?? "[mailing address]") };
+      `${SITE}/unsubscribe.html?s=sample&t=sample`, cfg.mail_postal ?? "[mailing address]", whereFor(regions)) };
   }
   const key = Deno.env.get("RESEND_API_KEY") ?? "";
   if (!cfg.digest_enabled) return { ok: true, skipped: "digest_enabled is off" };
@@ -379,7 +390,7 @@ async function runDigest(preview: boolean) {
     room--;
     const u = await unsubUrlFor(cfg, sid);
     const manage = `${SITE}/crew/?p=${p.id}.${await tokenFor(cfg.mail_secret, p.id, "prefs")}`;
-    const m = digest(mine, manage, u.page, cfg.mail_postal);
+    const m = digest(mine, manage, u.page, cfg.mail_postal, whereFor(p.regions));
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `${kind}-${p.id}` },
@@ -443,7 +454,8 @@ Deno.serve(async (req) => {
     }
     if (action === "digest" || action === "digest_preview") {
       if (!(await tokenOk(req))) return out({ ok: false, error: "unauthorized" }, 401);
-      return out(await runDigest(action === "digest_preview"));
+      const pick = action === "digest_preview" ? await req.json().catch(() => ({})) : {};
+      return out(await runDigest(action === "digest_preview", pick ?? {}));
     }
     if (action === "welcome" || action === "preview") {
       if (!(await tokenOk(req))) return out({ ok: false, error: "unauthorized" }, 401);
