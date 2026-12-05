@@ -9,6 +9,17 @@
 //   POST ?action=weekly      header x-everydrop-token -> the Thursday "this weekend" alert (cron)
 //   POST ?action=join        {email, consent, from, website} -> quick crew join (email first); returns {id, key}
 //   POST ?action=join_more   {id, key, name, instagram, regions, genres, wants, events} -> optional profile step
+//   POST ?action=prefs_get     {pid, t}                 -> this person's notification preferences ({} -> which channels are live)
+//   POST ?action=prefs_save    {pid, t, prefs, subscription?, endpoint?, email_optin?} -> save them (and link
+//                                                          or drop this phone's push alerts)
+//   POST ?action=prefs_device  {subscription, prefs?}  -> a phone with no email: its own preferences row
+//   POST ?action=prefs_session header Authorization      -> a signed-in crew member's row (by verified email)
+//   POST ?action=prefs_stop    {pid, t}                  -> stop everything: no alerts, off the email list
+//   POST ?action=deal_alerts   header x-everydrop-token -> push new crew deals to phones that want them (cron)
+//
+// Preferences (public.crew_prefs): the Thursday roundup and crew deal alerts, each by any mix of push and
+// email (SMS later). {pid, t} is the row id and an HMAC of it; the app keeps it, and every crew email's
+// "Manage what you get" link carries it. The Thursday email itself is sent by crew-mail.
 //
 // Public on purpose (no sign-in). It only reads drops whose every source is a public listing
 // site (crew_app_config.public_sources), and only returns listing fields. Nothing about fans is
@@ -27,7 +38,7 @@ function cors(req: Request): Record<string, string> {
   const o = req.headers.get("origin") ?? "";
   return {
     "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : "https://everydroplive.com",
-    "Access-Control-Allow-Headers": "content-type",
+    "Access-Control-Allow-Headers": "content-type, authorization",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -194,15 +205,22 @@ async function weekly() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay(); // 4 = Thursday
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
   const list = (await shows(fri, sun)).filter((s) => s.date >= fri);
-  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres").limit(MAX_SUBS);
-  const out = { subs: subs?.length ?? 0, sent: 0, gone: 0, failed: 0, empty: 0, shows: list.length };
+  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, prefs_id").limit(MAX_SUBS);
+  // Phones linked to preferences follow them; phones with no link keep their own areas and sounds.
+  const { data: pfRows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["push"]).limit(MAX_SUBS);
+  const pfs = new Map(((pfRows ?? []) as Prefs[]).map((p) => [p.id, p]));
+  const out = { subs: subs?.length ?? 0, sent: 0, gone: 0, failed: 0, empty: 0, off: 0, shows: list.length };
   const rank = (s: Show) => (s.kind === "festival" ? 0 : 1) + (s.artists.length ? 0 : 1) + (s.image ? 0 : 0.5);
-  for (const s of (subs ?? []) as Sub[]) {
-    const mine = (s.regions.length ? list.filter((x) => s.regions.includes(x.region ?? "")) : list)
-      .filter((x) => genreMatch(s.genres, x));
+  for (const s of (subs ?? []) as (Sub & { prefs_id: string | null })[]) {
+    const pf = s.prefs_id ? pfs.get(s.prefs_id) : null;
+    if (s.prefs_id && !pf) { out.off++; continue; } // linked, and the roundup isn't on for push
+    const regions = pf ? pf.regions : s.regions, kinds = pf ? pf.kinds : [];
+    const mine = (regions.length ? list.filter((x) => regions.includes(x.region ?? "")) : list)
+      .filter((x) => genreMatch(pf ? pf.genres : s.genres, x))
+      .filter((x) => !kinds.length || kinds.includes(x.kind));
     if (!mine.length) { out.empty++; continue; }
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 3);
-    const where = s.regions.length === 1 ? ` around ${REGION_NAME[s.regions[0]]}` : " in Florida";
+    const where = regions.length === 1 ? ` around ${REGION_NAME[regions[0]]}` : " in Florida";
     const body = top.map((x) => `${x.artists[0] ?? x.title}${x.venue ? ` at ${x.venue}` : ""} (${DOW(x.date)})`).join(", ") +
       (mine.length > 3 ? ` and ${mine.length - 3} more` : "");
     const r = await sendTo(s, { title: `${mine.length} show${mine.length === 1 ? "" : "s"} this weekend${where}`, body, url: "/crew/?when=weekend", tag: "crew-weekend" });
@@ -222,6 +240,148 @@ const pick = (v: unknown, allowed: string[]) =>
 async function sha256hex(s: string) {
   const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- notification preferences (public.crew_prefs) ----------
+const CHANNELS = ["push", "email", "sms"];
+const KINDS = ["show", "festival", "afters"];
+type Prefs = { id: string; email: string | null; preset: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; kinds: string[] };
+const PREFS_COLS = "id, email, preset, roundup, deals, regions, genres, kinds";
+// A new email: the Thursday email and crew deals in it (the email only goes out once John switches it on).
+const NEW_EMAIL_PREFS = { preset: "everything", roundup: ["email"], deals: ["email"] };
+
+let secretCache: string | null = null;
+async function prefsToken(id: string): Promise<string> {
+  if (!secretCache) {
+    const { data } = await db.from("crew_app_config").select("mail_secret").eq("id", 1).single();
+    if (!data?.mail_secret) throw new Error("no mail secret");
+    secretCache = data.mail_secret as string;
+  }
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secretCache), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("prefs:" + id)));
+  return btoa(String.fromCharCode(...sig.slice(0, 18))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const creds = async (id: string) => ({ id, t: await prefsToken(id) });
+function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+// The row this request may edit, or null.
+async function prefsFrom(body: { pid?: unknown; t?: unknown } | null): Promise<Prefs | null> {
+  const id = typeof body?.pid === "string" && /^[0-9a-f-]{36}$/.test(body.pid) ? body.pid : "";
+  const t = typeof body?.t === "string" ? body.t.slice(0, 64) : "";
+  if (!id || !t || !same(t, await prefsToken(id))) return null;
+  const { data } = await db.from("crew_prefs").select(PREFS_COLS).eq("id", id).maybeSingle();
+  return (data as Prefs | null) ?? null;
+}
+async function emailOk(email: string | null): Promise<boolean> {
+  if (!email) return false;
+  const { count } = await db.from("crew_signups").select("id", { count: "exact", head: true })
+    .eq("email", email).eq("status", "active").eq("email_consent", true);
+  return (count ?? 0) > 0;
+}
+async function prefsForEmail(email: string, defaults: Record<string, unknown>): Promise<{ row: Prefs; created: boolean }> {
+  const { data } = await db.from("crew_prefs").select(PREFS_COLS).eq("email", email).maybeSingle();
+  if (data) return { row: data as Prefs, created: false };
+  const { data: made, error } = await db.from("crew_prefs").insert({ email, ...defaults }).select(PREFS_COLS).single();
+  if (error || !made) {
+    const { data: again } = await db.from("crew_prefs").select(PREFS_COLS).eq("email", email).maybeSingle();
+    if (again) return { row: again as Prefs, created: false };
+    throw new Error(error?.message ?? "prefs insert failed");
+  }
+  return { row: made as Prefs, created: true };
+}
+async function liveChannels() {
+  const { data } = await db.from("crew_app_config").select("digest_enabled").eq("id", 1).single();
+  return { push: true, email: Boolean(data?.digest_enabled), sms: false };
+}
+function presetOf(roundup: string[], deals: string[], kinds: string[]): string {
+  const r = roundup.length > 0, d = deals.length > 0;
+  if (!r && !d) return "off";
+  if (!r) return "deals";
+  if (!kinds.length) return d ? "everything" : "weekend";
+  if (d && kinds.length === 1 && kinds[0] === "festival") return "big";
+  return "custom";
+}
+function cleanPrefs(b: Record<string, unknown> | null, emailAllowed: boolean) {
+  const ch = (v: unknown) => pick(v, CHANNELS).filter((c) => c !== "sms" && (c !== "email" || emailAllowed));
+  const roundup = ch(b?.roundup), deals = ch(b?.deals);
+  let kinds = pick(b?.kinds, KINDS);
+  if (kinds.length === KINDS.length) kinds = [];
+  return { roundup, deals, kinds, regions: validRegions(b?.regions), genres: validGenres(b?.genres),
+    preset: presetOf(roundup, deals, kinds), updated_at: new Date().toISOString() };
+}
+// Turn email on for whatever this person already gets; with nothing on yet, the new-email default.
+function withEmail(p: Prefs) {
+  const add = (a: string[]) => [...new Set([...a, "email"])];
+  if (!p.roundup.length && !p.deals.length) return { ...NEW_EMAIL_PREFS };
+  return { roundup: p.roundup.length ? add(p.roundup) : [], deals: p.deals.length ? add(p.deals) : [] };
+}
+const maskEmail = (e: string | null) => {
+  if (!e) return null;
+  const [u, d] = e.split("@");
+  return `${u.slice(0, 2)}${u.length > 2 ? "***" : ""}@${d}`;
+};
+async function prefsView(p: Prefs) {
+  return { email: maskEmail(p.email), email_ok: await emailOk(p.email), preset: p.preset, roundup: p.roundup,
+    deals: p.deals, regions: p.regions, genres: p.genres, kinds: p.kinds, live: await liveChannels() };
+}
+function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined) {
+  const endpoint = validEndpoint(s?.endpoint);
+  const p256dh = typeof s?.keys?.p256dh === "string" ? s.keys.p256dh.slice(0, 200) : "";
+  const auth = typeof s?.keys?.auth === "string" ? s.keys.auth.slice(0, 100) : "";
+  return endpoint && p256dh && auth ? { endpoint, p256dh, auth } : null;
+}
+async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, p: { id: string; regions: string[]; genres: string[] }) {
+  const { data: had } = await db.from("crew_push_subs").select("id").eq("endpoint", sub.endpoint).maybeSingle();
+  if (!had) {
+    const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
+    if ((count ?? 0) >= MAX_SUBS) return "Alerts are full right now. Try again later.";
+  }
+  const { error } = await db.from("crew_push_subs").upsert({ ...sub, regions: p.regions, genres: p.genres, prefs_id: p.id }, { onConflict: "endpoint" });
+  if (error) throw new Error(error.message);
+  return null;
+}
+
+// New crew deals (crew_deals.alerted_at is null) to phones whose preferences want deals by push.
+async function dealAlerts() {
+  const today = todayET();
+  const { data: rows } = await db.from("crew_deals").select("id, go_code, drop_id, starts, ends")
+    .eq("active", true).is("alerted_at", null).limit(10);
+  const fresh = (rows ?? []).filter((d) => (d.ends ?? d.starts) >= today);
+  if (!fresh.length) return { deals: 0 };
+  const pub = await deals(today);
+  const { data: pfRows } = await db.from("crew_prefs").select("id, regions").contains("deals", ["push"]).limit(MAX_SUBS);
+  const want = new Map<string, string[]>((pfRows ?? []).map((p) => [p.id as string, p.regions as string[]] as [string, string[]]));
+  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, prefs_id")
+    .not("prefs_id", "is", null).limit(MAX_SUBS);
+  const out = { deals: 0, sent: 0, gone: 0, failed: 0 };
+  for (const d of fresh) {
+    const shown = pub.find((x) => x.url === `https://everydroplive.com/go/${d.go_code}`);
+    if (!shown) continue; // go link off: try again later
+    // Claim it first, so two runs never announce the same deal twice.
+    const { data: claimed } = await db.from("crew_deals").update({ alerted_at: new Date().toISOString() })
+      .eq("id", d.id).is("alerted_at", null).select("id");
+    if (!claimed?.length) continue;
+    out.deals++;
+    let region: string | null = null;
+    if (d.drop_id) {
+      const { data: dr } = await db.from("drops").select("region").eq("id", d.drop_id).maybeSingle();
+      region = dr?.region && REGIONS.includes(dr.region) ? dr.region : null;
+    }
+    const note = { title: `Crew deal: ${shown.title}`, body: `${shown.label}${shown.code ? `. Code ${shown.code}` : ""}`,
+      url: "/crew/", tag: `crew-deal-${d.id}` };
+    for (const s of (subs ?? []) as (Sub & { prefs_id: string })[]) {
+      const regions = want.get(s.prefs_id);
+      if (!regions) continue;
+      if (region && regions.length && !regions.includes(region)) continue;
+      out[await sendTo(s, note)]++;
+    }
+  }
+  await db.from("crew_app_config").update({ last_deal_alert_result: { at: new Date().toISOString(), ...out } }).eq("id", 1);
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -292,10 +452,10 @@ Deno.serve(async (req) => {
       const email = typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Check your email address." }, 400);
       if (body?.consent !== true) return json({ ok: false, error: "Tick the box to confirm you're 18+ and OK with crew emails." }, 400);
-      if (body?.website) return json({ ok: true, id: null, key: null }); // honeypot: look fine, save nothing
+      if (body?.website) return json({ ok: true, id: null, key: null, p: null }); // honeypot: look fine, save nothing
       const dayAgo = new Date(Date.now() - 86400_000).toISOString();
       const { count } = await db.from("crew_signups").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", dayAgo);
-      if ((count ?? 0) >= 3) return json({ ok: true, id: null, key: null });
+      if ((count ?? 0) >= 3) return json({ ok: true, id: null, key: null, p: null });
       const key = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
       const from = typeof body?.from === "string" && /^\/[A-Za-z0-9/_.-]{0,60}$/.test(body.from) ? body.from : "/crew/";
       const { data, error } = await db.from("crew_signups").insert({
@@ -303,7 +463,23 @@ Deno.serve(async (req) => {
         source_page: from + "#quick", user_agent: clip(req.headers.get("user-agent"), 300), profile_key_hash: await sha256hex(key),
       }).select("id").single();
       if (error || !data) throw new Error(error?.message ?? "join failed");
-      return json({ ok: true, id: data.id, key });
+      // Notification preferences: only for an email that has none yet, so typing someone else's email
+      // never hands over theirs. A phone with push-only preferences gets the email added to them.
+      let p: { id: string; t: string } | null = null;
+      const { data: had } = await db.from("crew_prefs").select("id").eq("email", email).maybeSingle();
+      if (!had) {
+        const dev = await prefsFrom(body);
+        if (dev && !dev.email) {
+          const add = withEmail(dev);
+          const r = add.roundup ?? dev.roundup, d = add.deals ?? dev.deals;
+          await db.from("crew_prefs").update({ email, roundup: r, deals: d, preset: presetOf(r, d, dev.kinds), updated_at: new Date().toISOString() }).eq("id", dev.id);
+          p = await creds(dev.id);
+        } else {
+          const { row } = await prefsForEmail(email, NEW_EMAIL_PREFS);
+          p = await creds(row.id);
+        }
+      }
+      return json({ ok: true, id: data.id, key, p });
     }
 
     if (action === "join_more") {
@@ -324,6 +500,89 @@ Deno.serve(async (req) => {
       }).eq("id", id);
       if (error) throw new Error(error.message);
       return json({ ok: true });
+    }
+
+    if (action === "prefs_get") {
+      if (!body?.pid) return json({ ok: true, prefs: null, live: await liveChannels() }); // nothing saved yet
+      const p = await prefsFrom(body);
+      if (!p) return json({ ok: false, error: "expired" }, 403);
+      return json({ ok: true, prefs: await prefsView(p) });
+    }
+
+    if (action === "prefs_device") {
+      const sub = parseSub(body?.subscription);
+      if (!sub) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
+      const { data: had } = await db.from("crew_push_subs").select("id, prefs_id, regions, genres").eq("endpoint", sub.endpoint).maybeSingle();
+      if (had?.prefs_id) return json({ ok: true, p: await creds(had.prefs_id) });
+      // Older phones keep what they had (the Thursday roundup with their areas and sounds).
+      const next = body?.prefs ? cleanPrefs(body.prefs, false)
+        : { preset: "weekend", roundup: ["push"], deals: [], kinds: [], regions: had?.regions ?? [], genres: had?.genres ?? [] };
+      const { data: row, error } = await db.from("crew_prefs").insert(next).select(PREFS_COLS).single();
+      if (error || !row) throw new Error(error?.message ?? "prefs insert failed");
+      const pushOn = next.roundup.includes("push") || next.deals.includes("push");
+      if (pushOn || had) {
+        const full = await linkSub(sub, row as Prefs);
+        if (full) { await db.from("crew_prefs").delete().eq("id", (row as Prefs).id); return json({ ok: false, error: full }, 503); }
+      }
+      return json({ ok: true, p: await creds((row as Prefs).id) });
+    }
+
+    if (action === "prefs_session") {
+      const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      if (!jwt) return json({ ok: false, error: "signed_out" }, 401);
+      const { data: u, error } = await db.auth.getUser(jwt);
+      const email = u?.user?.email?.toLowerCase().trim() ?? "";
+      if (error || !email || !u.user.email_confirmed_at) return json({ ok: false, error: "signed_out" }, 401);
+      const ok = await emailOk(email);
+      const { row } = await prefsForEmail(email, ok ? NEW_EMAIL_PREFS : { preset: "off", roundup: [], deals: [] });
+      return json({ ok: true, p: await creds(row.id) });
+    }
+
+    if (action === "prefs_save") {
+      const p = await prefsFrom(body);
+      if (!p) return json({ ok: false, error: "expired" }, 403);
+      let ok = await emailOk(p.email);
+      if (p.email && !ok && body?.email_optin === true) {
+        const { error } = await db.from("crew_signups").insert({
+          email: p.email, email_consent: true, age_confirmed: true, email_consent_text: JOIN_CONSENT, sms_consent: false,
+          source_page: "/crew/#prefs", user_agent: clip(req.headers.get("user-agent"), 300),
+        });
+        if (error) throw new Error(error.message);
+        ok = true;
+      }
+      const next = cleanPrefs(body?.prefs ?? null, ok);
+      const { error } = await db.from("crew_prefs").update(next).eq("id", p.id);
+      if (error) throw new Error(error.message);
+      const pushOn = next.roundup.includes("push") || next.deals.includes("push");
+      const sub = parseSub(body?.subscription);
+      if (pushOn) {
+        if (sub) { const full = await linkSub(sub, { id: p.id, regions: next.regions, genres: next.genres }); if (full) return json({ ok: false, error: full }, 503); }
+        await db.from("crew_push_subs").update({ regions: next.regions, genres: next.genres }).eq("prefs_id", p.id);
+      } else {
+        // Push is off for this person: drop every phone linked to them, and this one.
+        await db.from("crew_push_subs").delete().eq("prefs_id", p.id);
+        const ep = sub?.endpoint ?? validEndpoint(body?.endpoint);
+        if (ep) await db.from("crew_push_subs").delete().eq("endpoint", ep);
+      }
+      return json({ ok: true, prefs: await prefsView({ ...p, ...next }) });
+    }
+
+    if (action === "prefs_stop") {
+      const p = await prefsFrom(body);
+      if (!p) return json({ ok: false, error: "expired" }, 403);
+      await db.from("crew_prefs").update({ roundup: [], deals: [], preset: "off", updated_at: new Date().toISOString() }).eq("id", p.id);
+      await db.from("crew_push_subs").delete().eq("prefs_id", p.id);
+      const ep = validEndpoint(body?.endpoint);
+      if (ep) await db.from("crew_push_subs").delete().eq("endpoint", ep);
+      if (p.email) await db.from("crew_signups").update({ status: "unsubscribed" }).eq("email", p.email).eq("status", "active");
+      return json({ ok: true });
+    }
+
+    if (action === "deal_alerts") {
+      const { data } = await db.from("notif_config").select("token").eq("id", 1).maybeSingle();
+      const got = req.headers.get("x-everydrop-token") ?? "";
+      if (!data?.token || !same(got, data.token)) return json({ ok: false, error: "unauthorized" }, 401);
+      return json({ ok: true, ...(await dealAlerts()) });
     }
 
     return json({ ok: false, error: "unknown action" }, 404);

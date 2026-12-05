@@ -91,3 +91,33 @@ fieldset.grid2 legend{grid-column:1/-1}
 .dealline{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--green);margin:2px 0 4px}
 button.code{font:700 .9rem/1 ui-monospace,monospace;letter-spacing:.06em;color:var(--green);background:rgba(92,255,176,.1);border:1px dashed var(--green);border-radius:10px;padding:8px 12px;cursor:pointer}
 button.code i{font:600 .72rem system-ui,sans-serif;letter-spacing:0;opacity:.75;margin-left:4px;font-style:normal}
+/* quick join card + welcome sheet */
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.joincard form{display:flex;flex-direction:column;gap:8px}
+.joincard input[type=email]{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0b0f30;color:var(--text);font-size:1rem}
+.joincard .btn{align-self:flex-start}
+#welcome{max-height:calc(100vh - 32px)}
+#welcome .sheet{overflow:auto}
+.wstep{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+.wstep h3{margin:0 0 4px;font-size:1rem}
+fieldset.pick{display:flex;flex-wrap:wrap;gap:6px}
+fieldset.pick legend{width:100%}
+fieldset.pick label{padding:0}
+fieldset.pick input{position:absolute;opacity:0;width:1px;height:1px}
+fieldset.pick label{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font-size:.88rem}
+fieldset.pick label:has(input:checked){background:rgba(240,66,214,.16);color:#ff8bec;border-color:var(--pink);font-weight:600}
+fieldset.pick label:has(input:focus-visible){outline:2px solid var(--cyan);outline-offset:2px}
+/* alert settings */
+#alerts .sheet{max-height:calc(100vh - 40px);overflow:auto}
+.presets label{align-items:flex-start}
+.presets label span{display:flex;flex-direction:column}
+.presets small,#pchan small,.matrix small{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
+#pchan label span{display:flex;flex-direction:column}
+#pchan label.dim{opacity:.55;cursor:default}
+details#padv{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:4px 0}
+details#padv summary{cursor:pointer;color:var(--cyan);font-weight:600;padding:4px 0}
+.matrix{width:100%;border-collapse:collapse;margin:6px 0 8px}
+.matrix th,.matrix td{padding:6px 4px;text-align:center;font-size:.85rem;color:var(--muted);font-weight:600}
+.matrix tbody th{text-align:left;color:var(--text)}
+.matrix input{width:20px;height:20px;accent-color:var(--cyan)}
+.linkbtn{background:none;border:0;padding:4px 0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.85rem}

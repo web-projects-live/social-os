@@ -145,62 +145,29 @@
 
 <section class="join" id="join">
   <div class="wrap narrow">
-    <p class="kicker reveal">Free to join</p>
-    <h2 class="reveal">Join the crew</h2>
-    <p class="reveal">Get show picks, meetups and drops from John. Tell us what you're into and where you go.</p>
+    <p class="kicker reveal">Free · 18+</p>
+    <h2 class="reveal">Never miss a drop</h2>
+    <p class="reveal">{{BRAND_NAME}} is here for you: every Florida show, the best deals, and only the alerts you pick. Group chats and meetups are there if something catches your eye. Or just get the drops and do your own thing.</p>
+    <ul class="perks reveal">
+      <li><b>Every Florida show in one app:</b> raves, club nights and festivals from Miami to Jacksonville, filtered to your area and your sound.</li>
+      <li><b>Alerts your way:</b> a Thursday roundup of the weekend's shows, crew deal alerts, or both, for your areas and your sound. Change it or turn it off anytime.</li>
+      <li><b>Crew discounts:</b> codes that get you in for less, like Zoolu Mardi Gras right now.</li>
+      <li><b>Connect if you want to:</b> group chats and meetups are coming to the app. Jump in when something catches your eye, with your group or solo, or skip them. No Instagram needed.</li>
+    </ul>
     <div class="card reveal">
-    <form id="crew-form" novalidate data-url="{{SUPABASE_URL}}" data-key="{{SUPABASE_PUBLISHABLE_KEY}}">
-      <label for="cf-name">Name</label>
-      <input type="text" id="cf-name" name="name" maxlength="80" autocomplete="name" required>
+    <form id="crew-form" novalidate data-api="{{SUPABASE_URL}}/functions/v1/crew">
       <label for="cf-email">Email</label>
-      <input type="email" id="cf-email" name="email" maxlength="254" autocomplete="email" required>
-      <label for="cf-ig">Instagram <span class="small">(optional)</span></label>
-      <input type="text" id="cf-ig" name="instagram" maxlength="31" placeholder="@yourhandle" autocapitalize="off">
-      <fieldset>
-        <legend>What you're into</legend>
-        <div class="chips">
-        <label><input type="checkbox" name="genres" value="House"> House</label>
-        <label><input type="checkbox" name="genres" value="Techno"> Techno</label>
-        <label><input type="checkbox" name="genres" value="Dubstep / bass"> Dubstep / bass</label>
-        <label><input type="checkbox" name="genres" value="Trance"> Trance</label>
-        <label><input type="checkbox" name="genres" value="Drum &amp; bass"> Drum &amp; bass</label>
-        <label><input type="checkbox" name="genres" value="Big room EDM"> Big room EDM</label>
-        <label><input type="checkbox" name="genres" value="Hip-hop"> Hip-hop</label>
-        <label><input type="checkbox" name="genres" value="Rock / metal"> Rock / metal</label>
-        <label><input type="checkbox" name="genres" value="Indie / pop"> Indie / pop</label>
-        <label><input type="checkbox" name="genres" value="Anything with a beat"> Anything with a beat</label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Where you go</legend>
-        <div class="chips">
-        <label><input type="checkbox" name="regions" value="Orlando"> Orlando</label>
-        <label><input type="checkbox" name="regions" value="Tampa Bay"> Tampa Bay</label>
-        <label><input type="checkbox" name="regions" value="Miami / South FL"> Miami / South FL</label>
-        <label><input type="checkbox" name="regions" value="Jacksonville"> Jacksonville</label>
-        <label><input type="checkbox" name="regions" value="Daytona / Volusia"> Daytona / Volusia</label>
-        <label><input type="checkbox" name="regions" value="Gainesville"> Gainesville</label>
-        <label><input type="checkbox" name="regions" value="Anywhere I can travel"> Anywhere I can travel</label>
-        <label><input type="checkbox" name="regions" value="Outside Florida"> Outside Florida</label>
-        </div>
-      </fieldset>
-      <label for="cf-events">Shows or festivals you're into <span class="small">(optional)</span></label>
-      <input type="text" id="cf-events" name="events" maxlength="500" placeholder="EDC Orlando, Factory Town, Rockville...">
+      <input type="email" id="cf-email" name="email" maxlength="254" autocomplete="email" inputmode="email" required>
       <div class="hp" aria-hidden="true"><label for="cf-web">Leave this empty</label><input type="text" id="cf-web" name="website" tabindex="-1" autocomplete="off"></div>
-
-      <label class="consent"><input type="checkbox" id="cf-age" required> <span>I'm 18 or older.</span></label>
-      <label class="consent"><input type="checkbox" id="cf-emailok" required> <span>Email me {{BRAND_NAME}} show news, meetups and crew updates. I can unsubscribe anytime. See the <a href="privacy.html">Privacy Policy</a>.</span></label>
-
-      <label class="consent"><input type="checkbox" id="cf-sms"> <span><strong>Optional:</strong> text me too. Text alerts aren't live yet. When they start, we'll send one confirmation text first and you'll only get alerts if you reply YES.</span></label>
-      <div id="cf-phone-wrap" hidden>
-        <label for="cf-phone">Mobile number (US)</label>
-        <input type="tel" id="cf-phone" name="phone" autocomplete="tel" placeholder="(407) 555-0123">
-        <p class="small">By giving your number and ticking the box above, you agree to get recurring automated marketing texts from {{BRAND_NAME}} about shows, festivals and meetups at this number, up to 8 per month. Consent is not a condition of any purchase. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. See our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
-      </div>
-
-      <button type="submit" id="cf-submit">Join the crew</button>
+      <label class="consent"><input type="checkbox" id="cf-ok" required> <span>I'm 18+ and OK with {{BRAND_NAME}} emails. We keep it light, and you can unsubscribe anytime. See the <a href="privacy.html">Privacy Policy</a>.</span></label>
+      <button type="submit" id="cf-submit">Get the app</button>
       <p id="cf-msg" class="small" role="status" aria-live="polite"></p>
     </form>
+    <div id="cf-done" hidden>
+      <p class="ok">You're in.</p>
+      <p>Get the app and pick your alerts. Tell us what you're into if you want, or skip all that and just browse.</p>
+      <a class="btn" id="cf-app" href="crew/">Get the app</a>
+    </div>
     </div>
   </div>
 </section>
@@ -230,40 +197,29 @@
 <script>
 (function () {
   var f = document.getElementById('crew-form'); if (!f) return;
-  var sms = document.getElementById('cf-sms'), wrap = document.getElementById('cf-phone-wrap');
   var msg = document.getElementById('cf-msg'), btn = document.getElementById('cf-submit');
-  sms.addEventListener('change', function () { wrap.hidden = !sms.checked; });
-  function vals(n) { return Array.prototype.map.call(f.querySelectorAll('input[name="' + n + '"]:checked'), function (i) { return i.value; }); }
   function say(t, ok) { msg.textContent = t; msg.className = 'small ' + (ok ? 'ok' : 'err'); }
+  function done(r) {
+    var app = document.getElementById('cf-app');
+    if (r && /^[0-9a-f-]{36}$/.test(r.id || '') && /^[0-9a-f]{48}$/.test(r.key || '')) {
+      app.href = 'crew/?j=' + r.id + '.' + r.key;
+      if (r.p && /^[0-9a-f-]{36}$/.test(r.p.id || '') && /^[A-Za-z0-9_-]{16,64}$/.test(r.p.t || '')) app.href += '&p=' + r.p.id + '.' + r.p.t;
+    }
+    f.hidden = true; document.getElementById('cf-done').hidden = false;
+  }
   f.addEventListener('submit', function (e) {
     e.preventDefault();
-    var name = f.elements['name'].value.trim(), email = f.elements['email'].value.trim();
-    var ig = f.elements['instagram'].value.trim().replace(/^@/, ''), events = f.elements['events'].value.trim();
-    if (!name) return say('Add your name.');
+    var email = f.elements['email'].value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('Check your email address.');
-    if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) return say('Instagram handles use letters, numbers, dots and underscores.');
-    if (!document.getElementById('cf-age').checked) return say('The crew list is for people 18 and older.');
-    if (!document.getElementById('cf-emailok').checked) return say('Tick the email box to join.');
-    var phone = null;
-    if (sms.checked) {
-      var d = f.elements['phone'].value.replace(/\D/g, '');
-      if (d.length === 11 && d[0] === '1') d = d.slice(1);
-      if (!/^[2-9][0-9]{9}$/.test(d)) return say('Add a 10-digit US mobile number, or untick the text box.');
-      phone = '+1' + d;
-    }
-    if (f.elements['website'].value) { f.reset(); wrap.hidden = true; return say("You're in. Welcome to the crew.", true); }
+    if (!document.getElementById('cf-ok').checked) return say("Tick the box to confirm you're 18+ and OK with crew emails.");
     btn.disabled = true; say('Sending...', true);
-    fetch(f.dataset.url + '/rest/v1/crew_signups', {
-      method: 'POST',
-      headers: { 'apikey': f.dataset.key, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ name: name, email: email, instagram: ig || null, genres: vals('genres'), regions: vals('regions'),
-        events: events || null, email_consent: true, age_confirmed: true, sms_consent: !!phone, phone: phone, source_page: location.pathname })
-    }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      if (window.edt) edt('signup'); f.reset(); wrap.hidden = true; say("You're in. Welcome to the crew.", true);
-    }).catch(function () {
-      say('That didn\'t go through. Try again, or email {{SUPPORT_EMAIL}}.');
-    }).then(function () { btn.disabled = false; });
+    fetch(f.dataset.api + '?action=join', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, consent: true, from: location.pathname, website: f.elements['website'].value })
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j; }); })
+      .then(function (j) { if (window.edt) edt('signup'); done(j); })
+      .catch(function () { say("That didn't go through. Try again, or email {{SUPPORT_EMAIL}}."); })
+      .then(function () { btn.disabled = false; });
   });
 })();
 </script>

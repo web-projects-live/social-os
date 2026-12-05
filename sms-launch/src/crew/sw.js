@@ -1,6 +1,6 @@
 // everydrop crew app service worker: offline shell, cached show list, weekend alerts.
-const SHELL = 'everydrop-crew-v8';
-const FILES = ['./', './index.html', './crew.js?v=7', './crew.css?v=7', './crew-auth.js?v=2', './supabase-2.49.4.js', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
+const SHELL = 'everydrop-crew-v10';
+const FILES = ['./', './index.html', './crew.js?v=9', './crew.css?v=9', './crew-auth.js?v=4', './crew-join.js?v=2', './crew-prefs.js?v=1', './supabase-2.49.4.js', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

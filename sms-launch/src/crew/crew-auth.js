@@ -11,6 +11,8 @@
   const sb = window.supabase && window.supabase.createClient
     ? window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
     : null;
+  // For the alert settings (crew-prefs.js): the signed-in member's access token, or null.
+  window.crewSession = async () => { if (!sb) return null; const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; };
   const ERR = {
     bad_email: "That email doesn't look right.",
     slow_down: 'Too many codes for that email. Wait 15 minutes and try again.',
@@ -39,6 +41,7 @@
   function paint() {
     const p = me && me.profile;
     $('acct').classList.toggle('on', Boolean(p));
+    document.dispatchEvent(new CustomEvent('crew:member', { detail: Boolean(p) }));
     $('acct').setAttribute('aria-label', p ? 'Your crew account' : 'Sign in');
     const cardTitle = $('crewtitle'), cardText = $('crewtext'), cardBtn = $('crewbtn');
     if (cardTitle) {

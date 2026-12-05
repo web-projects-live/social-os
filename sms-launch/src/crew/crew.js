@@ -1,8 +1,7 @@
-// everydrop crew app: the public Florida show feed, install, and opt-in weekend alerts.
+// everydrop crew app: the public Florida show feed and install. Alerts: crew-prefs.js.
 // Shows come from the crew Edge Function, which only returns public listing fields.
 (() => {
   const API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew';
-  const VAPID = 'BMdsb9Hrjgv2WZ3uGubZtGBwKbxsYlhHaN1XwCsgTWxJ3Ke01Hq_bkZbyVsI1vqfapF1jPbqzXI882Y91Xiehv8';
   const PAGE = 60;
   const $ = (id) => document.getElementById(id);
   const store = {
@@ -220,7 +219,7 @@
   });
   $('more').addEventListener('click', () => { state.limit += PAGE; render(); });
 
-  if (!store.get('crew_card_x')) $('crewcard').hidden = false;
+  // crew-join.js decides whether the join card or the crew card shows.
   $('crewx').addEventListener('click', () => { $('crewcard').hidden = true; store.set('crew_card_x', '1'); });
 
   // ---------- install ----------
@@ -229,6 +228,10 @@
   let installEvt = null;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('install').hidden = false; });
   addEventListener('appinstalled', () => { $('install').hidden = true; });
+  window.crewInstall = {
+    ready: () => Boolean(installEvt),
+    prompt: async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('install').hidden = true; },
+  };
   $('install').addEventListener('click', async () => {
     if (!installEvt) return;
     installEvt.prompt();
@@ -238,84 +241,11 @@
   if (ios && !standalone && !store.get('crew_ios_tip')) $('iostip').hidden = false;
   $('iostip').addEventListener('click', () => { $('iostip').hidden = true; store.set('crew_ios_tip', '1'); });
 
-  // ---------- alerts ----------
-  let swReg = null;
-  const pushable = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
-  async function post(action, body) {
-    const r = await fetch(`${API}?action=${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) throw new Error(j.error || 'Something went wrong. Try again.');
-    return j;
-  }
-  const say = (t, bad) => { const m = $('amsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('bad', Boolean(bad)); };
-  const pickedRegions = () => [...document.querySelectorAll('#aregions input:checked')].map((i) => i.value);
-  const pickedGenres = () => [...document.querySelectorAll('#agenres input:checked')].map((i) => i.value);
-  async function currentSub() { return swReg ? swReg.pushManager.getSubscription() : null; }
-  async function syncAlertUI() {
-    const sub = await currentSub();
-    const on = Boolean(sub) && Notification.permission === 'granted';
-    $('aon').hidden = on; $('asave').hidden = !on; $('atest').hidden = !on; $('aoff').hidden = !on;
-    $('belldot').hidden = !on;
-    const saved = JSON.parse(store.get('crew_alert_regions') || 'null');
-    const pre = saved || [...state.regions];
-    for (const i of document.querySelectorAll('#aregions input')) i.checked = pre.includes(i.value);
-    const g = JSON.parse(store.get('crew_alert_genres') || '[]');
-    for (const i of document.querySelectorAll('#agenres input')) i.checked = g.includes(i.value);
-  }
-  $('bell').addEventListener('click', async () => {
-    say('');
-    if (!pushable) {
-      say(ios && !standalone ? 'On iPhone, add the app to your Home Screen first (Share, then Add to Home Screen), then open it from there to turn on alerts.' : "This browser can't do alerts. Try Chrome on Android, or the installed app on iPhone.", true);
-    } else if (Notification.permission === 'denied') {
-      say('Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.', true);
-    }
-    await syncAlertUI().catch(() => {});
-    $('alerts').showModal();
-  });
-  $('aon').addEventListener('click', async () => {
-    if (!pushable) return;
-    $('aon').disabled = true; say('');
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') throw new Error('Alerts need notification permission. You can allow it in your settings anytime.');
-      swReg = swReg || (await navigator.serviceWorker.ready);
-      const sub = (await swReg.pushManager.getSubscription()) || (await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) }));
-      const regions = pickedRegions(), genres = pickedGenres();
-      await post('subscribe', { subscription: sub.toJSON(), regions, genres });
-      store.set('crew_alert_regions', JSON.stringify(regions));
-      store.set('crew_alert_genres', JSON.stringify(genres));
-      say("You're set. Your first alert comes Thursday evening.");
-    } catch (e) { say(e.message, true); }
-    $('aon').disabled = false;
-    syncAlertUI();
-  });
-  $('asave').addEventListener('click', async () => {
-    try {
-      const sub = await currentSub(); if (!sub) return;
-      const regions = pickedRegions(), genres = pickedGenres();
-      await post('prefs', { endpoint: sub.endpoint, regions, genres });
-      store.set('crew_alert_regions', JSON.stringify(regions));
-      store.set('crew_alert_genres', JSON.stringify(genres));
-      say('Saved.');
-    } catch (e) { say(e.message, true); }
-  });
-  $('atest').addEventListener('click', async () => {
-    try { const sub = await currentSub(); if (sub) { await post('test', { endpoint: sub.endpoint }); say('Test sent. It should pop up in a few seconds.'); } }
-    catch (e) { say(e.message, true); }
-  });
-  $('aoff').addEventListener('click', async () => {
-    try {
-      const sub = await currentSub();
-      if (sub) { await post('unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
-      say('Alerts are off. Your alert details are deleted.');
-    } catch (e) { say(e.message, true); }
-    syncAlertUI();
-  });
+  // Alerts and their settings live in crew-prefs.js (the bell).
 
   // ---------- start ----------
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js', { scope: './' }).then((r) => { swReg = r; syncAlertUI().catch(() => {}); }).catch(() => {});
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'refresh') load(); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && etToday() !== state.today) load(); });
