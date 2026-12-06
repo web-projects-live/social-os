@@ -47,13 +47,14 @@ function cors(req: Request): Record<string, string> {
   };
 }
 
-const REGIONS = ["central_fl", "tampa_bay", "south_fl", "north_fl", "other_fl"];
+// road_trip: out-of-state shows John promotes (public.crew_promoted). Never in the Thursday roundups.
+const REGIONS = ["central_fl", "tampa_bay", "south_fl", "north_fl", "other_fl", "road_trip"];
 // Crew genre slugs (public.crew_genres). No genres picked, or "any", means every show.
 const GENRES = ["house", "techno", "bass", "trance", "dnb", "bigroom", "hiphop", "rock", "indiepop", "funk", "any"];
 // Show genres that fold into a crew genre (soul and R&B bands sit under Funk / soul).
 const GENRE_FOLD: Record<string, string> = { soul: "funk", rnb: "funk" };
 const REGION_NAME: Record<string, string> = {
-  central_fl: "Orlando", tampa_bay: "Tampa Bay", south_fl: "Miami", north_fl: "North FL", other_fl: "Florida",
+  central_fl: "Orlando", tampa_bay: "Tampa Bay", south_fl: "Miami", north_fl: "North FL", other_fl: "Florida", road_trip: "road trips",
 };
 // Browser push services only, so the table can't be used to make us call arbitrary URLs.
 const PUSH_HOSTS = [/\.googleapis\.com$/, /\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/];
@@ -74,8 +75,18 @@ type Show = {
   id: string; title: string; artists: string[]; venue: string | null; city: string | null; region: string | null;
   date: string; end: string | null; time: string | null; kind: string; onsale: string | null; presale: string | null;
   tickets: string | null; link: string | null; image: string | null; price: string | null; age: string | null; tags: string[];
-  genres: string[]; subs: string[];
+  genres: string[]; subs: string[]; promo?: boolean;
 };
+
+// Shows John is promoting (public.crew_promoted): always listed, whatever their sources, with "Learn more"
+// and "Get tickets" through his tracked everydroplive.com/go/<code> links. Scrapers never write this table.
+const GO = "https://everydroplive.com/go/";
+async function promoted(): Promise<Map<string, { info: string | null; tix: string | null }>> {
+  const { data, error } = await db.from("crew_promoted").select("drop_id, info_code, tickets_code").eq("active", true);
+  if (error) { console.error("crew_promoted", error.message); return new Map(); }
+  const code = (c: unknown) => (typeof c === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(c) ? GO + c : null);
+  return new Map((data ?? []).map((r) => [String(r.drop_id), { info: code(r.info_code), tix: code(r.tickets_code) }]));
+}
 
 // Subgenres (public.crew_subgenres): listing-site tags grouped under a crew genre. Cached per instance.
 type Sub_ = { slug: string; label: string; parent: string; tags: string[]; sort: number };
@@ -95,19 +106,30 @@ async function genreMeta() {
   }));
 }
 
+const DROP_COLS = "id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources";
 async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
-  const [cfg, subRows] = await Promise.all([config(), subgenres()]);
+  const [cfg, subRows, promo] = await Promise.all([config(), subgenres(), promoted()]);
   const byTag = new Map<string, Sub_[]>();
   for (const x of subRows) for (const t of x.tags) byTag.set(t, [...(byTag.get(t) ?? []), x]);
-  const { data, error } = await db.from("drops")
-    .select("id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources")
-    .or(`event_date.gte.${from},end_date.gte.${from}`)
-    .lte("event_date", to)
-    .containedBy("sources", cfg.public_sources)
-    .order("event_date").order("title")
-    .limit(limit);
-  if (error) throw new Error(error.message);
-  return (data ?? []).filter((d) => d.title && d.event_date).map((d) => {
+  const [pub, own] = await Promise.all([
+    db.from("drops").select(DROP_COLS)
+      .or(`event_date.gte.${from},end_date.gte.${from}`)
+      .lte("event_date", to)
+      .containedBy("sources", cfg.public_sources)
+      .order("event_date").order("title")
+      .limit(limit),
+    promo.size
+      ? db.from("drops").select(DROP_COLS).in("id", [...promo.keys()])
+        .or(`event_date.gte.${from},end_date.gte.${from}`).lte("event_date", to)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (pub.error) throw new Error(pub.error.message);
+  if (own.error) throw new Error(own.error.message);
+  const seen = new Set((pub.data ?? []).map((d) => String(d.id)));
+  const data = [...(pub.data ?? []), ...(own.data ?? []).filter((d) => !seen.has(String(d.id)))]
+    .sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)) || String(a.title).localeCompare(String(b.title)));
+  return data.filter((d) => d.title && d.event_date).map((d) => {
+    const p = promo.get(String(d.id));
     const matched = (d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []) as Sub_[];
     const genres = [...new Set([...(d.genres ?? []).map((g: string) => GENRE_FOLD[g] ?? g), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
     return {
@@ -118,10 +140,11 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     date: d.event_date, end: d.end_date && d.end_date !== d.event_date ? d.end_date : null,
     time: clip(d.start_label, 40), kind: ["show", "festival", "afters"].includes(d.kind) ? d.kind : "show",
     onsale: d.onsale_at, presale: d.presale_at,
-    tickets: https(d.ticket_url), link: https(d.event_url), image: https(d.image_url),
+    tickets: p?.tix ?? https(d.ticket_url), link: p?.info ?? https(d.event_url), image: https(d.image_url),
     price: clip(d.price_text, 40), age: clip(d.age, 10),
     tags: (d.tags ?? []).map((t: string) => clip(t, 30)).filter(Boolean).slice(0, 4) as string[],
     genres, subs: [...new Set(matched.map((x) => x.slug))],
+    ...(p ? { promo: true } : {}),
   };
   });
 }
@@ -208,7 +231,7 @@ async function weekly() {
   const today = todayET();
   const dow = new Date(today + "T12:00:00Z").getUTCDay(); // 4 = Thursday
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
-  const list = (await shows(fri, sun)).filter((s) => s.date >= fri);
+  const list = (await shows(fri, sun)).filter((s) => s.date >= fri && s.region !== "road_trip");
   const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, prefs_id").limit(MAX_SUBS);
   // Phones linked to preferences follow them; phones with no link keep their own areas and sounds.
   const { data: pfRows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["push"]).limit(MAX_SUBS);

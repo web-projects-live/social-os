@@ -342,7 +342,7 @@ async function weekendList() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
   // Leave out listings that only carry a placeholder name like "Artist 2".
-  const shows = ((j.shows ?? []) as DShow[]).filter((x) => x.date >= fri && x.date <= sun && !placeholder(x));
+  const shows = ((j.shows ?? []) as DShow[]).filter((x) => x.date >= fri && x.date <= sun && !placeholder(x) && x.region !== "road_trip"); // road trips stay app-only
   const rank = (s: DShow) => (s.kind === "festival" ? 0 : 1) + (s.artists.length ? 0 : 1);
   shows.sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
   return { fri, shows, deals: (j.deals ?? []) as DDeal[] };

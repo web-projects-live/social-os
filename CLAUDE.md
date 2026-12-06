@@ -35,6 +35,7 @@ Put both variables in `.env` (gitignored). Never print or commit the key.
 - **Schema changes go through new migration files**, never ad-hoc SQL against the live project. Reading via Supabase MCP is fine; writes are limited to the rows a command describes.
 - **Never invent event facts** (lineups, dates, venues, prices, promo codes, "sold out"). If a field is empty, leave it out of the copy.
 - **Promoter relationships are John's.** Draft pitches; never send them.
+- **Every event John promotes must be in the crew app** (his words, Dec 6). Add a `drops` row if the scrapers lack it, plus a `crew_promoted` row with `crew-<event>` / `crew-<event>-info` go links (see migration 047). Out-of-state shows use region `road_trip`.
 
 ## FL Raves voice (summary)
 

@@ -50,7 +50,7 @@
   // Areas, biggest first. Towns come from the shows themselves.
   const AREAS = [
     ['central_fl', 'Orlando area'], ['tampa_bay', 'Tampa Bay'], ['south_fl', 'Miami & South FL'],
-    ['north_fl', 'North FL & Panhandle'], ['other_fl', 'Elsewhere in FL'],
+    ['north_fl', 'North FL & Panhandle'], ['other_fl', 'Elsewhere in FL'], ['road_trip', 'Road trips'],
   ];
 
   // Rough town centers for "Near me" (miles from the person to the show's town). A town not listed here uses
@@ -178,8 +178,10 @@
       (meta ? `<p class="meta">${esc(meta)}</p>` : '') +
       ((s.tags || []).length ? `<p class="tags">${s.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : '') +
       `<div class="links">` +
-      (deal ? `<a class="btn btn-sm" href="${esc(safeUrl(deal.url))}" target="_blank" rel="noopener">Crew discount tickets</a>` : tix ? `<a class="btn btn-sm" href="${esc(tix)}" target="_blank" rel="noopener">Tickets</a>` : '') +
-      (info && info !== tix ? `<a class="btn btn-sm btn-ghost" href="${esc(info)}" target="_blank" rel="noopener">${esc(host(info))}</a>` : '') +
+      // Shows John promotes: "Learn more" first, then his ticket link (both tracked go links).
+      (s.promo && info ? `<a class="btn btn-sm btn-ghost" href="${esc(info)}" target="_blank" rel="noopener">Learn more</a>` : '') +
+      (deal ? `<a class="btn btn-sm" href="${esc(safeUrl(deal.url))}" target="_blank" rel="noopener">Crew discount tickets</a>` : tix ? `<a class="btn btn-sm" href="${esc(tix)}" target="_blank" rel="noopener">${s.promo ? 'Get tickets' : 'Tickets'}</a>` : '') +
+      (!s.promo && info && info !== tix ? `<a class="btn btn-sm btn-ghost" href="${esc(info)}" target="_blank" rel="noopener">${esc(host(info))}</a>` : '') +
       `</div></div></article>`;
   }
 
@@ -245,7 +247,7 @@
       : `<button data-r="near">${state.locating ? 'Finding you…' : 'Near me'}</button>`;
     $('regions').innerHTML = near + AREAS.map(([k, label]) => {
       const c = n((s) => s.region === k);
-      if (!c && !state.regions.has(k) && k === 'other_fl') return '';
+      if (!c && !state.regions.has(k) && (k === 'other_fl' || k === 'road_trip')) return '';
       return `<button data-r="${k}" class="${!state.near && state.regions.has(k) ? 'on' : ''}">${esc(label)} <i>${c}</i></button>`;
     }).join('');
     $('radius').innerHTML = state.near ? RADII.map((r) => `<button data-mi="${r}" class="${state.radius === r ? 'on' : ''}">${r ? r + ' mi' : 'Any'}</button>`).join('') : '';
