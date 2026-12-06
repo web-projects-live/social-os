@@ -49,7 +49,9 @@ function cors(req: Request): Record<string, string> {
 
 const REGIONS = ["central_fl", "tampa_bay", "south_fl", "north_fl", "other_fl"];
 // Crew genre slugs (public.crew_genres). No genres picked, or "any", means every show.
-const GENRES = ["house", "techno", "bass", "trance", "dnb", "bigroom", "hiphop", "rock", "indiepop", "any"];
+const GENRES = ["house", "techno", "bass", "trance", "dnb", "bigroom", "hiphop", "rock", "indiepop", "funk", "any"];
+// Show genres that fold into a crew genre (soul and R&B bands sit under Funk / soul).
+const GENRE_FOLD: Record<string, string> = { soul: "funk", rnb: "funk" };
 const REGION_NAME: Record<string, string> = {
   central_fl: "Orlando", tampa_bay: "Tampa Bay", south_fl: "Miami", north_fl: "North FL", other_fl: "Florida",
 };
@@ -107,7 +109,7 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
   if (error) throw new Error(error.message);
   return (data ?? []).filter((d) => d.title && d.event_date).map((d) => {
     const matched = (d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []) as Sub_[];
-    const genres = [...new Set([...(d.genres ?? []), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
+    const genres = [...new Set([...(d.genres ?? []).map((g: string) => GENRE_FOLD[g] ?? g), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
     return {
     id: String(d.id),
     title: clip(d.title, 140)!,
@@ -235,7 +237,7 @@ async function weekly() {
 
 // Quick join (crew_signups). Labels match the site's original join form.
 const JOIN_REGIONS = ["Orlando", "Tampa Bay", "Miami / South FL", "Jacksonville", "Daytona / Volusia", "Gainesville", "Anywhere I can travel", "Outside Florida"];
-const JOIN_GENRES = ["House", "Techno", "Dubstep / bass", "Trance", "Drum & bass", "Big room EDM", "Hip-hop", "Rock / metal", "Indie / pop", "Anything with a beat"];
+const JOIN_GENRES = ["House", "Techno", "Dubstep / bass", "Trance", "Drum & bass", "Big room EDM", "Hip-hop", "Rock / metal", "Indie / pop", "Funk / soul", "Anything with a beat"];
 const JOIN_WANTS = ["New shows near me", "Crew discounts and ticket deals", "Free and budget raves", "Crew meetups", "Afters", "Festival trips"];
 const JOIN_CONSENT = "email-consent-2026-12-05: I'm 18 or older. Email me everydrop show news, meetups and crew updates. Unsubscribe anytime.";
 const pick = (v: unknown, allowed: string[]) =>

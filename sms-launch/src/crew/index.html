@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="everydrop">
-<link rel="stylesheet" href="crew.css?v=9">
+<link rel="stylesheet" href="crew.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -31,15 +31,19 @@
   <div class="chips" id="when" role="tablist" aria-label="When">
     <button data-when="tonight">Tonight</button>
     <button data-when="weekend">This weekend</button>
+    <button data-when="nextweekend">Next weekend</button>
     <button data-when="week">Next 7 days</button>
+    <button data-when="month">This month</button>
     <button data-when="all">All</button>
+    <button data-when="dates">Pick dates</button>
   </div>
-  <div class="chips" id="regions" aria-label="Where">
-    <button data-r="central_fl">Orlando</button>
-    <button data-r="tampa_bay">Tampa Bay</button>
-    <button data-r="south_fl">Miami</button>
-    <button data-r="north_fl">North FL</button>
+  <div class="dates" id="dates" hidden>
+    <label>From <input type="date" id="dfrom"></label>
+    <label>To <input type="date" id="dto"></label>
   </div>
+  <div class="chips" id="regions" aria-label="Area"></div>
+  <div class="chips" id="radius" aria-label="Distance" hidden></div>
+  <div class="chips" id="towns" aria-label="Town" hidden></div>
   <div class="chips" id="genres" aria-label="Sounds"></div>
   <div class="chips" id="subs" aria-label="Subgenres" hidden></div>
 </div>
@@ -114,10 +118,10 @@
       </table>
       <fieldset id="pregions">
         <legend>Where (none = all of Florida)</legend>
-        <label><input type="checkbox" value="central_fl"> Orlando and Central FL</label>
+        <label><input type="checkbox" value="central_fl"> Orlando area</label>
         <label><input type="checkbox" value="tampa_bay"> Tampa Bay</label>
         <label><input type="checkbox" value="south_fl"> Miami and South FL</label>
-        <label><input type="checkbox" value="north_fl"> Jacksonville and North FL</label>
+        <label><input type="checkbox" value="north_fl"> North FL and Panhandle</label>
       </fieldset>
       <fieldset id="pgenres" class="grid2">
         <legend>Sounds (none = anything with a beat)</legend>
@@ -130,6 +134,7 @@
         <label><input type="checkbox" value="hiphop"> Hip-hop</label>
         <label><input type="checkbox" value="rock"> Rock / metal</label>
         <label><input type="checkbox" value="indiepop"> Indie / pop</label>
+        <label><input type="checkbox" value="funk"> Funk / soul</label>
       </fieldset>
       <fieldset id="pkinds">
         <legend>Show types in the roundup (none = all)</legend>
@@ -167,7 +172,7 @@
       <h2 id="pagetitle">Pick your crew name</h2>
       <p class="muted">This is the name the crew sees in chat. Your email stays private.</p>
       <label class="field">Crew name<input id="pname" type="text" maxlength="24" autocomplete="nickname" placeholder="e.g. BassFaceMia"></label>
-      <label class="field">Home area<select id="pregion"><option value="">Anywhere in Florida</option><option value="central_fl">Orlando and Central FL</option><option value="tampa_bay">Tampa Bay</option><option value="south_fl">Miami and South FL</option><option value="north_fl">Jacksonville and North FL</option></select></label>
+      <label class="field">Home area<select id="pregion"><option value="">Anywhere in Florida</option><option value="central_fl">Orlando area</option><option value="tampa_bay">Tampa Bay</option><option value="south_fl">Miami and South FL</option><option value="north_fl">North FL and Panhandle</option></select></label>
       <label class="check"><input id="page" type="checkbox"> I'm 18 or older</label>
       <label class="check"><input id="pnews" type="checkbox"> Email me crew news (a welcome email and occasional updates). Unsubscribe anytime.</label>
       <div class="row"><button type="button" id="psave" class="btn">Save</button></div>
@@ -194,7 +199,7 @@
     <div id="wprofile" class="wstep">
       <h3>Tell us what you're into (optional)</h3>
       <p class="muted">It helps us send only what fits you. Skip anything you want.</p>
-      <fieldset id="wgenres" class="pick"><legend>Sounds</legend><label><input type="checkbox" value="House"> House</label><label><input type="checkbox" value="Techno"> Techno</label><label><input type="checkbox" value="Dubstep / bass"> Dubstep / bass</label><label><input type="checkbox" value="Trance"> Trance</label><label><input type="checkbox" value="Drum &amp; bass"> Drum &amp; bass</label><label><input type="checkbox" value="Big room EDM"> Big room EDM</label><label><input type="checkbox" value="Hip-hop"> Hip-hop</label><label><input type="checkbox" value="Rock / metal"> Rock / metal</label><label><input type="checkbox" value="Indie / pop"> Indie / pop</label><label><input type="checkbox" value="Anything with a beat"> Anything with a beat</label></fieldset>
+      <fieldset id="wgenres" class="pick"><legend>Sounds</legend><label><input type="checkbox" value="House"> House</label><label><input type="checkbox" value="Techno"> Techno</label><label><input type="checkbox" value="Dubstep / bass"> Dubstep / bass</label><label><input type="checkbox" value="Trance"> Trance</label><label><input type="checkbox" value="Drum &amp; bass"> Drum &amp; bass</label><label><input type="checkbox" value="Big room EDM"> Big room EDM</label><label><input type="checkbox" value="Hip-hop"> Hip-hop</label><label><input type="checkbox" value="Rock / metal"> Rock / metal</label><label><input type="checkbox" value="Indie / pop"> Indie / pop</label><label><input type="checkbox" value="Funk / soul"> Funk / soul</label><label><input type="checkbox" value="Anything with a beat"> Anything with a beat</label></fieldset>
       <fieldset id="wregions" class="pick"><legend>Where you go</legend><label><input type="checkbox" value="Orlando"> Orlando</label><label><input type="checkbox" value="Tampa Bay"> Tampa Bay</label><label><input type="checkbox" value="Miami / South FL"> Miami / South FL</label><label><input type="checkbox" value="Jacksonville"> Jacksonville</label><label><input type="checkbox" value="Daytona / Volusia"> Daytona / Volusia</label><label><input type="checkbox" value="Gainesville"> Gainesville</label><label><input type="checkbox" value="Anywhere I can travel"> Anywhere I can travel</label><label><input type="checkbox" value="Outside Florida"> Outside Florida</label></fieldset>
       <fieldset id="wwants" class="pick"><legend>What you want to hear about</legend><label><input type="checkbox" value="New shows near me"> New shows near me</label><label><input type="checkbox" value="Crew discounts and ticket deals"> Crew discounts and ticket deals</label><label><input type="checkbox" value="Free and budget raves"> Free and budget raves</label><label><input type="checkbox" value="Crew meetups"> Crew meetups</label><label><input type="checkbox" value="Afters"> Afters</label><label><input type="checkbox" value="Festival trips"> Festival trips</label></fieldset>
       <label class="field">Name <span class="muted small">(optional)</span><input id="wname" type="text" maxlength="80" autocomplete="given-name"></label>
@@ -208,7 +213,7 @@
   </form>
 </dialog>
 
-<script src="crew.js?v=9"></script>
+<script src="crew.js?v=11"></script>
 <script src="supabase-2.49.4.js"></script>
 <script src="crew-auth.js?v=4"></script>
 <script src="crew-join.js?v=2"></script>

@@ -21,6 +21,13 @@ button{font:inherit}
 #regions button.on{background:rgba(59,232,255,.16);color:var(--cyan);border-color:var(--cyan);font-weight:600}
 #genres button.on{background:rgba(240,66,214,.16);color:#ff8bec;border-color:var(--pink);font-weight:600}
 #subs button{padding:5px 12px;font-size:.84rem}
+#towns button,#radius button{padding:5px 12px;font-size:.84rem}
+#towns button.on,#radius button.on{background:rgba(59,232,255,.16);color:var(--cyan);border-color:var(--cyan);font-weight:600}
+.chips button i{font-style:normal;opacity:.6;margin-left:2px}
+.dates{display:flex;gap:10px;max-width:720px;width:100%;margin:0 auto;flex-wrap:wrap}
+.dates label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.88rem}
+.dates input{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:inherit;padding:6px 8px;font:inherit;color-scheme:dark}
+#status .linkbtn{margin-left:8px}
 #subs button i{font-style:normal;opacity:.6;margin-left:2px}
 #subs button.on{background:rgba(122,162,255,.18);color:var(--blue);border-color:var(--blue);font-weight:600}
 main{max-width:720px;margin:0 auto;padding:14px 16px 40px}

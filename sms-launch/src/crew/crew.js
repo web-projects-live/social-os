@@ -7,24 +7,82 @@
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (_) {} },
   };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return 'tickets'; } };
 
+  // Filters come from the link first (so a shared link opens the same view), then from this phone.
+  //   ?when=tonight|weekend|nextweekend|week|month|all   ?from=YYYY-MM-DD&to=YYYY-MM-DD   ?area=central_fl,tampa_bay
+  //   ?town=Orlando,Sanford   ?genre=house,bass
   const params = new URLSearchParams(location.search);
+  const listParam = (k) => (params.get(k) || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  const saved = (k) => { try { return JSON.parse(store.get(k) || '[]'); } catch (_) { return []; } };
+  const linked = ['when', 'from', 'area', 'town', 'genre'].some((k) => params.has(k));
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
   const state = {
-    when: params.get('when') || store.get('crew_when') || 'week',
-    regions: new Set(JSON.parse(store.get('crew_regions') || '[]')),
-    genres: new Set(JSON.parse(store.get('crew_genres') || '[]')),
-    subs: new Set(JSON.parse(store.get('crew_subs') || '[]')),
+    when: params.get('when') || (isDay(params.get('from')) ? 'dates' : '') || store.get('crew_when') || 'month',
+    from: isDay(params.get('from')) ? params.get('from') : '',
+    to: isDay(params.get('to')) ? params.get('to') : '',
+    // First visit: Orlando area until "Near me" has a location.
+    regions: new Set(linked ? listParam('area') : store.get('crew_regions') === null ? ['central_fl'] : saved('crew_regions')),
+    towns: new Set(linked ? listParam('town') : saved('crew_towns')),
+    genres: new Set(linked ? listParam('genre') : saved('crew_genres')),
+    subs: new Set(linked ? listParam('sub') : saved('crew_subs')),
     meta: [],
     deals: [],
     shows: [],
     today: '',
     limit: PAGE,
+    near: null, // {lat, lng} rounded to about 1 km; kept on this phone only, never sent anywhere
+    radius: 50,
   };
-  if (!['tonight', 'weekend', 'week', 'all'].includes(state.when)) state.when = 'week';
+  if (!['tonight', 'weekend', 'nextweekend', 'week', 'month', 'all', 'dates'].includes(state.when)) state.when = 'month';
+  if (state.when === 'dates' && !state.from) state.when = 'month';
+  try {
+    const n = JSON.parse(store.get('crew_near') || 'null');
+    if (!linked && n && Number.isFinite(n.lat) && Number.isFinite(n.lng)) { state.near = { lat: n.lat, lng: n.lng }; state.radius = [25, 50, 100].includes(n.r) ? n.r : 50; }
+  } catch (_) {}
+  if (state.to && state.to < state.from) state.to = state.from;
+
+  // Areas, biggest first. Towns come from the shows themselves.
+  const AREAS = [
+    ['central_fl', 'Orlando area'], ['tampa_bay', 'Tampa Bay'], ['south_fl', 'Miami & South FL'],
+    ['north_fl', 'North FL & Panhandle'], ['other_fl', 'Elsewhere in FL'],
+  ];
+
+  // Rough town centers for "Near me" (miles from the person to the show's town). A town not listed here uses
+  // its area's center. Keep in step with public.drop_places.
+  const TOWN_AT = {
+    'Orlando': [28.538, -81.379], 'Winter Park': [28.600, -81.339], 'Sanford': [28.800, -81.273], 'Kissimmee': [28.292, -81.408],
+    'Lake Buena Vista': [28.393, -81.539], 'Altamonte Springs': [28.661, -81.366], 'Oviedo': [28.670, -81.208],
+    'Winter Garden': [28.565, -81.586], 'Winter Springs': [28.699, -81.308], 'Longwood': [28.703, -81.338], 'Lake Mary': [28.759, -81.318],
+    'Apopka': [28.676, -81.512], 'Daytona Beach': [29.211, -81.023], 'Ormond Beach': [29.286, -81.056], 'New Smyrna Beach': [29.026, -80.927],
+    'DeLand': [29.028, -81.303], 'Deltona': [28.900, -81.264], 'Melbourne': [28.084, -80.608], 'Cocoa': [28.386, -80.742],
+    'Cocoa Beach': [28.320, -80.608], 'Rockledge': [28.351, -80.725], 'Titusville': [28.612, -80.808], 'Palm Bay': [28.034, -80.589],
+    'Ocala': [29.187, -82.140], 'Lakeland': [28.040, -81.950],
+    'Tampa': [27.951, -82.457], 'Tampa Bay': [27.951, -82.457], 'St. Petersburg': [27.768, -82.640], 'St. Pete Beach': [27.725, -82.741],
+    'Clearwater': [27.966, -82.800], 'Largo': [27.910, -82.787], 'Dunedin': [28.020, -82.772], 'Brandon': [27.938, -82.286],
+    'Sarasota': [27.336, -82.531], 'Bradenton': [27.499, -82.575],
+    'Miami': [25.762, -80.192], 'Miami Beach': [25.790, -80.130], 'North Miami': [25.890, -80.187], 'Doral': [25.819, -80.355],
+    'Hialeah': [25.858, -80.278], 'Coral Gables': [25.721, -80.268], 'Homestead': [25.468, -80.477], 'Key West': [24.555, -81.780],
+    'Fort Lauderdale': [26.122, -80.137], 'Hollywood': [26.011, -80.149], 'Wilton Manors': [26.160, -80.139], 'Oakland Park': [26.172, -80.132],
+    'Pompano Beach': [26.238, -80.125], 'Dania Beach': [26.052, -80.144], 'Sunrise': [26.157, -80.286], 'Boca Raton': [26.368, -80.128],
+    'Delray Beach': [26.461, -80.073], 'West Palm Beach': [26.715, -80.053], 'Lake Worth Beach': [26.616, -80.057], 'Jupiter': [26.934, -80.094],
+    'Fort Myers': [26.640, -81.872], 'Naples': [26.142, -81.795],
+    'Jacksonville': [30.332, -81.656], 'Jacksonville Beach': [30.288, -81.393], 'St. Augustine': [29.901, -81.313],
+    'Gainesville': [29.652, -82.325], 'Tallahassee': [30.438, -84.281], 'Pensacola': [30.421, -87.217], 'Panama City': [30.159, -85.660],
+    'Panama City Beach': [30.177, -85.806], 'Destin': [30.394, -86.496],
+  };
+  const AREA_AT = { central_fl: [28.538, -81.379], tampa_bay: [27.951, -82.457], south_fl: [25.762, -80.192], north_fl: [30.332, -81.656] };
+  function miles(s) {
+    const at = (s.city && TOWN_AT[s.city]) || AREA_AT[s.region];
+    if (!at || !state.near) return Infinity;
+    const r = Math.PI / 180, dLat = (at[0] - state.near.lat) * r, dLng = (at[1] - state.near.lng) * r;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(state.near.lat * r) * Math.cos(at[0] * r) * Math.sin(dLng / 2) ** 2;
+    return 3959 * 2 * Math.asin(Math.sqrt(a));
+  }
 
   // ---------- dates (Florida time) ----------
   const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
@@ -39,27 +97,37 @@
     const t = state.today;
     if (state.when === 'tonight') return [t, t];
     if (state.when === 'week') return [t, addDays(t, 6)];
+    if (state.when === 'month') { const [y, m] = t.split('-').map(Number); return [t, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)]; }
+    if (state.when === 'dates') return [state.from < t ? t : state.from, state.to || state.from];
+    const dow = new Date(t + 'T12:00:00Z').getUTCDay();
     if (state.when === 'weekend') {
-      const dow = new Date(t + 'T12:00:00Z').getUTCDay();
       if (dow === 0) return [t, t];
       if (dow === 6) return [t, addDays(t, 1)];
       const fri = addDays(t, 5 - dow);
+      return [fri, addDays(fri, 2)];
+    }
+    if (state.when === 'nextweekend') {
+      const fri = addDays(addDays(t, dow === 0 ? -2 : 5 - dow), 7);
       return [fri, addDays(fri, 2)];
     }
     return [t, '9999-12-31'];
   }
 
   // ---------- filtering and rendering ----------
-  // Shows in the picked dates and cities, before the sound filter.
-  function inRange() {
+  // Shows in the picked dates; then in the picked areas and towns; then the sound filter.
+  function inDates() {
     const [from, to] = range();
-    return state.shows.filter((s) => {
-      const end = s.end || s.date;
-      if (end < from || s.date > to) return false;
-      if (state.regions.size && !state.regions.has(s.region)) return false;
-      return true;
-    });
+    return state.shows.filter((s) => !((s.end || s.date) < from || s.date > to));
   }
+  const areaMatch = (s) => (state.near ? miles(s) <= state.radius : !state.regions.size || state.regions.has(s.region));
+  // Towns narrow only the areas they belong to: picking Sanford keeps Tampa Bay whole if Tampa Bay is also on.
+  function townMatch(s) {
+    if (!state.towns.size || state.near) return true;
+    const picked = state.shows.filter((x) => x.city && state.towns.has(x.city)).map((x) => x.region);
+    if (!picked.includes(s.region)) return true;
+    return Boolean(s.city && state.towns.has(s.city));
+  }
+  const inRange = () => inDates().filter((s) => areaMatch(s) && townMatch(s));
   const subParent = (slug) => { for (const g of state.meta) if (g.subs.some((x) => x.slug === slug)) return g.slug; return ''; };
   // A show matches a picked genre if it carries it and, when subgenres of that genre are picked, one of them.
   function soundMatch(s) {
@@ -116,9 +184,13 @@
 
   function render() {
     for (const b of document.querySelectorAll('#when button')) b.classList.toggle('on', b.dataset.when === state.when);
-    for (const b of document.querySelectorAll('#regions button')) b.classList.toggle('on', state.regions.has(b.dataset.r));
+    $('dates').hidden = state.when !== 'dates';
+    $('dfrom').min = state.today; $('dto').min = state.from || state.today;
+    if (state.when === 'dates') { $('dfrom').value = state.from; $('dto').value = state.to || state.from; }
+    saveLink();
     renderDeals();
     if (!state.shows.length) return;
+    renderPlaces();
     renderSounds();
     const list = filtered();
     const [from] = range();
@@ -133,15 +205,64 @@
     $('list').innerHTML = html;
     $('more').hidden = list.length <= state.limit;
     const n = list.length;
-    $('status').textContent = n ? `${n} show${n === 1 ? '' : 's'}` : nothingText();
+    const filters = state.near || state.regions.size || state.towns.size || state.genres.size;
+    $('status').innerHTML = esc(n ? `${n} show${n === 1 ? '' : 's'}${summary()}` : nothingText()) +
+      (filters ? ' <button type="button" id="clear" class="linkbtn">Clear filters</button>' : '');
     $('status').classList.toggle('empty', !n);
+  }
+  // "· Dec 19 to Dec 20 · Orlando area" for picked dates and places.
+  function summary() {
+    const bits = [];
+    if (state.when === 'dates') { const [f, t] = range(); bits.push(f === t ? shortDate(f) : `${shortDate(f)} to ${shortDate(t)}`); }
+    const towns = [...state.towns], areas = AREAS.filter(([k]) => state.regions.has(k)).map(([, l]) => l);
+    if (state.near) bits.push(`near you (${state.radius} mi)`);
+    else if (towns.length && towns.length <= 2 && areas.length <= 1) bits.push(towns.join(' and '));
+    else if (areas.length === 1) bits.push(areas[0]);
+    return bits.length ? ' · ' + bits.join(' · ') : '';
+  }
+  // Area chips (with show counts for these dates), then town chips for the picked areas.
+  function renderPlaces() {
+    const base = inDates();
+    const n = (fn) => base.filter(fn).length;
+    const near = state.near ? `<button data-r="near" class="on">Near me <i>${n(areaMatch)}</i></button>`
+      : `<button data-r="near">${state.locating ? 'Finding you…' : 'Near me'}</button>`;
+    $('regions').innerHTML = near + AREAS.map(([k, label]) => {
+      const c = n((s) => s.region === k);
+      if (!c && !state.regions.has(k) && k === 'other_fl') return '';
+      return `<button data-r="${k}" class="${!state.near && state.regions.has(k) ? 'on' : ''}">${esc(label)} <i>${c}</i></button>`;
+    }).join('');
+    $('radius').innerHTML = state.near ? [25, 50, 100].map((r) => `<button data-mi="${r}" class="${state.radius === r ? 'on' : ''}">${r} mi</button>`).join('') : '';
+    $('radius').hidden = !state.near;
+    if (state.near) { $('towns').innerHTML = ''; $('towns').hidden = true; return; }
+    const towns = new Map();
+    for (const s of base) if (s.city && state.regions.has(s.region)) towns.set(s.city, (towns.get(s.city) || 0) + 1);
+    for (const t of state.towns) if (!towns.has(t)) towns.set(t, 0);
+    const order = [...towns].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    $('towns').innerHTML = order.length > 1 || state.towns.size
+      ? order.map(([t, c]) => `<button data-t="${esc(t)}" class="${state.towns.has(t) ? 'on' : ''}">${esc(t)} <i>${c}</i></button>`).join('') : '';
+    $('towns').hidden = !$('towns').innerHTML;
+  }
+  // Keep the address bar in step with the filters, so the link can be shared or saved.
+  function saveLink() {
+    const q = new URLSearchParams();
+    if (state.when !== 'month') q.set('when', state.when);
+    if (state.when === 'dates') { q.set('from', state.from); if (state.to && state.to !== state.from) q.set('to', state.to); q.delete('when'); }
+    if (!state.near && state.regions.size) q.set('area', [...state.regions].join(','));
+    if (!state.near && state.towns.size) q.set('town', [...state.towns].join(','));
+    if (state.genres.size) q.set('genre', [...state.genres].join(','));
+    if (state.subs.size) q.set('sub', [...state.subs].join(','));
+    const url = location.pathname + (q.toString() ? '?' + q.toString().replace(/%2C/g, ',') : '') + location.hash;
+    try { history.replaceState(null, '', url); } catch (_) {}
   }
   // Genre chips, then subgenre chips for the picked genres (only ones with shows in these dates and cities).
   function renderSounds() {
     const base = inRange();
     const count = (fn) => base.filter(fn).length;
     const gs = state.meta.filter((g) => state.genres.has(g.slug) || state.shows.some((s) => (s.genres || []).includes(g.slug)));
-    $('genres').innerHTML = gs.map((g) => `<button data-g="${esc(g.slug)}" class="${state.genres.has(g.slug) ? 'on' : ''}">${esc(g.label)}</button>`).join('');
+    $('genres').innerHTML = gs.map((g) => {
+      const c = count((s) => (s.genres || []).includes(g.slug));
+      return `<button data-g="${esc(g.slug)}" class="${state.genres.has(g.slug) ? 'on' : ''}">${esc(g.label)} <i>${c}</i></button>`;
+    }).join('');
     let subs = '';
     for (const g of state.meta) {
       if (!state.genres.has(g.slug)) continue;
@@ -155,7 +276,7 @@
   }
   function nothingText() {
     if (state.genres.size) return 'Nothing in those sounds for these dates. Try another sound or widen the dates.';
-    if (state.regions.size) return 'Nothing listed here yet for those dates. Try All or another city.';
+    if (state.regions.size || state.towns.size) return 'Nothing listed here yet for those dates. Try other dates or another area.';
     return 'Nothing listed for those dates yet.';
   }
 
@@ -195,13 +316,74 @@
   });
   $('when').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    state.when = b.dataset.when; state.limit = PAGE; store.set('crew_when', state.when); render(); scrollTo(0, 0);
+    state.when = b.dataset.when; state.limit = PAGE;
+    if (state.when === 'dates') {
+      if (!state.from) { state.from = state.today; state.to = addDays(state.today, 1); }
+      render();
+      try { $('dfrom').showPicker(); } catch (_) { $('dfrom').focus(); }
+      return;
+    }
+    store.set('crew_when', state.when); render(); scrollTo(0, 0);
   });
+  const pickDates = () => {
+    const f = $('dfrom').value, t = $('dto').value;
+    if (!isDay(f)) return;
+    state.from = f; state.to = isDay(t) && t >= f ? t : f; state.limit = PAGE; render();
+  };
+  $('dfrom').addEventListener('change', () => { if (!$('dto').value || $('dto').value < $('dfrom').value) $('dto').value = $('dfrom').value; pickDates(); });
+  $('dto').addEventListener('change', pickDates);
+  const savePlaces = () => { store.set('crew_regions', JSON.stringify([...state.regions])); store.set('crew_towns', JSON.stringify([...state.towns])); };
+  // "Near me": the browser asks for location only when this chip is tapped. The spot is rounded to about 1 km
+  // and kept on this phone; it never goes into the link or to our server.
+  const saveNear = () => (state.near ? store.set('crew_near', JSON.stringify({ ...state.near, r: state.radius })) : store.del('crew_near'));
+  const round = (x) => Math.round(x * 100) / 100;
+  function locate(quiet) {
+    if (!navigator.geolocation) { if (!quiet) note('Location isn’t available on this browser. Pick an area instead.'); return; }
+    state.locating = true; renderPlaces();
+    navigator.geolocation.getCurrentPosition((p) => {
+      state.locating = false;
+      state.near = { lat: round(p.coords.latitude), lng: round(p.coords.longitude) };
+      state.regions.clear(); state.towns.clear();
+      state.limit = PAGE; saveNear(); savePlaces(); render();
+    }, () => {
+      state.locating = false; renderPlaces();
+      if (!quiet) note('Couldn’t get your location, so you’re still seeing the area you picked.');
+    }, { maximumAge: 600000, timeout: 15000 });
+  }
+  function note(t) { $('status').textContent = t; }
+  $('radius').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.radius = Number(b.dataset.mi) || 50; state.limit = PAGE; saveNear(); render();
+  });
+  // Someone who already allowed location and never picked a place gets "near me" without being asked again.
+  if (!linked && !state.near && store.get('crew_regions') === null && navigator.permissions && navigator.geolocation) {
+    navigator.permissions.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') locate(true); }).catch(() => {});
+  }
   $('regions').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const r = b.dataset.r;
-    state.regions.has(r) ? state.regions.delete(r) : state.regions.add(r);
-    state.limit = PAGE; store.set('crew_regions', JSON.stringify([...state.regions])); render();
+    if (r === 'near') {
+      if (state.near) { state.near = null; state.regions.clear(); state.towns.clear(); saveNear(); state.limit = PAGE; savePlaces(); render(); }
+      else if (!state.locating) locate(false);
+      return;
+    }
+    if (state.near) { state.near = null; saveNear(); state.regions.clear(); state.towns.clear(); }
+    if (state.regions.has(r)) {
+      state.regions.delete(r);
+      for (const s of state.shows) if (s.region === r && s.city) state.towns.delete(s.city);
+    } else state.regions.add(r);
+    state.limit = PAGE; savePlaces(); render();
+  });
+  $('towns').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const t = b.dataset.t;
+    state.towns.has(t) ? state.towns.delete(t) : state.towns.add(t);
+    state.limit = PAGE; savePlaces(); render();
+  });
+  $('status').addEventListener('click', (e) => {
+    if (!e.target.closest('#clear')) return;
+    state.regions.clear(); state.towns.clear(); state.genres.clear(); state.subs.clear(); state.near = null;
+    state.limit = PAGE; saveNear(); savePlaces(); saveSounds(); render();
   });
   const saveSounds = () => { store.set('crew_genres', JSON.stringify([...state.genres])); store.set('crew_subs', JSON.stringify([...state.subs])); };
   $('genres').addEventListener('click', (e) => {
