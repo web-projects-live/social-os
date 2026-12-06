@@ -630,6 +630,8 @@ async function srcOrpheum(): Promise<Item[]> {
 // one page at a time, every 6 hours. Every show there is listed, not only dance music: the crew app
 // sorts by genre.
 const REH = "https://www.rutheckerdhall.com";
+// Why a show page was skipped, returned by ?mode=preview (never stored).
+const PREVIEW_NOTES: unknown[] = [];
 const BAYCARE_NAME = "The BayCare Sound";
 function ampm(h: string, mm: string | undefined, ap: string): string {
   return `${+h}${mm && mm !== "00" ? ":" + mm : ""}${ap.toLowerCase()}`;
@@ -660,7 +662,7 @@ async function srcBaycareSound(): Promise<Item[]> {
     const og = (p: string) => decode(html.match(new RegExp(`<meta[^>]+property=["']og:${p}["'][^>]+content=["']([^"']+)`, "i"))?.[1]
       ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:${p}["']`, "i"))?.[1] ?? "").trim();
     const title = (h1 ? strip(h1[1]) : og("title").replace(/\s*[|–-]\s*Ruth Eckerd Hall.*$/i, "")).trim();
-    if (!title) continue;
+    if (!title) { PREVIEW_NOTES.push({ sl, why: "no title" }); continue; }
     // Read the event's own part of the page: from its title to the end (the menu comes before).
     const all = strip(body).replace(/\s+([,.])/g, "$1");
     const at = Math.max(0, all.indexOf(title));
@@ -668,9 +670,9 @@ async function srcBaycareSound(): Promise<Item[]> {
     // The venue page can also link the hall's other rooms (e.g. in a footer list): keep only shows
     // this page says are at The BayCare Sound.
     const venueLbl = text.match(/\b(The BayCare Sound|Ruth Eckerd Hall|Nancy (?:&|and) David Bilheimer Capitol Theatre|Murray Theatre(?: at Ruth Eckerd Hall)?|Capitol Theatre)\b/i);
-    if (venueLbl && !/baycare/i.test(venueLbl[1])) continue;
+    if (venueLbl && !/baycare/i.test(venueLbl[1])) { PREVIEW_NOTES.push({ sl, why: `venue ${venueLbl[1]}` }); continue; }
     const dm = text.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})(?:\\s*[-–]\\s*(?:${MON}\\s+)?(\\d{1,2}))?,?\\s+(\\d{4})\\b`, "i"));
-    if (!dm) continue;
+    if (!dm) { PREVIEW_NOTES.push({ sl, why: "no date", title, at, text: text.slice(0, 700) }); continue; }
     const mo = MONTHS[dm[1].toLowerCase().slice(0, 3)];
     const date = ymd(+dm[5], mo, +dm[2]);
     let end: string | null = null;
@@ -1418,8 +1420,8 @@ Deno.serve(async (req) => {
       if (!cfg?.token || req.headers.get("x-everydrop-token") !== cfg.token) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
       const src = SOURCES[url.searchParams.get("source") ?? ""];
       if (!src || src.needsKey || src.gapsOnly || src.igOnly || src.sgOnly) return Response.json({ ok: false, error: "unknown source" }, { status: 400 });
-      const items = await src.run({});
-      return Response.json({ ok: true, mode, count: items.length, items });
+      const items = await src.run({}).catch((e) => { PREVIEW_NOTES.push({ error: String((e as Error).message ?? e) }); return [] as Item[]; });
+      return Response.json({ ok: true, mode, count: items.length, items, notes: PREVIEW_NOTES.slice(0, 20) });
     }
     if (mode === "ocr_queue" || mode === "ocr_result") {
       if (!(await igTokenOk(req.headers.get("x-ig-token")))) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
