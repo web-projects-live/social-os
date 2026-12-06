@@ -346,7 +346,7 @@
 
   // ---------- Radiate (group chats MacroDroid caught, last 48 hours) ----------
   const RAD = API.replace(/everydrop-app$/, 'radiate');
-  let rdChats = [], rdOpen = null, rdHook = false, rdDms = [], rdWho = [];
+  let rdChats = [], rdOpen = null, rdHook = false, rdDms = [], rdWho = [], rdPosts = [], rdCopied = new Set();
   async function rapi(action, method = 'GET', body) {
     const r = await fetch(`${RAD}?action=${action}`, {
       method,
@@ -374,23 +374,48 @@
     });
   }
   const WHO_TAG = { solo: 'solo', new: 'new here', going: "who's going", hosting: 'hosting', afters: 'afters', buying: 'needs a ticket', selling: 'selling tix' };
+  const copyBtn = (b, text, after) => async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (after) after(); } catch (_) { b.textContent = 'Copy failed'; }
+  };
   function renderWho() {
-    $('rdwhowrap').hidden = !rdWho.length || Boolean(rdOpen);
-    $('rdwho').innerHTML = rdWho.map((w) => `<div class="fu" id="who${w.id}"><span class="tag${w.kind === 'selling' || w.kind === 'buying' ? '' : ' need'}">${esc(WHO_TAG[w.kind] || w.kind)}</span>` +
+    $('rdwhowrap').hidden = (!rdWho.length && !rdPosts.length) || Boolean(rdOpen);
+    const byId = new Map(rdWho.map((w) => [w.id, w]));
+    // One post per chat first: it covers everyone open there, so nothing gets said twice in a group.
+    const posts = rdPosts.map((p) => {
+      const names = (p.who_ids || []).map((id) => byId.get(id)).filter(Boolean).map((w) => w.sender);
+      return `<div class="fu" id="post${p.id}"><span class="tag ok">one post</span><b>${esc(p.chat_name)}</b> <span class="muted small">covers ${esc(names.join(', '))}</span>` +
+        `<div class="plain">${esc(p.text)}</div>` +
+        `<div class="row"><button class="btn btn-ghost btn-sm" data-pcp="${p.id}">Copy post</button><button class="btn btn-ghost btn-sm" data-pdone="${p.id}">Posted</button><button class="btn btn-ghost btn-sm" data-pskip="${p.id}">Skip</button></div></div>`;
+    }).join('');
+    const people = rdWho.map((w) => `<div class="fu" id="who${w.id}"><span class="tag${w.kind === 'selling' || w.kind === 'buying' ? '' : ' need'}">${esc(WHO_TAG[w.kind] || w.kind)}</span>` +
       `<b>${esc(w.sender)}</b>${w.handle ? ` <span class="muted small">likely @${esc(w.handle)}</span>` : ''} <span class="muted small">in ${esc(w.chat_name)} · ${esc(ago(w.created_at))}</span>` +
       `<div class="muted small">${esc(w.why)}: \u201c${esc(w.snippet)}\u201d</div>` +
       `<div class="plain">${esc(w.opener)}</div>` +
       `<div class="row"><button class="btn btn-ghost btn-sm" data-wcp="${w.id}">Copy opener</button><button class="btn btn-ghost btn-sm" data-wdone="${w.id}">Done</button><button class="btn btn-ghost btn-sm" data-wskip="${w.id}">Skip</button></div></div>`).join('');
-    $('rdwho').querySelectorAll('[data-wcp]').forEach((b) => b.onclick = async () => {
-      const w = rdWho.find((x) => x.id === +b.dataset.wcp); if (!w) return;
-      try { await navigator.clipboard.writeText(w.opener); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; }
-    });
+    $('rdwho').innerHTML = posts + people;
+    $('rdwho').querySelectorAll('[data-pcp]').forEach((b) => { const p = rdPosts.find((x) => x.id === +b.dataset.pcp); if (p) b.onclick = copyBtn(b, p.text); });
+    $('rdwho').querySelectorAll('[data-wcp]').forEach((b) => { const w = rdWho.find((x) => x.id === +b.dataset.wcp); if (w) b.onclick = copyBtn(b, w.opener, () => rdCopied.add(w.id)); });
+    const fail = (el, e) => { if (el) el.querySelector('.row').insertAdjacentHTML('afterend', `<div class="muted small">Couldn't save: ${esc(e.message)}</div>`); };
     const mark = (id, status) => async () => {
-      try { await rapi('who_set', 'POST', { id, status }); rdWho = rdWho.filter((x) => x.id !== id); renderWho(); }
-      catch (e) { const el = $('who' + id); if (el) el.querySelector('.row').insertAdjacentHTML('afterend', `<div class="muted small">Couldn't save: ${esc(e.message)}</div>`); }
+      const w = rdWho.find((x) => x.id === id);
+      // What he copied is kept so the next openers in that chat don't reuse his words.
+      const text = status === 'done' && w && rdCopied.has(id) ? w.opener : undefined;
+      try { await rapi('who_set', 'POST', { id, status, text }); rdWho = rdWho.filter((x) => x.id !== id); renderWho(); }
+      catch (e) { fail($('who' + id), e); }
+    };
+    const markPost = (id, status) => async () => {
+      const p = rdPosts.find((x) => x.id === id);
+      try {
+        await rapi('post_set', 'POST', { id, status });
+        rdPosts = rdPosts.filter((x) => x.id !== id);
+        if (status === 'used' && p) { const gone = new Set(p.who_ids || []); rdWho = rdWho.filter((x) => !gone.has(x.id)); }
+        renderWho();
+      } catch (e) { fail($('post' + id), e); }
     };
     $('rdwho').querySelectorAll('[data-wdone]').forEach((b) => b.onclick = mark(+b.dataset.wdone, 'done'));
     $('rdwho').querySelectorAll('[data-wskip]').forEach((b) => b.onclick = mark(+b.dataset.wskip, 'skipped'));
+    $('rdwho').querySelectorAll('[data-pdone]').forEach((b) => b.onclick = markPost(+b.dataset.pdone, 'used'));
+    $('rdwho').querySelectorAll('[data-pskip]').forEach((b) => b.onclick = markPost(+b.dataset.pskip, 'skipped'));
   }
   function renderRadiate() {
     renderDms();
@@ -451,7 +476,7 @@
     $('rdstatus').textContent = rdChats.length ? '' : 'Loading Radiate…';
     try {
       const j = await rapi('chats');
-      rdChats = j.chats || []; rdHook = Boolean(j.webhook); rdDms = j.dms || []; rdWho = j.who || [];
+      rdChats = j.chats || []; rdHook = Boolean(j.webhook); rdDms = j.dms || []; rdWho = j.who || []; rdPosts = j.who_posts || [];
       $('rdhooknote').textContent = rdHook ? 'Your MacroDroid link is saved.' : '';
       renderRadiate();
       if (rdOpen) openChat(rdOpen);

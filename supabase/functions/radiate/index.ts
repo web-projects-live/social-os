@@ -5,7 +5,8 @@
 //   POST ?action=send          token, {chat, message} -> hands the reply to MacroDroid on John's phone
 //   POST ?action=webhook_save  token, {url} -> John's MacroDroid webhook URL (trigger.macrodroid.com), or "" to clear
 //   POST ?action=dm_draft      token, {id} -> an AI opener for a Radiate DM (the notification has no message text)
-//   POST ?action=who_set       token, {id, status: "done" | "skipped"} -> clears a Who to @ row from the list
+//   POST ?action=who_set       token, {id, status: "done" | "skipped", text?} -> clears a Who to @ row (text = what John copied)
+//   POST ?action=post_set      token, {id, status: "used" | "skipped"} -> one post for a chat; "used" clears everyone in it
 //   POST ?action=morning       token (pg_cron, 7:30 AM ET) -> one push naming who messaged since the last one
 //
 // Radiate DMs (radiate_dms) are filled by notif-ingest from "<name> sent you a new message" notifications.
@@ -19,6 +20,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
 import { draftFor } from "../everydrop-app/brain.ts";
 import type { Thread } from "../everydrop-app/dms.ts";
+import { fillWhoAI } from "./who_ai.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const ORIGINS = new Set(["https://everydroplive.com", "https://www.everydroplive.com"]);
@@ -70,9 +72,23 @@ async function pushAll(note: { title: string; body: string; url: string; tag: st
 const WHO_ORDER = ["solo", "new", "going", "hosting", "afters", "buying", "selling"];
 async function listWho() {
   await db.from("chat_who").delete().lt("created_at", new Date(Date.now() - 14 * 86400_000).toISOString());
-  const { data } = await db.from("chat_who").select("id, created_at, chat_name, sender, handle, kind, why, snippet, opener")
-    .eq("status", "new").order("created_at", { ascending: false }).limit(80);
-  return (data ?? []).sort((a, b) => WHO_ORDER.indexOf(a.kind) - WHO_ORDER.indexOf(b.kind) || Date.parse(b.created_at) - Date.parse(a.created_at));
+  // Gemini openers for anyone new (one call per chat, a few chats per open); failures keep the template.
+  // Wait up to 8 seconds; anything slower finishes in the background and shows on the next open.
+  const fill = fillWhoAI(db, 3).catch(() => null);
+  (globalThis as any).EdgeRuntime?.waitUntil?.(fill);
+  await Promise.race([fill, new Promise((r) => setTimeout(r, 8_000))]);
+  const [{ data }, { data: posts }] = await Promise.all([
+    db.from("chat_who").select("id, created_at, chat_name, sender, handle, handle_from, kind, why, snippet, opener, ai_opener")
+      .eq("status", "new").order("created_at", { ascending: false }).limit(80),
+    db.from("chat_who_post").select("id, created_at, chat_name, text, who_ids").eq("status", "new")
+      .gte("created_at", new Date(Date.now() - 14 * 86400_000).toISOString()).order("created_at", { ascending: false }),
+  ]);
+  const open = new Set((data ?? []).map((w) => w.id));
+  const people = (data ?? []).map((w) => ({ ...w, opener: w.ai_opener || w.opener, ai: Boolean(w.ai_opener) }))
+    .sort((a, b) => WHO_ORDER.indexOf(a.kind) - WHO_ORDER.indexOf(b.kind) || Date.parse(b.created_at) - Date.parse(a.created_at));
+  // A chat post is shown while at least two of the people it covers are still open.
+  const chatPosts = (posts ?? []).filter((p) => (p.who_ids ?? []).filter((id: number) => open.has(id)).length >= 2);
+  return { people, posts: chatPosts };
 }
 
 async function listDms() {
@@ -121,7 +137,7 @@ Deno.serve(async (req) => {
         const last = c.messages[c.messages.length - 1];
         return { ...c, messages: c.messages.slice(-60), n: c.messages.length, last_at: last.at, needs_reply: !last.mine };
       }).sort((a, b) => Date.parse(b.last_at) - Date.parse(a.last_at));
-      return json({ ok: true, chats, dms: await listDms(), who: await listWho(), webhook: Boolean(rc?.webhook_url) });
+      return json({ ok: true, chats, dms: await listDms(), ...(await listWho().then((w) => ({ who: w.people, who_posts: w.posts }))), webhook: Boolean(rc?.webhook_url) });
     }
 
     if (action === "draft") {
@@ -166,8 +182,20 @@ Deno.serve(async (req) => {
 
     if (action === "who_set") {
       const status = body.status === "skipped" ? "skipped" : "done";
-      const { error } = await db.from("chat_who").update({ status }).eq("id", +body.id);
+      const upd: Record<string, unknown> = { status };
+      // "Copied" keeps the words, so the next openers in that chat don't repeat them.
+      if (status === "done" && body.text) upd.used_text = clip(body.text, 700);
+      const { error } = await db.from("chat_who").update(upd).eq("id", +body.id);
       if (error) throw new Error(error.message);
+      return json({ ok: true });
+    }
+
+    if (action === "post_set") {
+      const status = body.status === "skipped" ? "skipped" : "used";
+      const { data: p, error } = await db.from("chat_who_post").update({ status }).eq("id", +body.id).select("who_ids").maybeSingle();
+      if (error) throw new Error(error.message);
+      // Posting it covers everyone in it.
+      if (status === "used" && p?.who_ids?.length) await db.from("chat_who").update({ status: "done" }).in("id", p.who_ids).eq("status", "new");
       return json({ ok: true });
     }
 

@@ -9,6 +9,7 @@
 // more often does nothing extra: each source is skipped until its interval has passed, with a
 // 10-minute floor even when ?force=1.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { fillWhoAI } from "../radiate/who_ai.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -1237,19 +1238,35 @@ async function digest(save: boolean, hours: number | null) {
   // Who to @ in group chats since the last digest (chat_who, migration 049): people solo or looking
   // for a crew, new to the scene, asking who's going, talking afters, selling or hunting tickets.
   // Replaces the busiest-chat counts. Saved in chats_text; the app shows it as "Who to @".
+  // Gemini openers first (one call per chat; the template stays if it fails).
+  await fillWhoAI(db, 6).catch(() => null);
   const { data: whoRows } = await db.from("chat_who")
-    .select("id, chat_name, sender, handle, kind, why, snippet, opener")
+    .select("id, chat_name, sender, handle, kind, why, snippet, opener, ai_opener")
     .eq("status", "new").is("digested_at", null).gte("created_at", new Date(Date.now() - 14 * 86400_000).toISOString())
     .order("created_at", { ascending: true }).limit(200);
   const WHO_ORDER = ["solo", "new", "going", "hosting", "afters", "buying", "selling"];
-  const who = ((whoRows ?? []) as { id: number; chat_name: string; sender: string; handle: string | null; kind: string; why: string; snippet: string; opener: string }[])
+  const who = ((whoRows ?? []) as { id: number; chat_name: string; sender: string; handle: string | null; kind: string; why: string; snippet: string; opener: string; ai_opener: string | null }[])
+    .map((w) => ({ ...w, opener: w.ai_opener || w.opener }))
     .sort((a, b) => WHO_ORDER.indexOf(a.kind) - WHO_ORDER.indexOf(b.kind));
-  const people = who.filter((w) => w.kind !== "selling");
-  const sellers = who.filter((w) => w.kind === "selling");
+  // One post per chat covers everyone in it, so the group hears it once.
+  const { data: postRows } = await db.from("chat_who_post").select("chat_name, text, who_ids").eq("status", "new")
+    .gte("created_at", new Date(Date.now() - 14 * 86400_000).toISOString()).order("created_at", { ascending: false });
+  const whoIds = new Set(who.map((w) => w.id));
+  const posts = ((postRows ?? []) as { chat_name: string; text: string; who_ids: number[] }[])
+    .filter((p) => (p.who_ids ?? []).filter((id) => whoIds.has(id)).length >= 2);
+  const covered = new Set(posts.flatMap((p) => p.who_ids));
   const whoName = (w: typeof who[number]) => `${w.sender}${w.handle ? ` (likely @${w.handle})` : ""}`;
+  const postLines = posts.map((p) => {
+    const ws = who.filter((w) => p.who_ids.includes(w.id));
+    return `- ${p.chat_name}: ${ws.map(whoName).join(", ")}\n  One post: ${p.text}`;
+  });
+  const solo = who.filter((w) => !covered.has(w.id));
+  const people = solo.filter((w) => w.kind !== "selling");
+  const sellers = solo.filter((w) => w.kind === "selling");
   const whoLine = (w: typeof who[number]) => `- ${whoName(w)} in ${w.chat_name}: ${w.why}. "${w.snippet}"\n  Say: ${w.opener}`;
   const chatsText = who.length
     ? [`Who to @ (${who.length})`,
+       ...postLines,
        ...people.slice(0, 10).map(whoLine),
        ...(people.length > 10 ? [`  +${people.length - 10} more in the Radiate tab`] : []),
        ...sellers.slice(0, 4).map(whoLine),
