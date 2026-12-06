@@ -142,6 +142,19 @@
   }
   const filtered = () => inRange().filter(soundMatch);
 
+  // Template tile for shows with no picture (and the fallback when a picture fails to load): the date, the
+  // headliner and the town on an everydrop background picked by the show's genre.
+  const TILE_BG = ['house', 'techno', 'bass', 'bigroom', 'trance', 'dnb'];
+  function tileFor(s, artists) {
+    const bg = (s.genres || []).find((g) => TILE_BG.includes(g)) || 'other';
+    const name = String(artists.length && String(s.title).length > 28 ? artists[0] : s.title || '').trim();
+    const d = new Date(s.date + 'T12:00:00Z');
+    const date = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ' + shortDate(s.date);
+    const n = name.length, long = Math.max(...name.split(/\s+/).map((w) => w.length));
+    const size = n <= 14 && long <= 7 ? 's1' : n <= 22 && long <= 8 ? 's2' : n <= 28 && long <= 10 ? 's3' : 's4';
+    return { bg, name, date, size, where: s.city || s.venue || '' };
+  }
+
   function card(s) {
     const tix = safeUrl(s.tickets), info = safeUrl(s.link);
     const artists = (s.artists || []).filter((a) => a && a.toLowerCase() !== String(s.title).toLowerCase());
@@ -150,10 +163,13 @@
     const badge = s.kind === 'festival' ? '<span class="badge fest">Festival</span>' : s.kind === 'afters' ? '<span class="badge aft">Afters</span>' : '';
     const multi = s.end && s.end !== s.date ? `<span class="badge">${esc(shortDate(s.date))} to ${esc(shortDate(s.end))}</span>` : '';
     const img = safeUrl(s.image);
+    const tile = tileFor(s, artists);
     const deal = state.deals.find((x) => x.drop && x.drop === s.id);
     const dealLine = deal ? `<p class="dealline"><span class="badge deal">${esc(deal.label)}</span>${deal.code ? ` Code <b>${esc(deal.code)}</b>` : ''}</p>` : '';
     return `<article class="show${img ? ' has-img' : ''}${deal ? ' is-deal' : ''}">` +
-      (img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '') +
+      `<div class="thumb tile g-${tile.bg}" aria-hidden="true">` +
+      `<span class="t-date">${esc(tile.date)}</span><b class="t-name ${tile.size}">${esc(tile.name)}</b><span class="t-where">${esc(tile.where)}</span>` +
+      (img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + `</div>` +
       `<div class="body"><div class="badges">${badge}${multi}</div>` +
       `<h3>${esc(s.title)}</h3>` + dealLine +
       (artists.length ? `<p class="artists">${esc(artists.slice(0, 6).join(', '))}${artists.length > 6 ? ' +' + (artists.length - 6) : ''}</p>` : '') +
