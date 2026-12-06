@@ -71,7 +71,7 @@ on conflict (dedup_key) do nothing;
 insert into public.crew_promoted (drop_id, info_code, tickets_code, note)
 select d.id, p.info, p.tix, p.note
 from (values
-  ('2026-12-18|the-ice-factory-casa-de-navidad|project-wonderland-2026-christmas-rave', 'crew-wonderland-info', 'crew-wonderland', 'All Access Crew; John is on the street team'),
+  ('2026-12-18|the-ice-factory-casa-de-navidad|project-wonderland-2026-christmas-rave', 'crew-wonderland-info', 'crew-wonderland', 'All Access Crew x VICE, his Posh promoter link'),
   ('2027-02-05|orlando|wasteland-orlando-2027', 'crew-wasteland-info', 'crew-wasteland', 'On his bio page'),
   ('2027-02-04|new-orleans|zoolu-mardi-gras-2027', 'crew-zoolu-info', 'crew-zoolu', 'Disco Presents ambassador')
 ) as p(k, info, tix, note)
