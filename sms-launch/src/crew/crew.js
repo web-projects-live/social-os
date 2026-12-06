@@ -4,6 +4,7 @@
   const API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew';
   const PAGE = 60;
   const $ = (id) => document.getElementById(id);
+  const RADII = [25, 50, 100, 150, 250, 0]; // "Near me" distances in miles; 0 = any distance (all of Florida)
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
@@ -36,13 +37,13 @@
     today: '',
     limit: PAGE,
     near: null, // {lat, lng} rounded to about 1 km; kept on this phone only, never sent anywhere
-    radius: 50,
+    radius: 50, // miles; 0 = any distance
   };
   if (!['tonight', 'weekend', 'nextweekend', 'week', 'month', 'all', 'dates'].includes(state.when)) state.when = 'month';
   if (state.when === 'dates' && !state.from) state.when = 'month';
   try {
     const n = JSON.parse(store.get('crew_near') || 'null');
-    if (!linked && n && Number.isFinite(n.lat) && Number.isFinite(n.lng)) { state.near = { lat: n.lat, lng: n.lng }; state.radius = [25, 50, 100].includes(n.r) ? n.r : 50; }
+    if (!linked && n && Number.isFinite(n.lat) && Number.isFinite(n.lng)) { state.near = { lat: n.lat, lng: n.lng }; state.radius = RADII.includes(n.r) ? n.r : 50; }
   } catch (_) {}
   if (state.to && state.to < state.from) state.to = state.from;
 
@@ -119,7 +120,7 @@
     const [from, to] = range();
     return state.shows.filter((s) => !((s.end || s.date) < from || s.date > to));
   }
-  const areaMatch = (s) => (state.near ? miles(s) <= state.radius : !state.regions.size || state.regions.has(s.region));
+  const areaMatch = (s) => (state.near ? !state.radius || miles(s) <= state.radius : !state.regions.size || state.regions.has(s.region));
   // Towns narrow only the areas they belong to: picking Sanford keeps Tampa Bay whole if Tampa Bay is also on.
   function townMatch(s) {
     if (!state.towns.size || state.near) return true;
@@ -215,7 +216,7 @@
     const bits = [];
     if (state.when === 'dates') { const [f, t] = range(); bits.push(f === t ? shortDate(f) : `${shortDate(f)} to ${shortDate(t)}`); }
     const towns = [...state.towns], areas = AREAS.filter(([k]) => state.regions.has(k)).map(([, l]) => l);
-    if (state.near) bits.push(`near you (${state.radius} mi)`);
+    if (state.near) bits.push(state.radius ? `near you (${state.radius} mi)` : 'any distance');
     else if (towns.length && towns.length <= 2 && areas.length <= 1) bits.push(towns.join(' and '));
     else if (areas.length === 1) bits.push(areas[0]);
     return bits.length ? ' · ' + bits.join(' · ') : '';
@@ -231,7 +232,7 @@
       if (!c && !state.regions.has(k) && k === 'other_fl') return '';
       return `<button data-r="${k}" class="${!state.near && state.regions.has(k) ? 'on' : ''}">${esc(label)} <i>${c}</i></button>`;
     }).join('');
-    $('radius').innerHTML = state.near ? [25, 50, 100].map((r) => `<button data-mi="${r}" class="${state.radius === r ? 'on' : ''}">${r} mi</button>`).join('') : '';
+    $('radius').innerHTML = state.near ? RADII.map((r) => `<button data-mi="${r}" class="${state.radius === r ? 'on' : ''}">${r ? r + ' mi' : 'Any'}</button>`).join('') : '';
     $('radius').hidden = !state.near;
     if (state.near) { $('towns').innerHTML = ''; $('towns').hidden = true; return; }
     const towns = new Map();
@@ -353,7 +354,7 @@
   function note(t) { $('status').textContent = t; }
   $('radius').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    state.radius = Number(b.dataset.mi) || 50; state.limit = PAGE; saveNear(); render();
+    state.radius = RADII.includes(Number(b.dataset.mi)) ? Number(b.dataset.mi) : 50; state.limit = PAGE; saveNear(); render();
   });
   // Someone who already allowed location and never picked a place gets "near me" without being asked again.
   if (!linked && !state.near && store.get('crew_regions') === null && navigator.permissions && navigator.geolocation) {
