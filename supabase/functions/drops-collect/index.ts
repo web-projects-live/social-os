@@ -669,8 +669,9 @@ async function srcBaycareSound(): Promise<Item[]> {
     const text = all.slice(at, at + 4000);
     // The venue page can also link the hall's other rooms (e.g. in a footer list): keep only shows
     // this page says are at The BayCare Sound.
-    const venueLbl = text.match(/\b(The BayCare Sound|Ruth Eckerd Hall|Nancy (?:&|and) David Bilheimer Capitol Theatre|Murray Theatre(?: at Ruth Eckerd Hall)?|Capitol Theatre)\b/i);
-    if (venueLbl && !/baycare/i.test(venueLbl[1])) { PREVIEW_NOTES.push({ sl, why: `venue ${venueLbl[1]}` }); continue; }
+    // Every page names Ruth Eckerd Hall (it runs the venue), so only another room's name rules a show out.
+    const otherRoom = text.match(/\b(Bilheimer Capitol Theatre|Capitol Theatre|Murray Theatre)\b/i);
+    if (!/BayCare Sound/i.test(text) && otherRoom) { PREVIEW_NOTES.push({ sl, why: `venue ${otherRoom[1]}` }); continue; }
     const dm = text.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})(?:\\s*[-–]\\s*(?:${MON}\\s+)?(\\d{1,2}))?,?\\s+(\\d{4})\\b`, "i"));
     if (!dm) { PREVIEW_NOTES.push({ sl, why: "no date", title, at, text: text.slice(0, 700) }); continue; }
     const mo = MONTHS[dm[1].toLowerCase().slice(0, 3)];
@@ -716,6 +717,7 @@ async function srcBaycareSound(): Promise<Item[]> {
       tags: [],
       raw: { slug: sl, doors: doors ? ampm(doors[1], doors[2], doors[3] + "m") : null },
     });
+    if (PREVIEW_NOTES.length < 3) PREVIEW_NOTES.push({ sl, sample: text.slice(0, 600), support: supportText });
     await new Promise((r) => setTimeout(r, 400)); // gentle: one page at a time
   }
   if (!items.length && read) throw new Error(`baycare: read ${read} show pages but parsed no dates`);
