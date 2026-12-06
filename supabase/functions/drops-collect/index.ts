@@ -638,10 +638,14 @@ function ampm(h: string, mm: string | undefined, ap: string): string {
 }
 // "Liquid Stranger presents: Electric Helix" -> Liquid Stranger; support "With Sully, Twopercent and Chozen".
 function baycareArtists(title: string, support: string | null): string[] {
-  const head = title.split(/\s+(?:presents?|with|w\/|featuring|feat\.?|ft\.?)\b|:\s|\s[-–|]\s/i)[0].trim();
-  const out = head && head.length < 40 ? [head] : splitArtists(title);
+  const t = title.replace(/^(?:an\s+)?evening\s+with\s+/i, "");
+  // "X presents: Y" is X's show; "X presents Y" (no colon) names the act Y, so keep the whole name.
+  const head = /\bpresents?\s+(?!:)/i.test(t) && !/presents?:/i.test(t) ? t
+    : t.split(/\s+(?:presents?:?|with|w\/|featuring|feat\.|ft\.)\s|:\s|\s[-–|]\s/i)[0].trim();
+  const out = head && head.length < 40 ? [head] : splitArtists(t);
   if (support) {
-    const s = support.replace(/^\s*(?:with\s+)?(?:very\s+)?(?:special\s+)?(?:guests?\s*:?\s*)?(?:with\s+)?/i, "");
+    const s = support.replace(/^\s*(?:with\s+)?(?:support\s+from\s+|(?:very\s+)?special\s+guests?\s*:?\s*|guests?\s*:?\s*)?/i, "")
+      .replace(/\([^)]*\)/g, " ").replace(/[.!]+\s*$/, "");
     out.push(...s.split(/\s*(?:,|\band\b|&|\+)\s*/i).map((a) => a.trim()).filter((a) => a.length > 1 && a.length < 40));
   }
   return [...new Set(out)];
@@ -665,14 +669,16 @@ async function srcBaycareSound(): Promise<Item[]> {
     if (!title) { PREVIEW_NOTES.push({ sl, why: "no title" }); continue; }
     // Read the event's own part of the page: from its title to the end (the menu comes before).
     const from = h1?.index ?? Math.max(0, body.search(/<main\b/i));
-    const text = strip(body.slice(from, from + 60000)).replace(/\s+([,.])/g, "$1").slice(0, 5000);
+    const text = strip(body.slice(from, from + 120000)).replace(/\s+([,.])/g, "$1").slice(0, 40000);
     const at = from;
     // The venue page can also link the hall's other rooms (e.g. in a footer list): keep only shows
     // this page says are at The BayCare Sound.
     // Every page names Ruth Eckerd Hall (it runs the venue), so only another room's name rules a show out.
     const otherRoom = text.match(/\b(Bilheimer Capitol Theatre|Capitol Theatre|Murray Theatre)\b/i);
     if (!/BayCare Sound/i.test(text) && otherRoom) { PREVIEW_NOTES.push({ sl, why: `venue ${otherRoom[1]}` }); continue; }
-    const dm = text.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})(?:\\s*[-–]\\s*(?:${MON}\\s+)?(\\d{1,2}))?,?\\s+(\\d{4})\\b`, "i"));
+    // The sidebar's "Date" line first; else the first full date after the heading.
+    const dateRe = `\\b${MON}\\s+(\\d{1,2})(?:\\s*[-–]\\s*(?:${MON}\\s+)?(\\d{1,2}))?,?\\s+(\\d{4})\\b`;
+    const dm = text.match(new RegExp(`\\bDate:?\\s*${dateRe}`, "i")) ?? text.match(new RegExp(dateRe, "i"));
     if (!dm) { PREVIEW_NOTES.push({ sl, why: "no date", title, at, text: text.slice(0, 700) }); continue; }
     const mo = MONTHS[dm[1].toLowerCase().slice(0, 3)];
     const date = ymd(+dm[5], mo, +dm[2]);
@@ -691,10 +697,12 @@ async function srcBaycareSound(): Promise<Item[]> {
     const support = (body.match(/<h[2-4]\b[^>]*class="[^"]*(?:tagline|subtitle|support|sub-title)[^"]*"[^>]*>([\s\S]*?)<\/h[2-4]>/i)?.[1]
       ?? body.match(/<h1\b[^>]*>[\s\S]*?<\/h1>\s*<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/i)?.[1]) ?? null;
     const supportText = support ? strip(support) : null;
-    const tk = html.match(/href=["'](https:\/\/(?:secure\.rutheckerdhall\.com|(?:www\.)?ticketmaster\.com|(?:www\.)?etix\.com|(?:www\.)?axs\.com)\/[^"'\s]+)["']/i);
+    // The show's own Buy Tickets link: the box office's /<show>/<performance> page.
+    const tk = body.slice(from).match(/href=["'](https:\/\/secure\.rutheckerdhall\.com\/\d+\/\d+[^"'\s]*)["']/i);
     const img = og("image") || (html.match(/<img[^>]+src=["']([^"']*1440x720[^"']*)["']/i)?.[1] ?? "");
     const image = img ? (img.startsWith("http") ? img : `${REH}${img.startsWith("/") ? "" : "/"}${img}`) : null;
-    const price = text.match(/\$\d+(?:\.\d\d)?(?:\s*[-–]\s*\$\d+(?:\.\d\d)?)?/)?.[0] ?? null;
+    // Pages mention parking and fees in dollars too; only a labeled ticket price counts.
+    const price = text.match(/\b(?:Tickets?|Prices?)\s*(?:start at|from|:)\s*(\$\d+(?:\.\d\d)?(?:\s*[-–]\s*\$\d+(?:\.\d\d)?)?)/i)?.[1] ?? null;
     const age = text.match(/\b(all ages|18\+|21\+)\b/i)?.[1] ?? null;
     const fullTitle = supportText && /^\s*(with|w\/|special guest|featuring|feat)/i.test(supportText) && title.length + supportText.length < 110
       ? `${title} ${supportText.replace(/^\s*w\//i, "with")}` : title;
