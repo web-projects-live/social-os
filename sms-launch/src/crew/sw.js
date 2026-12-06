@@ -1,6 +1,6 @@
 // everydrop crew app service worker: offline shell, cached show list, weekend alerts.
-const SHELL = 'everydrop-crew-v13';
-const FILES = ['./', './index.html', './crew.js?v=12', './crew.css?v=12', './crew-auth.js?v=4', './crew-join.js?v=2', './crew-prefs.js?v=1', './supabase-2.49.4.js', './manifest.webmanifest', './icon-192.png', './badge-96.png',
+const SHELL = 'everydrop-crew-v14';
+const FILES = ['./', './index.html', './crew.js?v=13', './crew.css?v=13', './crew-auth.js?v=4', './crew-join.js?v=2', './crew-prefs.js?v=1', './supabase-2.49.4.js', './manifest.webmanifest', './icon-192.png', './badge-96.png',
   ...['house', 'techno', 'bass', 'bigroom', 'trance', 'dnb', 'other'].map((g) => `./tiles/tile-${g}.webp`)];
 
 self.addEventListener('install', (e) => {
