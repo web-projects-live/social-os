@@ -7,8 +7,9 @@
 // event group chat messages are handled like any other group chat.
 // Group chat notifications are read in memory only:
 //   - chat_activity gets +1 for that chat this hour (chat name and count, nothing else)
-//   - if the message is a clear networking signal, chat_leads gets one templated line
-//     (chat, display name, reason, show mentioned).
+//   - "Who to @" (who.ts, migration 049): people solo or looking for a crew, new to the scene,
+//     asking who's going, talking afters / house parties, selling or hunting tickets. chat_who keeps
+//     the display name, a likely @handle, a 140-character snippet, why and an opener, for 14 days.
 //   - chat_insights() keeps what the message points to: the show or artist mentioned, which
 //     signals it carried, afters / house parties / pop-ups people brought up (kind, day and city
 //     hints, never an address), Instagram links and other links shared (see migration 014).
@@ -18,6 +19,7 @@
 // only; the notification has no message text). Each one is alerted once, then drops off.
 // Any other app is ignored.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { whoFor } from "./who.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -32,7 +34,7 @@ const CHAT_APPS = /whatsapp|telegram|discord|groupme|signal|messenger|instagram|
 
 // Never a signal, and the whole message is skipped.
 const SUBSTANCES =
-  /\b(molly|mdma|md|rolls?|rolling|acid|lsd|tabs?|shrooms?|mushrooms?|ket|ketamine|k-?hole|coke|cocaine|blow|xans?|xanax|pills?|plug|percs?|addy|adderall|dmt|2cb|2c-b|tusi|edibles?|weed|thc|carts?|dab|dabs|420|substances?|party favou?rs|candy ?flip|nitrous|whippets?|balloons|lean|high af|geeked|sober)\b/i;
+  /\b(molly|mdma|md|rolls?|rolling|acid|lsd|tabs?|shrooms?|mushrooms?|ket|ketamine|k[ -]?holes?|whip ?-?its?|coke|cocaine|blow|xans?|xanax|pills?|plug|percs?|addy|adderall|dmt|2cb|2c-b|tusi|edibles?|weed|thc|carts?|dab|dabs|420|substances?|party favou?rs|candy ?flip|nitrous|whippets?|balloons|lean|high af|geeked|sober)\b/i;
 
 const SIGNALS: { reason: string; re: RegExp }[] = [
   { reason: "asked who's going", re: /\b(who'?s|who is|anyone|any1|anybody|y'?all)\b[^.?!]{0,40}\b(going|pulling up|headed|hitting|coming|attending|rolling through)\b/i },
@@ -90,6 +92,39 @@ function igLinks(t: string): { key: string; kind: "profile" | "post"; url: strin
 }
 
 const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+// "Who to @" (migration 049): one row per person, kind and day, with a short snippet and an opener.
+async function addWho(app: string, chat: string, sender: string, msg: string, about: string | null, at?: string): Promise<number> {
+  if (/^(john|you)$/i.test(sender.trim())) return 0;
+  let n = 0;
+  for (const h of whoFor(msg, sender, chat, about)) {
+    const { error } = await db.rpc("chat_who_add", {
+      p_app: app, p_chat: chat, p_sender: sender, p_kind: h.kind, p_why: h.why,
+      p_snippet: clip(msg, 140), p_opener: h.opener, p_about: about, ...(at ? { p_at: at } : {}),
+    });
+    if (!error) n++;
+  }
+  return n;
+}
+
+// Re-reads the 48-hour buffer (?backfill=1): fills chat_who from messages already caught.
+async function backfill() {
+  const { data } = await db.from("chat_buffer").select("app, chat_name, sender, body, received_at, mine")
+    .gte("received_at", new Date(Date.now() - 48 * 3600_000).toISOString()).order("received_at").limit(3000);
+  let flagged = 0;
+  const chats = new Set<string>();
+  for (const m of data ?? []) {
+    if (m.mine || SUBSTANCES.test(m.body) || SUBSTANCES.test(m.chat_name)) continue;
+    const hits = whoFor(m.body, m.sender, m.chat_name, null);
+    if (!hits.length) continue;
+    const about = ((await db.rpc("drop_mention", { p_text: String(m.body).slice(0, 500) })).data as string | null) ?? null;
+    flagged += await addWho(m.app, m.chat_name, m.sender, m.body, about, m.received_at);
+    chats.add(m.chat_name);
+  }
+  let linked = 0;
+  for (const c of chats) linked += ((await db.rpc("chat_who_link", { p_chat: c })).data as number) ?? 0;
+  return { read: data?.length ?? 0, flagged, linked };
+}
 
 let tokenCache: { t: string; at: number } | null = null;
 async function expectedToken(): Promise<string | null> {
@@ -159,6 +194,8 @@ Deno.serve(async (req) => {
   const got = req.headers.get("x-everydrop-token") ?? "";
   if (!want || !sameString(got, want)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
 
+  if (url.searchParams.get("backfill") === "1") return Response.json({ ok: true, ...(await backfill()) });
+
   const f = await readFields(req, url);
   const app = clip(f.app ?? f.app_name, 60);
   const title = clip(f.title, 200);
@@ -213,13 +250,10 @@ Deno.serve(async (req) => {
           });
           insight = !error;
         }
-        if (hits.length) {
-          const { error } = await db.from("chat_leads").insert({ app, chat_name: c.chat, sender: c.sender, reason: hits[0].reason, about: about ?? null });
-          lead = !error; // a duplicate the same day is fine to skip
-        }
+        lead = (await addWho(app, c.chat, c.sender, msg, about)) > 0;
+        if (lead || /@[A-Za-z0-9._]{3}/.test(msg)) await db.rpc("chat_who_link", { p_chat: c.chat });
       }
       if (Math.random() < 0.02) {
-        await db.from("chat_leads").delete().lt("created_at", new Date(Date.now() - 48 * 3600_000).toISOString());
         await db.from("chat_activity").delete().lt("hour", new Date(Date.now() - 90 * 86400_000).toISOString());
       }
       return Response.json({ ok: true, kind: "chat", lead, insight });

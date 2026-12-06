@@ -5,11 +5,14 @@
 //   POST ?action=send          token, {chat, message} -> hands the reply to MacroDroid on John's phone
 //   POST ?action=webhook_save  token, {url} -> John's MacroDroid webhook URL (trigger.macrodroid.com), or "" to clear
 //   POST ?action=dm_draft      token, {id} -> an AI opener for a Radiate DM (the notification has no message text)
+//   POST ?action=who_set       token, {id, status: "done" | "skipped"} -> clears a Who to @ row from the list
 //   POST ?action=morning       token (pg_cron, 7:30 AM ET) -> one push naming who messaged since the last one
 //
 // Radiate DMs (radiate_dms) are filled by notif-ingest from "<name> sent you a new message" notifications.
 // John asked for no replied/dismissed marking: each DM is in the 7 AM digest and the morning push once,
 // then marked alerted and deleted two days later.
+// "Who to @" (chat_who, migration 049) rides along with ?action=chats: people notif-ingest flagged in
+// the last 14 days, with a likely @handle, a short snippet, why and an opener John can paste himself.
 // Message text lives only in chat_buffer, which keeps 48 hours. Sending never happens on its own:
 // only John's tap calls ?action=send, and MacroDroid then replies to the Radiate notification.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -64,6 +67,14 @@ async function pushAll(note: { title: string; body: string; url: string; tag: st
   return { subs: subs?.length ?? 0, sent };
 }
 
+const WHO_ORDER = ["solo", "new", "going", "hosting", "afters", "buying", "selling"];
+async function listWho() {
+  await db.from("chat_who").delete().lt("created_at", new Date(Date.now() - 14 * 86400_000).toISOString());
+  const { data } = await db.from("chat_who").select("id, created_at, chat_name, sender, handle, kind, why, snippet, opener")
+    .eq("status", "new").order("created_at", { ascending: false }).limit(80);
+  return (data ?? []).sort((a, b) => WHO_ORDER.indexOf(a.kind) - WHO_ORDER.indexOf(b.kind) || Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
 async function listDms() {
   const since = new Date(Date.now() - KEEP_MS).toISOString();
   const { data } = await db.from("radiate_dms").select("id, sender, last_at, n").gte("last_at", since)
@@ -110,7 +121,7 @@ Deno.serve(async (req) => {
         const last = c.messages[c.messages.length - 1];
         return { ...c, messages: c.messages.slice(-60), n: c.messages.length, last_at: last.at, needs_reply: !last.mine };
       }).sort((a, b) => Date.parse(b.last_at) - Date.parse(a.last_at));
-      return json({ ok: true, chats, dms: await listDms(), webhook: Boolean(rc?.webhook_url) });
+      return json({ ok: true, chats, dms: await listDms(), who: await listWho(), webhook: Boolean(rc?.webhook_url) });
     }
 
     if (action === "draft") {
@@ -151,6 +162,13 @@ Deno.serve(async (req) => {
       const r = await draftFor(db, t);
       if (r.model.startsWith("template")) return json({ ok: false, error: "The AI draft didn't work just now, try again in a minute" }, 502);
       return json({ ok: true, draft: r.draft, model: r.model });
+    }
+
+    if (action === "who_set") {
+      const status = body.status === "skipped" ? "skipped" : "done";
+      const { error } = await db.from("chat_who").update({ status }).eq("id", +body.id);
+      if (error) throw new Error(error.message);
+      return json({ ok: true });
     }
 
     if (action === "morning") {

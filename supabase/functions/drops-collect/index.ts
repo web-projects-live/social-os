@@ -1234,16 +1234,27 @@ async function digest(save: boolean, hours: number | null) {
     : `- ${a.app} (not matched to a show yet): ${[a.title, a.body].filter(Boolean).join(" - ")}`);
   const alertText = alertLines.length ? [`Phone alerts (${alertLines.length})`, ...alertLines].join("\n") : "";
 
-  // Busiest group chats over the last 7 days (chat names and message counts only).
-  const { data: actRows } = await db.from("chat_activity").select("app, chat_name, messages")
-    .gte("hour", new Date(Date.now() - 7 * 86400_000).toISOString()).limit(5000);
-  const tally = new Map<string, number>();
-  for (const r of (actRows ?? []) as { app: string; chat_name: string; messages: number }[]) {
-    const k = `${r.chat_name} (${r.app})`;
-    tally.set(k, (tally.get(k) ?? 0) + r.messages);
-  }
-  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const chatsText = top.length ? ["Busiest group chats, last 7 days", ...top.map(([k, n]) => `- ${k}: ${n} messages`)].join("\n") : "";
+  // Who to @ in group chats since the last digest (chat_who, migration 049): people solo or looking
+  // for a crew, new to the scene, asking who's going, talking afters, selling or hunting tickets.
+  // Replaces the busiest-chat counts. Saved in chats_text; the app shows it as "Who to @".
+  const { data: whoRows } = await db.from("chat_who")
+    .select("id, chat_name, sender, handle, kind, why, snippet, opener")
+    .eq("status", "new").is("digested_at", null).gte("created_at", new Date(Date.now() - 14 * 86400_000).toISOString())
+    .order("created_at", { ascending: true }).limit(200);
+  const WHO_ORDER = ["solo", "new", "going", "hosting", "afters", "buying", "selling"];
+  const who = ((whoRows ?? []) as { id: number; chat_name: string; sender: string; handle: string | null; kind: string; why: string; snippet: string; opener: string }[])
+    .sort((a, b) => WHO_ORDER.indexOf(a.kind) - WHO_ORDER.indexOf(b.kind));
+  const people = who.filter((w) => w.kind !== "selling");
+  const sellers = who.filter((w) => w.kind === "selling");
+  const whoName = (w: typeof who[number]) => `${w.sender}${w.handle ? ` (likely @${w.handle})` : ""}`;
+  const whoLine = (w: typeof who[number]) => `- ${whoName(w)} in ${w.chat_name}: ${w.why}. "${w.snippet}"\n  Say: ${w.opener}`;
+  const chatsText = who.length
+    ? [`Who to @ (${who.length})`,
+       ...people.slice(0, 10).map(whoLine),
+       ...(people.length > 10 ? [`  +${people.length - 10} more in the Radiate tab`] : []),
+       ...sellers.slice(0, 4).map(whoLine),
+       ...(sellers.length > 4 ? [`  +${sellers.length - 4} more selling tickets, in the Radiate tab`] : [])].join("\n")
+    : "";
 
   // People worth a hey, from networking signals in group chats since the last digest.
   const { data: leadRows } = await db.from("chat_leads").select("id, chat_name, sender, reason, about")
@@ -1270,26 +1281,8 @@ async function digest(save: boolean, hours: number | null) {
     `- ${about}: ${h.now} mention${h.now === 1 ? "" : "s"} in ${h.chats.size} chat${h.chats.size === 1 ? "" : "s"}` +
     (h.before ? (h.now > h.before ? ` (up from ${h.before})` : h.now < h.before ? ` (down from ${h.before})` : "") : " (new this week)"));
 
-  const { data: sigRows } = await db.from("chat_signals").select("chat_name, reason, n").gte("day", wk).limit(5000);
-  const byReason = new Map<string, { n: number; top: Map<string, number> }>();
-  const byChat = new Map<string, number>();
-  for (const r of (sigRows ?? []) as { chat_name: string; reason: string; n: number }[]) {
-    const x = byReason.get(r.reason) ?? { n: 0, top: new Map<string, number>() };
-    x.n += r.n; x.top.set(r.chat_name, (x.top.get(r.chat_name) ?? 0) + r.n); byReason.set(r.reason, x);
-    byChat.set(r.chat_name, (byChat.get(r.chat_name) ?? 0) + r.n);
-  }
-  const demandLines = [...byReason.entries()].sort((a, b) => b[1].n - a[1].n).map(([reason, x]) => {
-    const [chat] = [...x.top.entries()].sort((a, b) => b[1] - a[1])[0];
-    return `- ${x.n} ${x.n === 1 ? "person" : "people"} ${reason} (most in ${chat})`;
-  });
-  const netLines = [...byChat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([chat, n]) => `- ${chat}: ${n} people asking, looking or offering this week`);
-  const hotText = (hotLines.length || demandLines.length)
-    ? ["What's hot in your chats, last 7 days",
-       ...(hotLines.length ? hotLines : ["- no shows mentioned yet"]),
-       ...(demandLines.length ? ["", "What people want", ...demandLines] : []),
-       ...(netLines.length ? ["", "Where to network", ...netLines] : [])].join("\n")
-    : "";
+  // The per-chat signal counts ("What people want", "Where to network") gave way to Who to @ above.
+  const hotText = hotLines.length ? ["Shows people keep naming in your chats, last 7 days", ...hotLines].join("\n") : "";
 
   const { data: findRows } = await db.from("chat_finds")
     .select("created_at, chat_name, sender, kind, when_hint, city_hint, about").gte("created_at", since)
@@ -1395,11 +1388,12 @@ async function digest(save: boolean, hours: number | null) {
       alerts_count: alerts.length, chats_text: chatsText || null, people_text: peopleText || null,
     });
     if (leads.length) await db.from("chat_leads").delete().in("id", leads.map((l) => l.id));
+    if (who.length) await db.from("chat_who").update({ digested_at: new Date().toISOString() }).in("id", who.map((w) => w.id));
     saved = true;
   }
   return {
     since, saved, count: rows.length, onsale: onsale.length, afters: afters.length, announced: fresh.length,
-    alerts: alerts.length, leads: leads.length, instagram: igPosts.length, disco: mail.length,
+    alerts: alerts.length, leads: leads.length, who_to_at: who.length, instagram: igPosts.length, disco: mail.length,
     chat_finds: finds.length, ig_finds: igf.length, links: lnk.length, hot: hotTop.length, edmtrain_only: gaps.length, edmtrain_only_new: newGaps.length, seatgeek_missing: sgGaps.length,
     digest_text: fullText, broadcast_text: broadcastText, chats_text: chatsText, people_text: peopleText,
   };

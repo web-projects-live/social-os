@@ -69,7 +69,8 @@
     }
     close();
     const extra = (title, text) => text ? `<div class="sec"><h3>${esc(title)}</h3><div class="plain">${linkify(text)}</div></div>` : '';
-    html += extra('Busy group chats', d.chats_text);
+    const who = d.chats_text && d.chats_text.startsWith('Who to @');
+    html += extra(who ? 'Who to @' : 'Busy group chats', who ? d.chats_text.split('\n').slice(1).join('\n') : d.chats_text);
     html += extra('People to say hey to', d.people_text);
     if (d.broadcast_text) {
       html += `<details class="sec"><summary><h3>Ready-to-share text <span>tap</span></h3></summary>` +
@@ -345,7 +346,7 @@
 
   // ---------- Radiate (group chats MacroDroid caught, last 48 hours) ----------
   const RAD = API.replace(/everydrop-app$/, 'radiate');
-  let rdChats = [], rdOpen = null, rdHook = false, rdDms = [];
+  let rdChats = [], rdOpen = null, rdHook = false, rdDms = [], rdWho = [];
   async function rapi(action, method = 'GET', body) {
     const r = await fetch(`${RAD}?action=${action}`, {
       method,
@@ -372,8 +373,28 @@
       b.disabled = false; b.textContent = 'Redraft';
     });
   }
+  const WHO_TAG = { solo: 'solo', new: 'new here', going: "who's going", hosting: 'hosting', afters: 'afters', buying: 'needs a ticket', selling: 'selling tix' };
+  function renderWho() {
+    $('rdwhowrap').hidden = !rdWho.length || Boolean(rdOpen);
+    $('rdwho').innerHTML = rdWho.map((w) => `<div class="fu" id="who${w.id}"><span class="tag${w.kind === 'selling' || w.kind === 'buying' ? '' : ' need'}">${esc(WHO_TAG[w.kind] || w.kind)}</span>` +
+      `<b>${esc(w.sender)}</b>${w.handle ? ` <span class="muted small">likely @${esc(w.handle)}</span>` : ''} <span class="muted small">in ${esc(w.chat_name)} · ${esc(ago(w.created_at))}</span>` +
+      `<div class="muted small">${esc(w.why)}: \u201c${esc(w.snippet)}\u201d</div>` +
+      `<div class="plain">${esc(w.opener)}</div>` +
+      `<div class="row"><button class="btn btn-ghost btn-sm" data-wcp="${w.id}">Copy opener</button><button class="btn btn-ghost btn-sm" data-wdone="${w.id}">Done</button><button class="btn btn-ghost btn-sm" data-wskip="${w.id}">Skip</button></div></div>`).join('');
+    $('rdwho').querySelectorAll('[data-wcp]').forEach((b) => b.onclick = async () => {
+      const w = rdWho.find((x) => x.id === +b.dataset.wcp); if (!w) return;
+      try { await navigator.clipboard.writeText(w.opener); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; }
+    });
+    const mark = (id, status) => async () => {
+      try { await rapi('who_set', 'POST', { id, status }); rdWho = rdWho.filter((x) => x.id !== id); renderWho(); }
+      catch (e) { const el = $('who' + id); if (el) el.querySelector('.row').insertAdjacentHTML('afterend', `<div class="muted small">Couldn't save: ${esc(e.message)}</div>`); }
+    };
+    $('rdwho').querySelectorAll('[data-wdone]').forEach((b) => b.onclick = mark(+b.dataset.wdone, 'done'));
+    $('rdwho').querySelectorAll('[data-wskip]').forEach((b) => b.onclick = mark(+b.dataset.wskip, 'skipped'));
+  }
   function renderRadiate() {
     renderDms();
+    renderWho();
     $('rdlist').innerHTML = rdChats.map((c, i) => {
       const last = c.messages[c.messages.length - 1];
       return `<button class="dm" data-i="${i}"><div class="top2"><span class="who">${esc(c.chat)}</span><span class="when">${esc(ago(c.last_at))}</span></div>` +
@@ -386,7 +407,7 @@
   function openChat(chat) {
     const c = rdChats.find((x) => x.chat === chat); if (!c) return;
     rdOpen = chat;
-    $('rdlist').hidden = true; $('rdhook').hidden = true; $('rddmwrap').hidden = true; $('rdthread').hidden = false;
+    $('rdlist').hidden = true; $('rdhook').hidden = true; $('rddmwrap').hidden = true; $('rdwhowrap').hidden = true; $('rdthread').hidden = false;
     $('rdhead').textContent = chat;
     $('rdmsgs').innerHTML = c.messages.map((m) => `<div class="msg${m.mine ? ' mine' : ''}">${linkify(m.text)}<span class="t">${esc(m.mine ? 'You' : m.from)} · ${esc(ago(m.at))}</span></div>`).join('');
     $('rddraft').value = store.get('ed_rd_' + chat) || '';
@@ -394,7 +415,7 @@
     scrollTo(0, 0);
   }
   $('rddraft').oninput = () => { if (rdOpen) store.set('ed_rd_' + rdOpen, $('rddraft').value); };
-  $('rdback').onclick = () => { rdOpen = null; $('rdthread').hidden = true; $('rdlist').hidden = false; $('rdhook').hidden = false; renderDms(); };
+  $('rdback').onclick = () => { rdOpen = null; $('rdthread').hidden = true; $('rdlist').hidden = false; $('rdhook').hidden = false; renderDms(); renderWho(); };
   $('rdai').onclick = async () => {
     const chat = rdOpen, b = $('rdai');
     b.disabled = true; b.textContent = 'Drafting…';
@@ -430,7 +451,7 @@
     $('rdstatus').textContent = rdChats.length ? '' : 'Loading Radiate…';
     try {
       const j = await rapi('chats');
-      rdChats = j.chats || []; rdHook = Boolean(j.webhook); rdDms = j.dms || [];
+      rdChats = j.chats || []; rdHook = Boolean(j.webhook); rdDms = j.dms || []; rdWho = j.who || [];
       $('rdhooknote').textContent = rdHook ? 'Your MacroDroid link is saved.' : '';
       renderRadiate();
       if (rdOpen) openChat(rdOpen);

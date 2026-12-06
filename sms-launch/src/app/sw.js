@@ -1,5 +1,5 @@
 // everydrop app service worker: offline shell + morning push notifications.
-const SHELL = 'everydrop-app-v11';
+const SHELL = 'everydrop-app-v12';
 const FILES = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', (e) => {
