@@ -19,7 +19,7 @@
 // only; the notification has no message text). Each one is alerted once, then drops off.
 // Any other app is ignored.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { whoFor } from "./who.ts";
+import { GOT_TICKET, whoFor } from "./who.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -96,6 +96,9 @@ const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").tri
 // "Who to @" (migration 049): one row per person, kind and day, with a short snippet and an opener.
 async function addWho(app: string, chat: string, sender: string, msg: string, about: string | null, at?: string): Promise<number> {
   if (/^(john|you)$/i.test(sender.trim())) return 0;
+  if (GOT_TICKET.test(msg)) {
+    await db.from("chat_who").update({ status: "done" }).eq("chat_name", chat).eq("sender", sender).eq("kind", "buying").eq("status", "new");
+  }
   let n = 0;
   for (const h of whoFor(msg, sender, chat, about)) {
     const { error } = await db.rpc("chat_who_add", {
@@ -116,7 +119,7 @@ async function backfill() {
   for (const m of data ?? []) {
     if (m.mine || SUBSTANCES.test(m.body) || SUBSTANCES.test(m.chat_name)) continue;
     const hits = whoFor(m.body, m.sender, m.chat_name, null);
-    if (!hits.length) continue;
+    if (!hits.length) { if (GOT_TICKET.test(m.body)) await addWho(m.app, m.chat_name, m.sender, m.body, null, m.received_at); continue; }
     const about = ((await db.rpc("drop_mention", { p_text: String(m.body).slice(0, 500) })).data as string | null) ?? null;
     flagged += await addWho(m.app, m.chat_name, m.sender, m.body, about, m.received_at);
     chats.add(m.chat_name);

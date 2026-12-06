@@ -35,6 +35,9 @@ function goingTo(t: string): string | null {
   return m[1].replace(/\s+(I|Im|I'm|And|Or|This|Tonight|Tomorrow)\s*$/, "").trim() || null;
 }
 
+// Someone who was hunting a ticket says they got one: their "needs a ticket" row is done.
+export const GOT_TICKET = /\b(bought|got|found|copped|scored|grabbed) (mine|one|it|a (ticket|pass|ga|tix)|my (ticket|pass|ga|tix))\b|\bappreciate the (ticket|tix|pass)\b/i;
+
 const first = (s: string) => s.trim().split(/\s+/)[0] || s;
 const CREW = "everydroplive.com/crew";
 
@@ -54,7 +57,7 @@ export function whoFor(msg: string, sender: string, chat: string, about: string 
       opener: `Welcome to the Florida scene ${n}! I run everydrop, a crew of FL ravers who meet up at shows and look out for each other. Come link with us: ${CREW}` });
   }
   if (!out.length && GOING.test(t) && /\?|going to [A-Z]|excited|hype|who here/i.test(t) && !TIXRE.test(t)) {
-    const show = about ?? goingTo(t) ?? ev;
+    const show = (about ?? goingTo(t) ?? ev).replace(/\s*\([^)]*\)/g, "").trim();
     out.push({ kind: "going", why: `asking who's going to ${show}`,
       opener: `Hey ${n}! Saw you asking who's going to ${show}. I run everydrop, a Florida rave crew that links up at shows. Come meet the crew: ${CREW}` });
   }
