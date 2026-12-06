@@ -664,9 +664,9 @@ async function srcBaycareSound(): Promise<Item[]> {
     const title = (h1 ? strip(h1[1]) : og("title").replace(/\s*[|–-]\s*Ruth Eckerd Hall.*$/i, "")).trim();
     if (!title) { PREVIEW_NOTES.push({ sl, why: "no title" }); continue; }
     // Read the event's own part of the page: from its title to the end (the menu comes before).
-    const all = strip(body).replace(/\s+([,.])/g, "$1");
-    const at = Math.max(0, all.indexOf(title));
-    const text = all.slice(at, at + 4000);
+    const from = h1?.index ?? Math.max(0, body.search(/<main\b/i));
+    const text = strip(body.slice(from, from + 60000)).replace(/\s+([,.])/g, "$1").slice(0, 5000);
+    const at = from;
     // The venue page can also link the hall's other rooms (e.g. in a footer list): keep only shows
     // this page says are at The BayCare Sound.
     // Every page names Ruth Eckerd Hall (it runs the venue), so only another room's name rules a show out.
