@@ -113,5 +113,7 @@ insert into public.ig_accounts (handle,name,kind,region,expected_words,evidence_
 ('miamimusicweek','Miami Music Week','festival','south_fl',array['miami','music','week']::text[],'https://miamimusicweek.com'),
 ('daersouthfl','DAER South Florida (Seminole Hard Rock Hollywood)','venue','south_fl',array['daer']::text[],'https://hardrocknightlife.com/about'),
 -- DJ who posts flyers for shows and afters (added at Joel's request, Dec 2)
-('redaktedstatement','Redaktedstatement (DJ)','dj',null,array['redakted']::text[],null)
+('redaktedstatement','Redaktedstatement (DJ)','dj',null,array['redakted']::text[],null),
+-- McQueen's Social Lounge has no website; its Instagram stands in for a listing (Dec 6)
+('mcqueenssociallounge','McQueens Social Lounge','venue','central_fl',array['mcqueen']::text[],null)
 on conflict (handle) do nothing;

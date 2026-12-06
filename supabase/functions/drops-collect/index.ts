@@ -622,6 +622,104 @@ async function srcOrpheum(): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: The BayCare Sound (Clearwater), the venue's own site ----------
+// The BayCare Sound is run by Ruth Eckerd Hall, whose site lists the amphitheater's shows on
+// rutheckerdhall.com/baycare-sound; robots.txt allows everything (read Dec 6, 2026). The venue page
+// gives each show's detail page; each detail page gives the date with its year, the start time, the
+// ticket link (the hall's own box office) and the show's picture. Only rutheckerdhall.com is read,
+// one page at a time, every 6 hours. Every show there is listed, not only dance music: the crew app
+// sorts by genre.
+const REH = "https://www.rutheckerdhall.com";
+const BAYCARE_NAME = "The BayCare Sound";
+function ampm(h: string, mm: string | undefined, ap: string): string {
+  return `${+h}${mm && mm !== "00" ? ":" + mm : ""}${ap.toLowerCase()}`;
+}
+// "Liquid Stranger presents: Electric Helix" -> Liquid Stranger; support "With Sully, Twopercent and Chozen".
+function baycareArtists(title: string, support: string | null): string[] {
+  const head = title.split(/\s+(?:presents?|with|w\/|featuring|feat\.?|ft\.?)\b|:\s|\s[-–|]\s/i)[0].trim();
+  const out = head && head.length < 40 ? [head] : splitArtists(title);
+  if (support) {
+    const s = support.replace(/^\s*(?:with\s+)?(?:very\s+)?(?:special\s+)?(?:guests?\s*:?\s*)?(?:with\s+)?/i, "");
+    out.push(...s.split(/\s*(?:,|\band\b|&|\+)\s*/i).map((a) => a.trim()).filter((a) => a.length > 1 && a.length < 40));
+  }
+  return [...new Set(out)];
+}
+async function srcBaycareSound(): Promise<Item[]> {
+  const list = await get(`${REH}/baycare-sound`);
+  const slugs = [...new Set([...list.matchAll(/\/events\/detail\/([a-z0-9][a-z0-9-]*)/gi)].map((m) => m[1].toLowerCase()))];
+  if (!slugs.length) throw new Error("baycare: no shows linked on the venue page");
+  const today = todayET();
+  const items: Item[] = [];
+  let read = 0;
+  for (const sl of slugs.slice(0, 40)) {
+    const url = `${REH}/events/detail/${sl}`;
+    let html: string;
+    try { html = await get(url); read++; } catch { continue; }
+    const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ");
+    const h1 = body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+    const og = (p: string) => decode(html.match(new RegExp(`<meta[^>]+property=["']og:${p}["'][^>]+content=["']([^"']+)`, "i"))?.[1]
+      ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:${p}["']`, "i"))?.[1] ?? "").trim();
+    const title = (h1 ? strip(h1[1]) : og("title").replace(/\s*[|–-]\s*Ruth Eckerd Hall.*$/i, "")).trim();
+    if (!title) continue;
+    // Read the event's own part of the page: from its title to the end (the menu comes before).
+    const all = strip(body).replace(/\s+([,.])/g, "$1");
+    const at = Math.max(0, all.indexOf(title));
+    const text = all.slice(at, at + 4000);
+    // The venue page can also link the hall's other rooms (e.g. in a footer list): keep only shows
+    // this page says are at The BayCare Sound.
+    const venueLbl = text.match(/\b(The BayCare Sound|Ruth Eckerd Hall|Nancy (?:&|and) David Bilheimer Capitol Theatre|Murray Theatre(?: at Ruth Eckerd Hall)?|Capitol Theatre)\b/i);
+    if (venueLbl && !/baycare/i.test(venueLbl[1])) continue;
+    const dm = text.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})(?:\\s*[-–]\\s*(?:${MON}\\s+)?(\\d{1,2}))?,?\\s+(\\d{4})\\b`, "i"));
+    if (!dm) continue;
+    const mo = MONTHS[dm[1].toLowerCase().slice(0, 3)];
+    const date = ymd(+dm[5], mo, +dm[2]);
+    let end: string | null = null;
+    if (dm[4]) {
+      const mo2 = dm[3] ? MONTHS[dm[3].toLowerCase().slice(0, 3)] : mo;
+      end = ymd(mo2 < mo ? +dm[5] + 1 : +dm[5], mo2, +dm[4]);
+    }
+    if ((end ?? date) < today) continue;
+    const st = text.match(/(?:Event|Show)\s+Starts?:?\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i)
+      ?? text.match(new RegExp(`\\b${MON}\\s+\\d{1,2}\\s+(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b`, "i"));
+    const doors = text.match(/Doors(?:\s+Open)?:?\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i);
+    // the second MON pattern captures the month first
+    const sh = st ? (st.length > 4 ? [st[2], st[3], st[4]] : [st[1], st[2], st[3]]) : null;
+    const startLabel = sh ? ampm(sh[0], sh[1], sh[2] + "m") : null;
+    const support = (body.match(/<h[2-4]\b[^>]*class="[^"]*(?:tagline|subtitle|support|sub-title)[^"]*"[^>]*>([\s\S]*?)<\/h[2-4]>/i)?.[1]
+      ?? body.match(/<h1\b[^>]*>[\s\S]*?<\/h1>\s*<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/i)?.[1]) ?? null;
+    const supportText = support ? strip(support) : null;
+    const tk = html.match(/href=["'](https:\/\/(?:secure\.rutheckerdhall\.com|(?:www\.)?ticketmaster\.com|(?:www\.)?etix\.com|(?:www\.)?axs\.com)\/[^"'\s]+)["']/i);
+    const img = og("image") || (html.match(/<img[^>]+src=["']([^"']*1440x720[^"']*)["']/i)?.[1] ?? "");
+    const image = img ? (img.startsWith("http") ? img : `${REH}${img.startsWith("/") ? "" : "/"}${img}`) : null;
+    const price = text.match(/\$\d+(?:\.\d\d)?(?:\s*[-–]\s*\$\d+(?:\.\d\d)?)?/)?.[0] ?? null;
+    const age = text.match(/\b(all ages|18\+|21\+)\b/i)?.[1] ?? null;
+    const fullTitle = supportText && /^\s*(with|w\/|special guest|featuring|feat)/i.test(supportText) && title.length + supportText.length < 110
+      ? `${title} ${supportText.replace(/^\s*w\//i, "with")}` : title;
+    items.push({
+      dedup_key: key(date, BAYCARE_NAME, title),
+      title: fullTitle,
+      artists: baycareArtists(title, supportText && /^\s*(with|w\/|special guest|featuring|feat)/i.test(supportText) ? supportText : null),
+      venue: BAYCARE_NAME,
+      city: "Clearwater",
+      region: "tampa_bay",
+      event_date: date,
+      end_date: end,
+      start_label: startLabel,
+      kind: /fest\b|festival/i.test(title) ? "festival" : "show",
+      ticket_url: tk ? decode(tk[1]) : url,
+      event_url: url,
+      image_url: image && /^https:\/\//.test(image) ? image : null,
+      price_text: price,
+      age,
+      tags: [],
+      raw: { slug: sl, doors: doors ? ampm(doors[1], doors[2], doors[3] + "m") : null },
+    });
+    await new Promise((r) => setTimeout(r, 400)); // gentle: one page at a time
+  }
+  if (!items.length && read) throw new Error(`baycare: read ${read} show pages but parsed no dates`);
+  return items;
+}
+
 // ---------- Instagram (official Graph API, Business Discovery) ----------
 // Reads the latest public posts of the accounts in ig_accounts through everydrop's own linked
 // IG business account. Nothing is scraped. Posts are kept apart from drops: a caption is not a
@@ -936,6 +1034,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   technoairlines: { run: srcTechnoAirlines },
   ticketfairy: { run: srcTicketFairy },
   orpheum: { run: srcOrpheum },
+  baycare_sound: { run: srcBaycareSound },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
@@ -1312,6 +1411,15 @@ Deno.serve(async (req) => {
       };
       const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
       return Response.json({ ok: true, mode, results: res });
+    }
+    // Parse one source and return what it would add, writing nothing. Private token only.
+    if (mode === "preview") {
+      const { data: cfg } = await db.from("notif_config").select("token").eq("id", 1).maybeSingle();
+      if (!cfg?.token || req.headers.get("x-everydrop-token") !== cfg.token) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+      const src = SOURCES[url.searchParams.get("source") ?? ""];
+      if (!src || src.needsKey || src.gapsOnly || src.igOnly || src.sgOnly) return Response.json({ ok: false, error: "unknown source" }, { status: 400 });
+      const items = await src.run({});
+      return Response.json({ ok: true, mode, count: items.length, items });
     }
     if (mode === "ocr_queue" || mode === "ocr_result") {
       if (!(await igTokenOk(req.headers.get("x-ig-token")))) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
