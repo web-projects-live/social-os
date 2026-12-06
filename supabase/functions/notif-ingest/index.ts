@@ -107,10 +107,10 @@ async function addWho(app: string, chat: string, sender: string, msg: string, ab
   return n;
 }
 
-// Re-reads the 48-hour buffer (?backfill=1): fills chat_who from messages already caught.
+// Re-reads the message buffer (?backfill=1): fills chat_who from messages already caught.
 async function backfill() {
   const { data } = await db.from("chat_buffer").select("app, chat_name, sender, body, received_at, mine")
-    .gte("received_at", new Date(Date.now() - 48 * 3600_000).toISOString()).order("received_at").limit(3000);
+    .order("received_at").limit(3000);
   let flagged = 0;
   const chats = new Set<string>();
   for (const m of data ?? []) {

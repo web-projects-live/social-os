@@ -73,7 +73,7 @@ export function whoFor(msg: string, sender: string, chat: string, about: string 
     const buying = BUY.test(t) && (tix || /\bselling\b/i.test(t)) && !/^\s*selling\b/i.test(t);
     const selling = !buying && tix && (SELL_VERB.test(t) || PRICE.test(t) || HEY_ME.test(t) || COUNT_TIX.test(t) || OFFER.test(t));
     if (selling) {
-      const price = t.match(/\$\s?\d{2,4}|\b\d{2,4}\s?(each|ea|a piece|apiece)\b|\bfor \d{2,4}\b/i)?.[0];
+      const price = t.match(/\$\s?\d{2,4}(\s?(each|ea|a piece|apiece)\b)?|\bfor \d{2,4}(\s?(each|ea|a piece|apiece)\b)?|\b\d{2,4}\s?(each|ea|a piece|apiece)\b/i)?.[0];
       const p = price ? price.replace(/^for\s*/i, "").replace(/^(?!\$)/, "$").replace(/\$\s+/, "$") : "";
       out.push({ kind: "selling", why: `selling tickets${p ? ` (${p})` : ""}, for your $0 raving posts`,
         opener: `Hey ${n}! Love seeing fair prices in here, that's real PLUR 🙌 I run everydrop, a Florida rave crew that shares cheap tix and meetups. Come through: ${CREW}` });
