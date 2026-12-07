@@ -10,7 +10,7 @@ insert into public.drops (dedup_key, title, artists, venue, city, region, event_
   ticket_url, event_url, age, tags, sources, first_source, genre_basis, raw)
 values
 -- Ultra's own tickets and lineup pages (Phase 1 lineup; GA 18+, VIP 21+).
-('2027-03-26|bayfront-park|ultra-music-festival-2027', 'Ultra Music Festival 2027',
+('2027-03-26|bayfront-park|ultra-music-festival', 'Ultra Music Festival',
   '{"Armin van Buuren","Calvin Harris","Martin Garrix","Dom Dolla",Afrojack,"Steve Aoki","Adam Beyer","Boys Noize"}',
   'Bayfront Park', 'Miami', 'south_fl', '2027-03-26', '2027-03-28', 'festival',
   'https://ultramusicfestival.frontgatetickets.com/event/54xl4njpboe307h9', 'https://ultramusicfestival.com/lineup', '18+',
