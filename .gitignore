@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+*.pem
+*PRIVATE*
+promoter-application/
+.task-notes/
 supabase/.temp/
 supabase/.branches/
 
