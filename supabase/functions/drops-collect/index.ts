@@ -447,13 +447,41 @@ async function srcEdmtrain(apiKey: string): Promise<EdmtrainItem[]> {
 // ---------- source: Techno Airlines Florida city pages (schema.org event data) ----------
 // robots.txt allows /events/<city>; only the first page of each is read (paging is disallowed).
 const TA_PAGES = ["florida", "orlando", "tampa-bay", "jacksonville", "miami", "miami-beach"];
+// Festival listings by Florida city (canonical /techno-festivals/city/<city>); each links its
+// festivals as /festival/<name>-<city>-fl-united-states-<year>. robots.txt allows /festival/ and
+// these listing paths (read Dec 7, 2026). Festivals are often listed there on announcement day.
+const TA_FEST_CITIES = ["miami", "miami-beach", "orlando", "tampa", "st-petersburg", "jacksonville", "west-palm-beach",
+  "fort-lauderdale", "okeechobee", "live-oak", "pensacola", "gainesville", "tallahassee", "daytona-beach", "key-west", "sarasota"];
+const TA_FEST_MAX = 40;
+// Festival page slug -> the Florida city listing that linked it. A listing can also link festivals
+// elsewhere ("you may also like"), so a slug counts only when it names that city or Florida.
+async function taFestivalPages(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const yr = +todayET().slice(0, 4);
+  for (const c of TA_FEST_CITIES) {
+    let html: string;
+    try { html = await get(`https://www.technoairlines.com/techno-festivals/city/${c}`); } catch (_) { continue; }
+    for (const m of html.matchAll(/\/festival\/([a-z0-9-]+-(\d{4}))(?=["'?#\/\s])/g)) {
+      const sl = m[1];
+      if (+m[2] < yr || out.has(sl)) continue;
+      if (sl.includes(`-${c}-`) || /-(?:fl|florida)-(?:united-states|usa)-\d{4}$/.test(sl)) out.set(sl, c);
+    }
+  }
+  return new Map([...out].slice(0, TA_FEST_MAX));
+}
+const taCityName = (c: string) => c.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ").replace(/^St /, "St. ");
 async function srcTechnoAirlines(): Promise<Item[]> {
   const today = todayET();
   const byKey = new Map<string, Item>();
   let pagesOk = 0;
-  for (const slug of TA_PAGES) {
+  const pages: { slug: string; url: string; fest?: string }[] = TA_PAGES.map((slug) => ({ slug, url: `https://www.technoairlines.com/events/${slug}` }));
+  const festCity = await taFestivalPages();
+  for (const f of festCity.keys()) pages.push({ slug: "florida", url: `https://www.technoairlines.com/festival/${f}`, fest: f });
+  let festParsed = 0, festPages = 0;
+  for (const { slug, url, fest } of pages) {
     let html: string;
-    try { html = await get(`https://www.technoairlines.com/events/${slug}`); pagesOk++; } catch (_) { continue; }
+    try { html = await get(url); pagesOk++; if (fest) festPages++; } catch (_) { continue; }
+    const before = byKey.size;
     for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
       let ld: unknown;
       try { ld = JSON.parse(m[1]); } catch (_) { continue; }
@@ -462,7 +490,7 @@ async function srcTechnoAirlines(): Promise<Item[]> {
         if (Array.isArray(x)) x.forEach(walk);
         else if (x && typeof x === "object") {
           const o = x as Record<string, any>;
-          if (/Event$/.test(String(o["@type"] ?? "")) && o.startDate && o.name) events.push(o);
+          if (/(Event|Festival)$/.test(String(o["@type"] ?? "")) && o.startDate && o.name) events.push(o);
           else Object.values(o).forEach(walk);
         }
       };
@@ -482,6 +510,7 @@ async function srcTechnoAirlines(): Promise<Item[]> {
         let region = city ? regionFor(city) : pageRegion;
         if (region === "other_fl") region = regionFor(`${venue ?? ""} ${e.name}`); // e.g. "We Belong Here: Tampa Bay"
         if (city && region === "other_fl" && slug !== "florida") continue;
+        if (fest && region === "other_fl" && !/^(fl|florida)$/i.test(String(loc.address?.addressRegion ?? ""))) continue;
         const t = String(e.startDate).match(/T(\d{2}):(\d{2})/);
         const startLabel = t ? `${((+t[1] + 11) % 12) + 1}${t[2] === "00" ? "" : ":" + t[2]}${+t[1] < 12 ? "am" : "pm"}` : null;
         // Drop the seller's sales copy from the name ("- Use Affiliate Link To Buy Tickets", "- Promo Code X").
@@ -506,11 +535,33 @@ async function srcTechnoAirlines(): Promise<Item[]> {
           image_url: typeof e.image === "string" ? e.image : null,
           raw: { page: slug },
         };
+        if (fest) { it.kind = "festival"; it.raw = { page: "festival", festival: fest }; }
         byKey.set(it.dedup_key, it);
       }
     }
+    // A festival page without event data: its heading and its date line ("March 26 - March 28, 2027").
+    if (fest && byKey.size === before) {
+      const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+      const name = h1 ? strip(h1[1]).replace(/\s*\([^)]*\)\s*(\d{4})?\s*$/, "").trim() : "";
+      const text = strip(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " "));
+      const dm = text.match(new RegExp(`\\b${MON}\\s+\\d{1,2}(?:,\\s*\\d{4})?\\s*[-–]\\s*(?:${MON}\\s+)?\\d{1,2},\\s*\\d{4}|\\b${MON}\\s+\\d{1,2},\\s*\\d{4}`, "i"));
+      const d = dm ? parseLongDate(dm[0].replace(/\.(?=\s)/g, "")) : null;
+      const city = taCityName(festCity.get(fest) ?? "");
+      if (name && d && (d.end ?? d.start) >= today) {
+        const tix = html.match(/href="(https?:\/\/(?:wl\.eventim\.us|www\.eventbrite\.com|www\.ticketmaster\.com|www\.etix\.com|www\.frontgatetickets\.com|[a-z0-9-]+\.frontgatetickets\.com|www\.ticketfairy\.com|seetickets\.us|www\.axs\.com)[^"#]*)"/i)?.[1] ?? null;
+        const it: Item = {
+          dedup_key: key(d.start, city, name), title: name, artists: [], venue: null, city, region: regionFor(city),
+          event_date: d.start, end_date: d.end && d.end > d.start ? d.end : null, start_label: null, kind: "festival",
+          ticket_url: tix ? decode(tix).replace(/[?&](aff|affiliate|ref|afflky)=[^&]*/gi, "") : null,
+          event_url: url, image_url: null, raw: { page: "festival", festival: fest, from: "heading" },
+        };
+        byKey.set(it.dedup_key, it);
+      }
+    }
+    if (fest && byKey.size > before) festParsed++;
   }
   if (!pagesOk) throw new Error("technoairlines: no page loaded");
+  if (festPages && !festParsed) throw new Error(`technoairlines: ${festPages} festival pages read, none parsed`);
   return [...byKey.values()];
 }
 
@@ -620,6 +671,87 @@ async function srcOrpheum(): Promise<Item[]> {
     });
   });
   if (!items.length && /eventbrite\.com\/e\//i.test(html)) throw new Error("orpheum: links found but no dates parsed");
+  return items;
+}
+
+// ---------- source: The Ritz Ybor (Tampa), the venue's own site ----------
+// theritzybor.com is run by Sunset Events (the Ritz's promoter); robots.txt is "Allow: /" with a
+// sitemap (read Dec 7, 2026). The sitemap lists each show's page (/event/<slug>/); each page is read
+// for its event data (schema.org Event), or else its heading and its first full date. Sunset Events
+// also lists its shows at other rooms there (e.g. its riverfront festival), so a show is placed at
+// The Ritz Ybor only when its page says so. Every 6 hours, 60 pages at most.
+const RITZ = "https://www.theritzybor.com";
+async function srcRitzYbor(): Promise<Item[]> {
+  const locs = async (u: string) => [...(await get(u, "application/xml,text/xml")).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => decode(m[1]));
+  let urls = await locs(`${RITZ}/sitemap.xml`);
+  const subs = urls.filter((u) => /\.xml(\?|$)/i.test(u));
+  if (subs.length) {
+    const ev = subs.filter((u) => /event/i.test(u));
+    urls = [];
+    for (const sm of (ev.length ? ev : subs).slice(0, 6)) { try { urls.push(...await locs(sm)); } catch (_) { /* next */ } }
+  }
+  const pages = [...new Set(urls.filter((u) => /\/events?\/[^/]+\/?$/i.test(u) && u.startsWith(RITZ)))];
+  if (!pages.length) throw new Error(`ritz: no show pages in the sitemap (${urls.length} links)`);
+  const today = todayET();
+  const items: Item[] = [];
+  let read = 0;
+  // Newest pages are last in most sitemaps: read from the end.
+  for (const url of pages.reverse().slice(0, 60)) {
+    let html: string;
+    try { html = await get(url); read++; } catch (_) { continue; }
+    const evs: Record<string, any>[] = [];
+    for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+      try {
+        const walk = (x: unknown) => {
+          if (Array.isArray(x)) x.forEach(walk);
+          else if (x && typeof x === "object") {
+            const o = x as Record<string, any>;
+            if (/(Event|Festival)$/.test(String(o["@type"] ?? "")) && o.startDate && o.name) evs.push(o);
+            else Object.values(o).forEach(walk);
+          }
+        };
+        walk(JSON.parse(m[1]));
+      } catch (_) { /* skip bad block */ }
+    }
+    const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ");
+    const h1 = body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+    const from = h1?.index ?? 0;
+    const text = strip(body.slice(from, from + 60000));
+    const og = decode(html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1] ?? "") || null;
+    const tix = html.match(/href="(https?:\/\/(?:www\.)?(?:ticketweb\.com|etix\.com|eventbrite\.com|ticketmaster\.com|axs\.com|seetickets\.us|dice\.fm|tixr\.com|eventim\.us|wl\.eventim\.us)[^"#]*)"/i)?.[1] ?? null;
+    let title: string, date: string | null = null, startLabel: string | null = null, venue: string | null = null, city: string | null = null;
+    if (evs.length) {
+      const e = evs[0];
+      title = decode(String(e.name)).trim();
+      date = String(e.startDate).slice(0, 10);
+      const t = String(e.startDate).match(/T(\d{2}):(\d{2})/);
+      startLabel = t ? `${((+t[1] + 11) % 12) + 1}${t[2] === "00" ? "" : ":" + t[2]}${+t[1] < 12 ? "am" : "pm"}` : null;
+      venue = e.location?.name ? decode(String(e.location.name)).trim() : null;
+      city = e.location?.address?.addressLocality ? String(e.location.address.addressLocality).trim() : null;
+    } else {
+      title = h1 ? strip(h1[1]) : "";
+      const dm = text.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`, "i"));
+      if (dm) date = ymd(+dm[3], MONTHS[dm[1].toLowerCase().slice(0, 3)], +dm[2]);
+      const tm = text.match(/\b(?:show|starts?|music)\b[^0-9]{0,12}(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i);
+      startLabel = tm ? `${+tm[1]}${tm[2] && tm[2] !== "00" ? ":" + tm[2] : ""}${tm[3].toLowerCase()}m` : null;
+    }
+    if (!title || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { PREVIEW_NOTES.push({ url, why: "no title or date", text: text.slice(0, 300) }); continue; }
+    if (date < today) continue;
+    if (!venue) {
+      const other = text.slice(0, 4000).match(/\b(Riverfront Park|Julian B\.? Lane|Armature Works|Cuban Club|Jannus|Orpheum|Hard Rock|Amalie|Benchmark|Raymond James|Yuengling|MidFlorida|Coastal Creative|Crowbar)\b/i);
+      if (other) { PREVIEW_NOTES.push({ url, why: `at ${other[1]}`, title }); continue; }
+      if (/\bRitz\b|1503 E\.? 7th/i.test(text)) venue = "The Ritz Ybor";
+      else { PREVIEW_NOTES.push({ url, why: "venue not named", title }); continue; }
+    }
+    if (!city) city = /ritz/i.test(venue) ? "Tampa" : null;
+    items.push({
+      dedup_key: key(date, venue, title), title, artists: splitArtists(title), venue, city,
+      region: city ? regionFor(city) : "tampa_bay", event_date: date, start_label: startLabel,
+      kind: looksLikeAfters(title, startLabel) ? "afters" : /fest/i.test(title) ? "festival" : "show",
+      ticket_url: tix ? decode(tix) : null, event_url: url, image_url: og, tags: [], raw: { page: url.replace(RITZ, "") },
+    } as Item);
+  }
+  if (!items.length && read) throw new Error(`ritz: ${read} show pages read, none parsed`);
   return items;
 }
 
@@ -1048,6 +1180,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   ticketfairy: { run: srcTicketFairy },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
+  ritz_ybor: { run: srcRitzYbor },
   ticketmaster: { run: (k) => srcTicketmaster(k.TICKETMASTER_API_KEY!), needsKey: "TICKETMASTER_API_KEY" },
   // Kept apart from drops (see srcEdmtrain); refreshed every check so the cache stays under 24h old.
   edmtrain: { run: (k) => srcEdmtrain(k.EDMTRAIN_API_KEY!) as unknown as Promise<Item[]>, needsKey: "EDMTRAIN_API_KEY", gapsOnly: true },
