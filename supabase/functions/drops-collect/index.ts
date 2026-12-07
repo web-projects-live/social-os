@@ -535,7 +535,17 @@ async function srcTechnoAirlines(): Promise<Item[]> {
           image_url: typeof e.image === "string" ? e.image : null,
           raw: { page: slug },
         };
-        if (fest) { it.kind = "festival"; it.raw = { page: "festival", festival: fest }; }
+        if (fest) {
+          // Festival pages name it "Groove Cruise Miami (Miami, FL, United States) 2027" and give the
+          // city as its place: keep the name, and the city as the city.
+          it.title = it.title.replace(/\s*\([^)]*\b(?:FL|Florida|United States|USA)\b[^)]*\)\s*(?:\d{4})?\s*$/i, "").trim() || it.title;
+          if (it.venue && /,\s*(?:FL|Florida)\b|United States|\bUSA\b/i.test(it.venue)) it.venue = null;
+          if (it.city) it.city = it.city.replace(/,\s*(?:FL|Florida)\b.*$/i, "").trim();
+          if (!it.end_date && end && end > date) it.end_date = end;
+          it.kind = "festival";
+          it.dedup_key = key(date, it.venue ?? it.city, it.title);
+          it.raw = { page: "festival", festival: fest };
+        }
         byKey.set(it.dedup_key, it);
       }
     }
@@ -718,7 +728,10 @@ async function srcRitzYbor(): Promise<Item[]> {
     const from = h1?.index ?? 0;
     const text = strip(body.slice(from, from + 60000));
     const og = decode(html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1] ?? "") || null;
-    const tix = html.match(/href="(https?:\/\/(?:www\.)?(?:ticketweb\.com|etix\.com|eventbrite\.com|ticketmaster\.com|axs\.com|seetickets\.us|dice\.fm|tixr\.com|eventim\.us|wl\.eventim\.us)[^"#]*)"/i)?.[1] ?? null;
+    // The show's own ticket button: a known seller, or else an outside link whose text says tickets.
+    const tix = html.match(/href="(https?:\/\/(?:www\.)?(?:ticketweb\.com|etix\.com|eventbrite\.com|ticketmaster\.com|axs\.com|seetickets\.us|dice\.fm|tixr\.com|eventim\.us|wl\.eventim\.us|[a-z0-9-]+\.frontgatetickets\.com|posh\.vip)[^"#]*)"/i)?.[1]
+      ?? [...html.matchAll(/<a\b[^>]*href="(https?:\/\/[^"#]+)"[^>]*>([\s\S]{0,200}?)<\/a>/gi)]
+        .find((m) => !m[1].startsWith(RITZ) && !/facebook|instagram|twitter|x\.com|tiktok|spotify|youtube|google|apple\.com/i.test(m[1]) && /\b(tickets?|buy|rsvp|get tix)\b/i.test(strip(m[2])))?.[1] ?? null;
     let title: string, date: string | null = null, startLabel: string | null = null, venue: string | null = null, city: string | null = null;
     if (evs.length) {
       const e = evs[0];
