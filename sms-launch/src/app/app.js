@@ -529,6 +529,10 @@
     parts.push(`<section class="card"><h2>Where people come from</h2>${d.sources.length ? tbl(['Source', 'Views', 'People', 'Tix', 'Joins'], d.sources.map((s) => tr([s.source, s.views, s.visitors, s.ticket_clicks, s.signups]))) : '<p class="muted">No visits yet.</p>'}</section>`);
     if (d.pages.length) parts.push(`<section class="card"><h2>Top pages</h2>${tbl(['Page', 'Views'], d.pages.map((p) => tr([p.path, p.views])))}</section>`);
     if (d.outbound.length) parts.push(`<section class="card"><h2>Other links clicked</h2>${tbl(['Link', 'Clicks'], d.outbound.map((o) => tr([o.link, o.clicks])))}</section>`);
+    if (d.tests && d.tests.length) {
+      const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      parts.push(`<section class="card"><h2>Your test taps</h2><p class="muted small">Taps and QR scans from this phone. They work, but they aren't counted above.</p>${tbl(['Link', 'When'], d.tests.map((x) => tr([x.label || x.go_code, when(x.at)])))}</section>`);
+    }
     if (d.devices.length) parts.push(`<p class="muted small center">${d.devices.map((x) => `${esc(x.device)}: ${x.views}`).join(' · ')}</p>`);
     $('tbody').innerHTML = parts.join('');
     $('tlinks').innerHTML = d.links.length ? d.links.map((l) => `<div class="lk" data-code="${esc(l.code)}">

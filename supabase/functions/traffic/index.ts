@@ -3,6 +3,7 @@
 // Public (no key; the site calls these):
 //   POST ?action=hit    text/plain JSON beacon from /t.js: page view, ticket click, outbound click, signup
 //   POST ?action=go     {c} -> {url}; logs one tap on a tracked link everydroplive.com/go/<code>
+//                       (taps from John's own phone, nt=true, go to site_test_hits instead; migration 051)
 // App (x-everydrop-token = notif_config.token, same key as the rest of the everydrop app):
 //   GET  ?action=stats&days=7|30|90   totals, sources, pages, ticket clicks per show and placement, links, takeaways
 //   GET  ?action=links                tracked links
@@ -339,6 +340,9 @@ Deno.serve(async (req) => {
           go_code: code, event_key: link.event_key, label: link.label, target_host: th, target_path: target.pathname.slice(0, 160),
           device: device(ua, 0), visitor: await visitorCode(req, ua),
         });
+      } else if (!bot && b.nt && (!o || ORIGINS.has(o))) {
+        // John's own phone (marked by the app): keep the tap apart so tests show without skewing stats.
+        await db.from("site_test_hits").insert({ go_code: code, label: link.label, device: device(ua, 0), app: inApp(ua) });
       }
       return json({ url: target.toString() });
     }
@@ -375,7 +379,9 @@ Deno.serve(async (req) => {
       (s as Record<string, unknown>).takeaways = takeaways(s, prev);
       (s as Record<string, unknown>).prev_totals = prev.totals;
       const { data: ins } = await db.from("traffic_insights").select("week_start, summary").order("week_start", { ascending: false }).limit(1).maybeSingle();
-      return json({ ok: true, ...s, insight: ins ?? null });
+      const { data: tests } = await db.from("site_test_hits").select("at, go_code, label, device, app")
+        .gte("at", new Date(now - Math.min(days, 30) * 86400_000).toISOString()).order("at", { ascending: false }).limit(10);
+      return json({ ok: true, ...s, insight: ins ?? null, tests: tests ?? [] });
     }
 
     if (action === "links") {
@@ -423,6 +429,7 @@ Deno.serve(async (req) => {
       const weekStart = etDay(new Date(now - 7 * 86400_000));
       await db.from("traffic_insights").upsert({ week_start: weekStart, summary, stats: { totals: cur.totals, sources: cur.sources.slice(0, 8), events: cur.events.slice(0, 8) } });
       await db.from("site_hits").delete().lt("at", new Date(now - KEEP_DAYS * 86400_000).toISOString());
+      await db.from("site_test_hits").delete().lt("at", new Date(now - 30 * 86400_000).toISOString());
       let pushed = { sent: 0 };
       if (!body.no_push) pushed = await push({ title: "everydrop: your week on the site", body: summary.slice(0, 220), url: "/app/?tab=traffic", tag: "traffic-weekly" });
       return json({ ok: true, summary, ...pushed });
