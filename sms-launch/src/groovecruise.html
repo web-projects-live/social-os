@@ -144,7 +144,7 @@ section{scroll-margin-top:76px}
 @media(min-width:560px){.vault{padding:28px 26px 24px}}
 .vault-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;font-size:.74rem;font-weight:900;letter-spacing:.11em;text-transform:uppercase;color:var(--cyan)}
 .vault-save{background:linear-gradient(100deg,var(--emerald),var(--cyan));color:#04131A;padding:4px 10px;border-radius:999px;letter-spacing:.05em;font-weight:900}
-.code-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(3,5,20,.88);border:2px dashed rgba(92,255,176,.58);margin-bottom:14px;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
+.code-box{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(3,5,20,.88);border:2px dashed rgba(92,255,176,.58);margin-bottom:14px;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
 .code-box:hover{border-color:var(--cyan);box-shadow:0 0 28px rgba(59,232,255,.22)}
 .code-box:active{transform:scale(.99)}
 .code-val{font-family:"Montserrat",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(1.65rem,7vw,2.45rem);font-weight:900;letter-spacing:.09em;color:#fff;text-shadow:0 0 22px rgba(92,255,176,.45);user-select:all}
@@ -282,7 +282,6 @@ section{scroll-margin-top:76px}
 
       <div class="code-box" id="code-box" role="button" tabindex="0" aria-label="{{T_COPY_CHIP}} {{GC28_PROMO_CODE}}">
         <span class="code-val" id="code-value">{{GC28_PROMO_CODE}}</span>
-        <span class="copy-chip" id="copy-chip">{{T_COPY_CHIP}}</span>
       </div>
 
       <div class="vault-actions" data-event="groove-cruise-2028" data-event-name="Groove Cruise Miami 2028">
@@ -512,7 +511,7 @@ section{scroll-margin-top:76px}
   function copyCode(sourceLabel) {
     var done = function () {
       box.classList.add('copied');
-      chip.textContent = TXT.copiedChip;
+      if (chip) chip.textContent = TXT.copiedChip;
       mainBtn.textContent = TXT.copiedMain;
       if (barBtn) barBtn.textContent = TXT.copiedChip;
       toast.textContent = TXT.toast;

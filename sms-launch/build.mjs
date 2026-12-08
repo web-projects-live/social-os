@@ -81,7 +81,7 @@ for (const k of missing) cfg[k] = '[pending]';
 const outDir = preview ? './dist-preview/' : './dist/';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stripHtml = (s) => String(s).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
-const jesc = (s) => JSON.stringify(stripHtml(s)).slice(1, -1);
+const jesc = (s) => JSON.stringify(stripHtml(s)).slice(1, -1).replace(/'/g, '\\u0027');
 
 function pagePublicUrl(siteUrl, localeObj, pageSlug) {
   const pre = localeObj.prefix ? `/${localeObj.prefix}` : '';
