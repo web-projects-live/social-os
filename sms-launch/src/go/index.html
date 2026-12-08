@@ -22,20 +22,49 @@
   var q = new URLSearchParams(location.search);
   var code = (q.get('c') || location.search.replace(/^\?/, '').split('&')[0] || '').toLowerCase();
   var home = 'https://everydroplive.com/';
+  var FALLBACK = {
+    'gads-gc28': 'https://everydroplive.com/groovecruise?utm_source=google_ads&utm_medium=cpc&utm_campaign=gc28_promo_code&via=gads-gc28',
+    'gads-ai-gc28': 'https://everydroplive.com/groovecruise?utm_source=google_ai_ads&utm_medium=cpc&utm_campaign=gc28_ai_search&via=gads-ai-gc28',
+    'copilot-gc28': 'https://everydroplive.com/groovecruise?utm_source=bing_copilot&utm_medium=cpc&utm_campaign=gc28_copilot&via=copilot-gc28',
+    'meta-gc28': 'https://everydroplive.com/groovecruise?utm_source=meta_ads&utm_medium=paid_social&utm_campaign=gc28_launch&via=meta-gc28',
+    'ai-gc28': 'https://everydroplive.com/groovecruise?utm_source=ai_assistant&utm_medium=organic_ai&utm_campaign=gc28_geo&via=ai-gc28',
+    'bio-gc28': 'https://everydroplive.com/groovecruise?via=bio-gc28',
+    'crew-gc28': 'https://www.groovecruise.com/groove-cruise-2028',
+    'crew-gc28-info': 'https://everydroplive.com/groovecruise?via=crew-gc28-info',
+    'ig-gc28': 'https://everydroplive.com/groovecruise?utm_source=instagram&utm_medium=social&utm_campaign=gc28_organic&via=ig-gc28',
+    'dm-gc28': 'https://everydroplive.com/groovecruise?utm_source=dm&utm_medium=messaging&utm_campaign=gc28_concierge&via=dm-gc28',
+    'tt-gc28': 'https://everydroplive.com/groovecruise?utm_source=tiktok&utm_medium=social&utm_campaign=gc28_organic&via=tt-gc28',
+    'fb-gc28': 'https://everydroplive.com/groovecruise?utm_source=facebook&utm_medium=social&utm_campaign=gc28_fl_groups&via=fb-gc28',
+    'yt-gc28': 'https://everydroplive.com/groovecruise?utm_source=youtube&utm_medium=video&utm_campaign=gc28_shorts&via=yt-gc28',
+    'reddit-gc28': 'https://everydroplive.com/groovecruise?utm_source=reddit&utm_medium=community&utm_campaign=gc28_reddit&via=reddit-gc28',
+    'radiate-gc28': 'https://everydroplive.com/groovecruise?utm_source=radiate&utm_medium=community&utm_campaign=gc28_radiate&via=radiate-gc28',
+    'qr-gc28': 'https://everydroplive.com/groovecruise?utm_source=qr_card&utm_medium=irl&utm_campaign=gc28_wonderland_irl&via=qr-gc28',
+    'es-wa-gc28': 'https://everydroplive.com/es/groovecruise?utm_source=meta_whatsapp&utm_medium=paid_chat&utm_campaign=gc28_es_latam&via=es-wa-gc28',
+    'es-tt-gc28': 'https://everydroplive.com/es/groovecruise?utm_source=tiktok_es&utm_medium=paid_social&utm_campaign=gc28_es_tiktok&via=es-tt-gc28',
+    'pt-wa-gc28': 'https://everydroplive.com/pt/groovecruise?utm_source=meta_whatsapp_br&utm_medium=paid_chat&utm_campaign=gc28_pt_brasil&via=pt-wa-gc28',
+    'pt-tt-gc28': 'https://everydroplive.com/pt/groovecruise?utm_source=tiktok_br&utm_medium=paid_social&utm_campaign=gc28_pt_tiktok&via=pt-tt-gc28',
+    'fr-qc-gc28': 'https://everydroplive.com/fr/groovecruise?utm_source=fr_edm&utm_medium=paid_local&utm_campaign=gc28_fr_quebec_france&via=fr-qc-gc28',
+    'de-dach-gc28': 'https://everydroplive.com/de/groovecruise?utm_source=dach_search_social&utm_medium=paid_local&utm_campaign=gc28_de_dach&via=de-dach-gc28',
+    'nl-be-gc28': 'https://everydroplive.com/nl/groovecruise?utm_source=nl_edm&utm_medium=paid_local&utm_campaign=gc28_nl_benelux&via=nl-be-gc28',
+    'ko-naver-gc28': 'https://everydroplive.com/ko/groovecruise?utm_source=naver_kakao&utm_medium=local_search&utm_campaign=gc28_ko_korea&via=ko-naver-gc28',
+    'ja-line-gc28': 'https://everydroplive.com/ja/groovecruise?utm_source=yahoo_line_x&utm_medium=local_social&utm_campaign=gc28_ja_japan&via=ja-line-gc28'
+  };
+  var fb = FALLBACK[code] || home;
   function go(u) { location.replace(u); }
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(code)) return go(home);
   var ref = '';
   try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) {}
   var nt = false;
   try { nt = localStorage.getItem('ed_notrack') === '1'; } catch (e) {}
-  var done = false, t = setTimeout(function () { if (!done) { done = true; go(home); } }, 4000);
+  var done = false, t = setTimeout(function () { if (!done) { done = true; go(fb); } }, 4000);
   fetch('https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/traffic?action=go', {
     method: 'POST', headers: { 'content-type': 'text/plain' },
     body: JSON.stringify({ c: code, r: ref, us: q.get('utm_source') || '', um: q.get('utm_medium') || '', uc: q.get('utm_campaign') || '', nt: nt })
   }).then(function (r) { return r.json(); }).then(function (d) {
     if (done) return; done = true; clearTimeout(t);
-    go(d && d.url ? d.url : home);
-  }).catch(function () { if (!done) { done = true; clearTimeout(t); go(home); } });
+    var u = d && d.url;
+    go(u && u !== home ? u : fb);
+  }).catch(function () { if (!done) { done = true; clearTimeout(t); go(fb); } });
 })();
 </script>
 <noscript><p><a href="https://everydroplive.com/">Continue to everydrop</a></p></noscript>
