@@ -102,6 +102,16 @@ section{scroll-margin-top:70px}
 .asof{color:var(--muted);font-size:.85rem;margin-top:16px}
 @media(min-width:860px){.tiers{grid-template-columns:1fr 1.15fr 1fr;align-items:center}}
 
+/* crew code */
+.codebar{margin:26px auto 0;max-width:520px;text-align:center}
+.cb-k{font-size:.74rem;font-weight:900;letter-spacing:.11em;text-transform:uppercase;color:var(--ice);margin:0 0 10px}
+.cb-box{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(3,5,20,.88);border:2px dashed rgba(159,243,255,.55);color:#fff;cursor:pointer;font:inherit;transition:border-color .2s,box-shadow .2s}
+.cb-box:hover{border-color:var(--ice);box-shadow:0 0 28px rgba(59,232,255,.22)}
+.cb-val{font-weight:900;font-size:clamp(1.5rem,7vw,2.2rem);letter-spacing:.09em;text-shadow:0 0 22px rgba(59,232,255,.4)}
+.cb-chip{flex:none;padding:10px 14px;border-radius:12px;background:rgba(159,243,255,.16);color:var(--ice);font-weight:800;font-size:.84rem;box-shadow:0 0 0 1px rgba(159,243,255,.45) inset}
+.cb-box.copied{border-style:solid;border-color:var(--ice)}.cb-box.copied .cb-chip{background:var(--ice);color:#04131A}
+.cb-note{color:var(--muted);font-size:.85rem;line-height:1.5;margin:10px 0 0}
+
 /* vip feature */
 .vip-why{display:grid;gap:12px;margin-top:22px}
 .vip-why div{padding:16px 18px;border-radius:16px;background:rgba(255,210,122,.07);box-shadow:0 0 0 1px rgba(255,210,122,.22) inset}
@@ -167,6 +177,7 @@ section{scroll-margin-top:70px}
       <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets, from $22.74</a>
       <a class="btn btn-ghost" href="#walkthrough">▶ Watch the walkthrough</a>
       <p class="fine">Tier 1 price with fees, on Posh as of Dec 5. It goes up as each tier sells out.</p>
+      <p class="fine">Crew code <b>EVERYDROP</b> takes a discount off at checkout. <a href="#tickets">Details</a></p>
     </div>
   </div>
 </header>
@@ -274,6 +285,12 @@ section{scroll-margin-top:70px}
     </div>
     <p class="asof center">Prices and perks as listed on Posh on Dec 5, 2026. All sales are final.</p>
 
+    <div class="codebar reveal" id="crew-code">
+      <p class="cb-k">Crew discount code</p>
+      <button type="button" class="cb-box" id="cb-copy" aria-label="Copy the code EVERYDROP"><span class="cb-val">EVERYDROP</span><span class="cb-chip" id="cb-chip">Copy</span></button>
+      <p class="cb-note">Enter it in the promo code box when you check out on Posh and it takes a discount off. The prices above are before the code.</p>
+    </div>
+
     <div class="vip-why">
       <div class="reveal"><b>Drinks included</b><p>All you can drink top shelf liquor on the warehouse stage, built into your ticket.</p></div>
       <div class="reveal"><b>Somewhere to breathe</b><p>Access to the VIP area when you need a break from the floor.</p></div>
@@ -317,6 +334,7 @@ section{scroll-margin-top:70px}
     <details class="reveal"><summary>How old do I need to be?</summary><p>18+ to enter and 21+ to drink. The VIP ticket is 21+ to buy. Bring a government ID.</p></details>
     <details class="reveal"><summary>Is there a dress code?</summary><p>Yes. Christmas rave attire is required for entry. Check the <a href="wonderland-outfits">outfit ideas</a> if you need a plan.</p></details>
     <details class="reveal"><summary>What does VIP get me?</summary><p>GA admission plus all you can drink top shelf liquor, access to the VIP area, a VIP lanyard, candy and Xmas trinkets. The drink special is only on the warehouse stage and only for guests 21 and older.</p></details>
+    <details class="reveal"><summary>Is there a discount code?</summary><p>Yes. Use the crew code <b>EVERYDROP</b> in the promo code box at checkout on Posh for a discount.</p></details>
     <details class="reveal"><summary>Can I get a refund?</summary><p>Posh lists all sales as final, so lock in your plans before you buy.</p></details>
     <details class="reveal"><summary>I'm coming alone. Is that weird?</summary><p>Not at all. Join the {{BRAND_NAME}} group chat below, meet people before the night and find each other inside.</p></details>
   </div>
@@ -472,6 +490,13 @@ section{scroll-margin-top:70px}
       document.querySelectorAll('.vcard video').forEach(function (o) { if (o !== v) o.pause(); });
       v.controls = true; v.muted = false; c.classList.add('playing'); v.play();
     });
+  });
+  // tap-to-copy crew code
+  var cb = document.getElementById('cb-copy'), chip = document.getElementById('cb-chip');
+  if (cb) cb.addEventListener('click', function () {
+    function done() { cb.classList.add('copied'); chip.textContent = 'Copied'; setTimeout(function () { cb.classList.remove('copied'); chip.textContent = 'Copy'; }, 2200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('EVERYDROP').then(done, function () {});
+    else { var r = document.createRange(); r.selectNodeContents(cb.querySelector('.cb-val')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (e) {} }
   });
   // sticky ticket bar after the hero
   var bar = document.getElementById('tbar'), hero = document.getElementById('top'), fin = document.querySelector('.final');
