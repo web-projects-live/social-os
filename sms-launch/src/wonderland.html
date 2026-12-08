@@ -111,6 +111,10 @@ section{scroll-margin-top:70px}
 .cb-chip{flex:none;padding:10px 14px;border-radius:12px;background:rgba(159,243,255,.16);color:var(--ice);font-weight:800;font-size:.84rem;box-shadow:0 0 0 1px rgba(159,243,255,.45) inset}
 .cb-box.copied{border-style:solid;border-color:var(--ice)}.cb-box.copied .cb-chip{background:var(--ice);color:#04131A}
 .cb-note{color:var(--muted);font-size:.85rem;line-height:1.5;margin:10px 0 0}
+.cb-stack{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.cb-mini{font-size:.68rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--ice)}
+.cb-hero{background:rgba(5,7,28,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-color:rgba(159,243,255,.8);box-shadow:0 0 26px rgba(59,232,255,.22)}
+.cb-hero .cb-val{font-size:clamp(1.35rem,6vw,1.8rem)}
 
 /* vip feature */
 .vip-why{display:grid;gap:12px;margin-top:22px}
@@ -175,9 +179,9 @@ section{scroll-margin-top:70px}
     <p class="tag">Two venues, one night. Underground house in a warehouse takeover, reggaeton heat in a Latin club, and a crowd in Santa hats who came to go all night.</p>
     <div class="hero-cta" data-event="project-wonderland" data-event-name="Project Wonderland">
       <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets, from $22.74</a>
+      <button type="button" class="cb-box cb-hero" data-copy="EVERYDROP" aria-label="Copy the crew discount code EVERYDROP"><span class="cb-stack"><span class="cb-mini">Crew discount code, paste at checkout</span><span class="cb-val">EVERYDROP</span></span><span class="cb-chip" data-label>Tap to copy</span></button>
       <a class="btn btn-ghost" href="#walkthrough">▶ Watch the walkthrough</a>
       <p class="fine">Tier 1 price with fees, on Posh as of Dec 5. It goes up as each tier sells out.</p>
-      <p class="fine">Crew code <b>EVERYDROP</b> takes a discount off at checkout. <a href="#tickets">Details</a></p>
     </div>
   </div>
 </header>
@@ -287,7 +291,7 @@ section{scroll-margin-top:70px}
 
     <div class="codebar reveal" id="crew-code">
       <p class="cb-k">Crew discount code</p>
-      <button type="button" class="cb-box" id="cb-copy" aria-label="Copy the code EVERYDROP"><span class="cb-val">EVERYDROP</span><span class="cb-chip" id="cb-chip">Copy</span></button>
+      <button type="button" class="cb-box" id="cb-copy" data-copy="EVERYDROP" aria-label="Copy the code EVERYDROP"><span class="cb-val">EVERYDROP</span><span class="cb-chip" data-label>Copy</span></button>
       <p class="cb-note">Enter it in the promo code box when you check out on Posh and it takes a discount off. The prices above are before the code.</p>
     </div>
 
@@ -491,12 +495,15 @@ section{scroll-margin-top:70px}
       v.controls = true; v.muted = false; c.classList.add('playing'); v.play();
     });
   });
-  // tap-to-copy crew code
-  var cb = document.getElementById('cb-copy'), chip = document.getElementById('cb-chip');
-  if (cb) cb.addEventListener('click', function () {
-    function done() { cb.classList.add('copied'); chip.textContent = 'Copied'; setTimeout(function () { cb.classList.remove('copied'); chip.textContent = 'Copy'; }, 2200); }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('EVERYDROP').then(done, function () {});
-    else { var r = document.createRange(); r.selectNodeContents(cb.querySelector('.cb-val')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (e) {} }
+  // tap-to-copy crew code (hero button + tickets box)
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    var lab = b.querySelector('[data-label]'), orig = lab ? lab.textContent : '', code = b.getAttribute('data-copy');
+    b.addEventListener('click', function () {
+      function done() { b.classList.add('copied'); if (lab) lab.textContent = 'Copied ✓'; setTimeout(function () { b.classList.remove('copied'); if (lab) lab.textContent = orig; }, 2200); }
+      function fallback() { var r = document.createRange(); r.selectNodeContents(b.querySelector('.cb-val')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (ok) done(); else if (lab) lab.textContent = 'Press and hold to copy'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback);
+      else fallback();
+    });
   });
   // sticky ticket bar after the hero
   var bar = document.getElementById('tbar'), hero = document.getElementById('top'), fin = document.querySelector('.final');
