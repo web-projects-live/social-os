@@ -14,5 +14,8 @@
   "FACEBOOK_URL": "https://www.facebook.com/profile.php?id=61596812142897",
   "X_URL": "https://x.com/everydroplive",
   "SUPABASE_URL": "https://zskqjwwcyczezouglzmi.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx"
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx",
+  "GC28_PROMO_CODE": "EVERYDROP",
+  "GC28_BOOKING_URL": "https://www.groovecruise.com/groove-cruise-2028",
+  "INDEXNOW_KEY": "ed7gc28indexnow9f4a2c1b8e3d5a7f"
 }

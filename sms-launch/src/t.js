@@ -23,7 +23,7 @@
     try { if (navigator.sendBeacon && navigator.sendBeacon(EP, new Blob([s], { type: 'text/plain' }))) return; } catch (e) {}
     try { fetch(EP, { method: 'POST', body: s, keepalive: true, mode: 'no-cors', headers: { 'content-type': 'text/plain' } }); } catch (e) {}
   }
-  var TICKET = /(^|\.)(posh\.vip|eventim\.us|eventim\.com|ticketmaster\.com|livenation\.com|eventbrite\.com|dice\.fm|seetickets\.us|axs\.com|tixr\.com|etix\.com|shotgun\.live|ra\.co|universe\.com|frontgatetickets\.com|showclix\.com|ticketweb\.com|tickets\.com|tixfly\.com|ticketfairy\.com)$/;
+  var TICKET = /(^|\.)(groovecruise\.com|whettravel\.com|posh\.vip|eventim\.us|eventim\.com|ticketmaster\.com|livenation\.com|eventbrite\.com|dice\.fm|seetickets\.us|axs\.com|tixr\.com|etix\.com|shotgun\.live|ra\.co|universe\.com|frontgatetickets\.com|showclix\.com|ticketweb\.com|tickets\.com|tixfly\.com|ticketfairy\.com)$/;
   function eventOf(a) {
     var d = a.closest('[data-event]');
     if (d) return { e: d.getAttribute('data-event'), n: d.getAttribute('data-event-name') || '' };

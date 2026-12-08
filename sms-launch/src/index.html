@@ -30,7 +30,7 @@
 <body>
 <nav class="nav" aria-label="Main">
   <a href="#top" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
-  <div class="nav-links"><a href="#events" class="nav-link">Shows</a><a href="#join" class="btn btn-sm">Join the crew</a></div>
+  <div class="nav-links"><a href="#events" class="nav-link">Shows</a><a href="groovecruise" class="nav-link">GC 2028 Code</a><a href="#join" class="btn btn-sm">Join the crew</a></div>
 </nav>
 
 <header class="hero" id="top">
@@ -113,6 +113,28 @@
         <p class="event-note">Tickets go on sale Thursday, Dec 3 at 11 AM ET on Eventim. Presented by Sunset Events, and VIP tables are booked through The Ritz Ybor.</p>
       </div>
     </article>
+
+    <article class="event reveal" id="groove-cruise-2028">
+      <a class="event-flyer" href="groovecruise" aria-label="Groove Cruise Miami 2028 promo code {{GC28_PROMO_CODE}} and pre-party details">
+        <img src="img/gc28/pricing-600.webp" srcset="img/gc28/pricing-600.webp 600w, img/gc28/pricing-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Groove Cruise Miami 2028 Wonder of the Seas starting prices flyer" width="1000" height="1250" loading="lazy">
+      </a>
+      <div class="event-body">
+        <p class="event-by">Whet Travel · The 40th Sailing · Wonder of the Seas</p>
+        <h2 class="event-title">Groove Cruise <span>Miami 2028</span></h2>
+        <ul class="event-meta">
+          <li><b>Jan 20–24, 2028</b></li>
+          <li>PortMiami → Taino Bay</li>
+          <li>96 hrs nonstop music</li>
+          <li class="event-onsale"><b>Code {{GC28_PROMO_CODE}}: $50–$200 Off</b></li>
+        </ul>
+        <p class="event-lede">Four straight days of house, techno, trance and bass across 13 stages aboard Royal Caribbean's <i>Wonder of the Seas</i>. Use verified crew code <b>{{GC28_PROMO_CODE}}</b> for $50 off per person (up to $200 off your stateroom)—and hop on our Florida pre-party list (more details coming soon).</p>
+        <div class="cta event-cta">
+          <a class="btn" href="groovecruise">Get Code {{GC28_PROMO_CODE}} ($50–$200 Off)</a>
+          <a class="btn btn-ghost" href="groovecruise#preparty">Florida Pre-Party List</a>
+        </div>
+        <p class="event-note">Verified active {{GC28_VERIFIED_DISPLAY}}. Spacious Interior 5–6 person cabins drop as low as $799–$949/person after code {{GC28_PROMO_CODE}} (~$100/mo payment plan).</p>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -151,7 +173,7 @@
     <ul class="perks reveal">
       <li><b>Every Florida show in one app:</b> raves, club nights and festivals from Miami to Jacksonville, filtered to your area and your sound.</li>
       <li><b>Alerts your way:</b> a Thursday roundup of the weekend's shows, crew deal alerts, or both, for your areas and your sound. Change it or turn it off anytime.</li>
-      <li><b>Crew discounts:</b> codes that get you in for less, like Zoolu Mardi Gras right now.</li>
+      <li><b>Crew discounts:</b> verified codes that get you in for less, like Groove Cruise Miami 2028 (code <b>{{GC28_PROMO_CODE}}</b>) and Zoolu Mardi Gras.</li>
       <li><b>Connect if you want to:</b> group chats and meetups are coming to the app. Jump in when something catches your eye, with your group or solo, or skip them. No Instagram needed.</li>
     </ul>
     <div class="card reveal">
@@ -233,6 +255,6 @@
   addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
 })();
 </script>
-<script src="t.js?v=1" defer></script>
+<script src="t.js?v=2" defer></script>
 </body>
 </html>

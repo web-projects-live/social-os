@@ -78,6 +78,8 @@ const REF_NAMES: [RegExp, string][] = [
   [/(^|\.)google\./, "google"], [/(^|\.)bing\.com$/, "bing"], [/duckduckgo\.com$/, "duckduckgo"], [/(^|\.)reddit\.com$/, "reddit"],
   [/(^|\.)patch\.com$/, "patch"], [/(^|\.)posh\.vip$/, "posh"], [/(^|\.)edmtrain\.com$/, "edmtrain"], [/(^|\.)linktr\.ee$/, "linktree"],
   [/(^|\.)youtube\.com$/, "youtube"], [/(^|\.)discord\.com$/, "discord"],
+  [/(^|\.)chatgpt\.com$|(^|\.)openai\.com$/, "chatgpt"], [/(^|\.)perplexity\.ai$/, "perplexity"],
+  [/(^|\.)claude\.ai$/, "claude"], [/(^|\.)copilot\.microsoft\.com$/, "copilot"], [/(^|\.)gemini\.google\.com$/, "gemini"],
 ];
 function sourceOf(r: { go_code?: string | null; utm_source?: string | null; ref_host?: string | null; app?: string | null }, labels: Map<string, string>) {
   if (r.go_code) return `link:${r.go_code}`;
@@ -93,7 +95,7 @@ function sourceOf(r: { go_code?: string | null; utm_source?: string | null; ref_
 const sourceLabel = (s: string, labels: Map<string, string>) =>
   s.startsWith("link:") ? `${labels.get(s.slice(5)) ?? s.slice(5)} (tracked link)` : s === "direct" ? "Direct or unknown" : s;
 
-const TICKET_HOST = /(^|\.)(posh\.vip|eventim\.us|eventim\.com|ticketmaster\.com|livenation\.com|eventbrite\.com|dice\.fm|seetickets\.us|axs\.com|tixr\.com|etix\.com|shotgun\.live|ra\.co|universe\.com|frontgatetickets\.com|showclix\.com|ticketweb\.com|tickets\.com|tixfly\.com|ticketfairy\.com)$/;
+const TICKET_HOST = /(^|\.)(groovecruise\.com|whettravel\.com|posh\.vip|eventim\.us|eventim\.com|ticketmaster\.com|livenation\.com|eventbrite\.com|dice\.fm|seetickets\.us|axs\.com|tixr\.com|etix\.com|shotgun\.live|ra\.co|universe\.com|frontgatetickets\.com|showclix\.com|ticketweb\.com|tickets\.com|tixfly\.com|ticketfairy\.com)$/;
 
 async function push(note: { title: string; body: string; url: string; tag: string }) {
   const { data: k } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).maybeSingle();

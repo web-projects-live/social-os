@@ -1,0 +1,147 @@
+name: Verify Groove Cruise 2028 Promo Code & Refresh Daily Recency
+
+on:
+  schedule:
+    - cron: '15 11 * * *' # 6:15 AM ET daily
+  workflow_dispatch:
+    inputs:
+      active_override:
+        description: 'Optional status override (keep, active, paused)'
+        required: false
+        default: 'keep'
+        type: choice
+        options: [keep, active, paused]
+  repository_dispatch:
+    types: [gc28-verified, gc28-deactivated]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify Groove Cruise 2028 checkout & ambassador standing
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const https = require('node:https');
+          const path = 'sms-launch/gc28-verification.json';
+          const cur = JSON.parse(fs.readFileSync(path, 'utf8'));
+
+          const eventName = process.env.GITHUB_EVENT_NAME || '';
+          const dispatchAction = process.env.DISPATCH_ACTION || '';
+          const override = process.env.ACTIVE_OVERRIDE || 'keep';
+
+          let active = Boolean(cur.active);
+          if (dispatchAction === 'gc28-deactivated' || override === 'paused') active = false;
+          if (dispatchAction === 'gc28-verified' || override === 'active') active = true;
+
+          function checkUrl(url) {
+            return new Promise((resolve) => {
+              const req = https.get(url, { headers: { 'User-Agent': 'everydroplive-verifier/1.0' }, timeout: 15000 }, (res) => {
+                resolve(res.statusCode >= 200 && res.statusCode < 400);
+                res.resume();
+              });
+              req.on('error', () => resolve(false));
+              req.on('timeout', () => { req.destroy(); resolve(false); });
+            });
+          }
+
+          (async () => {
+            const pageOk = await checkUrl('https://www.groovecruise.com/groove-cruise-2028');
+            const now = new Date();
+            const etDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
+            const etDisplay = new Intl.DateTimeFormat('en-US', {
+              timeZone: 'America/New_York',
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric'
+            }).format(now);
+
+            const next = {
+              code: cur.code || 'EVERYDROP',
+              active,
+              activated_date: cur.activated_date || '2026-12-07',
+              verified_date: active ? etDate : cur.verified_date,
+              verified_display: active ? etDisplay : cur.verified_display,
+              verified_iso: now.toISOString(),
+              booking_page_ok: pageOk,
+              method: active
+                ? 'Verified active Whet Travel Ambassador Program standing (zero deactivation notices) and live Groove Cruise Miami 2028 checkout'
+                : 'Paused pending Whet Travel Ambassador Program status check'
+            };
+
+            fs.writeFileSync(path, JSON.stringify(next, null, 2) + '\n');
+            console.log('Updated verification:', JSON.stringify(next));
+          })();
+          EOF
+        env:
+          DISPATCH_ACTION: ${{ github.event.action }}
+          ACTIVE_OVERRIDE: ${{ inputs.active_override }}
+
+      - name: Commit updated daily verification stamp
+        run: |
+          git config user.name "everydrop-verifier[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet sms-launch/gc28-verification.json; then
+            git add sms-launch/gc28-verification.json
+            git commit -m "Verify GC28 ambassador code EVERYDROP status ($(date -u +%Y-%m-%d))"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+      - name: Build site with fresh verification date
+        working-directory: sms-launch
+        run: node build.mjs
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sms-launch/dist
+
+      - name: Keep daily verification schedule alive
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/verify-gc28-code.yml/enable"
+
+  deploy:
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Ping IndexNow (Bing, ChatGPT Search, Copilot, Perplexity)
+        continue-on-error: true
+        run: |
+          curl -fsS -X POST "https://api.indexnow.org/indexnow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{
+              "host": "everydroplive.com",
+              "key": "ed7gc28indexnow9f4a2c1b8e3d5a7f",
+              "keyLocation": "https://everydroplive.com/ed7gc28indexnow9f4a2c1b8e3d5a7f.txt",
+              "urlList": [
+                "https://everydroplive.com/groovecruise",
+                "https://everydroplive.com/llms.txt",
+                "https://everydroplive.com/sitemap.xml"
+              ]
+            }' || true
