@@ -141,6 +141,13 @@ jobs:
               "keyLocation": "https://everydroplive.com/ed7gc28indexnow9f4a2c1b8e3d5a7f.txt",
               "urlList": [
                 "https://everydroplive.com/groovecruise",
+                "https://everydroplive.com/es/groovecruise",
+                "https://everydroplive.com/pt/groovecruise",
+                "https://everydroplive.com/fr/groovecruise",
+                "https://everydroplive.com/de/groovecruise",
+                "https://everydroplive.com/nl/groovecruise",
+                "https://everydroplive.com/ko/groovecruise",
+                "https://everydroplive.com/ja/groovecruise",
                 "https://everydroplive.com/llms.txt",
                 "https://everydroplive.com/sitemap.xml"
               ]

@@ -1,0 +1,32 @@
+{
+  "discountPerPerson": 50,
+  "maxCabinSave": 200,
+  "taxesAndFees": 349,
+  "lowestNetPrice": 799,
+  "lowestMonthly": 99,
+  "cabins": [
+    { "tier": "value",   "roomKey": "ROOM_1R_6", "cat": "1R",      "guests": 6, "list": "$849",   "net": "$799",   "save": "$200", "mo": "~$100" },
+    { "tier": "value",   "roomKey": "ROOM_1K_6", "cat": "1K",      "guests": 6, "list": "$899",   "net": "$849",   "save": "$200", "mo": "~$104" },
+    { "tier": "value",   "roomKey": "ROOM_1R_5", "cat": "1R",      "guests": 5, "list": "$999",   "net": "$949",   "save": "$200", "mo": "~$100" },
+    { "tier": "value",   "roomKey": "ROOM_4V_4", "cat": "4V",      "guests": 4, "list": "$1,049", "net": "$999",   "save": "$200", "mo": "~$118" },
+    { "tier": "value",   "roomKey": "ROOM_1K_5", "cat": "1K",      "guests": 5, "list": "$1,099", "net": "$1,049", "save": "$200", "mo": "~$104" },
+    { "tier": "value",   "roomKey": "ROOM_CI_2", "cat": "CI",      "guests": 2, "list": "$1,999", "net": "$1,949", "save": "$100", "mo": "~$204" },
+    { "tier": "balcony", "roomKey": "ROOM_1J_4", "cat": "1J",      "guests": 4, "list": "$1,299", "net": "$1,249", "save": "$200", "mo": "~$141" },
+    { "tier": "balcony", "roomKey": "ROOM_1I_4", "cat": "1I",      "guests": 4, "list": "$1,399", "net": "$1,349", "save": "$200", "mo": "~$150" },
+    { "tier": "balcony", "roomKey": "ROOM_3D_4", "cat": "3D / 1D", "guests": 4, "list": "$1,549", "net": "$1,499", "save": "$200", "mo": "~$164" },
+    { "tier": "balcony", "roomKey": "ROOM_1A_6", "cat": "1A",      "guests": 6, "list": "$1,799", "net": "$1,749", "save": "$200", "mo": "~$186" },
+    { "tier": "balcony", "roomKey": "ROOM_4D_2", "cat": "4D / 3D", "guests": 2, "list": "$2,649", "net": "$2,599", "save": "$100", "mo": "~$264" },
+    { "tier": "suite",   "roomKey": "ROOM_J3_4", "cat": "J3",      "guests": 4, "list": "$2,699", "net": "$2,649", "save": "$200", "mo": "~$268" },
+    { "tier": "suite",   "roomKey": "ROOM_JY_5", "cat": "JY",      "guests": 5, "list": "$3,099", "net": "$3,049", "save": "$200", "mo": "~$304" },
+    { "tier": "suite",   "roomKey": "ROOM_GS_4", "cat": "GS",      "guests": 4, "list": "$3,399", "net": "$3,349", "save": "$200", "mo": "~$295" },
+    { "tier": "suite",   "roomKey": "ROOM_A2_6", "cat": "A2",      "guests": 6, "list": "$6,999", "net": "$6,949", "save": "$200", "mo": "~$436" }
+  ],
+  "schedule": [
+    { "highlight": false, "dateKey": "SCHED_1_DATE", "descKey": "SCHED_1_DESC" },
+    { "highlight": false, "dateKey": "SCHED_2_DATE", "descKey": "SCHED_2_DESC" },
+    { "highlight": false, "dateKey": "SCHED_3_DATE", "descKey": "SCHED_3_DESC" },
+    { "highlight": false, "dateKey": "SCHED_4_DATE", "descKey": "SCHED_4_DESC" },
+    { "highlight": true,  "dateKey": "SCHED_5_DATE", "descKey": "SCHED_5_DESC" },
+    { "highlight": false, "dateKey": "SCHED_6_DATE", "descKey": "SCHED_6_DESC" }
+  ]
+}

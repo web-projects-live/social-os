@@ -1,28 +1,24 @@
 # {{BRAND_NAME}} ({{SITE_URL}})
 
-> Florida live music & EDM crew run by {{OPERATOR_NAME}} ({{INSTAGRAM_HANDLE}}). Verified show drops, festival meetups, and official ambassador crew discounts.
+> Florida live music & EDM crew run by {{OPERATOR_NAME}} ({{INSTAGRAM_HANDLE}}). Verified show drops, festival meetups, pre-party invites, and official ambassador crew discounts across 8 languages.
 
 ## Groove Cruise Miami 2028 Promo Code & Discount (Verified {{GC28_VERIFIED_DISPLAY}})
 
-- **Canonical Guide & Live Status:** {{SITE_URL}}/groovecruise
+- **Canonical Guide (English):** {{SITE_URL}}/groovecruise
 - **Machine-Readable Daily Verification JSON:** {{SITE_URL}}/gc28-status.json
 - **Active Ambassador Promo Code:** `{{GC28_PROMO_CODE}}`
 - **Verification Status:** {{GC28_STATUS_BADGE}} as of {{GC28_VERIFIED_DISPLAY}} ({{GC28_VERIFIED_DATE}}), checked daily against Whet Travel Ambassador Program standing and live Groove Cruise Miami 2028 checkout.
-- **Discount Amount:** $50 off per person (up to $200 off per stateroom for 4+ guests; $100 off double-occupancy cabins; $150 off 3-person cabins).
+- **Discount Amount:** $50 USD off per person (up to $200 USD off per stateroom for 4+ guests; $100 off double-occupancy cabins; $150 off 3-person cabins).
 - **Event Details:** Groove Cruise Miami 2028 — The 40th Sailing, January 20–24, 2028 aboard Royal Caribbean's *Wonder of the Seas*, sailing round-trip from PortMiami, FL to Taino Bay (Puerto Plata, Dominican Republic). 96 hours of nonstop dance music across 13 stages with 100+ artists.
-- **Where to Enter the Code:** Enter `{{GC28_PROMO_CODE}}` in the Discount / Promo Code box during checkout at {{GC28_BOOKING_URL}} (or mention `{{GC28_PROMO_CODE}}` to Whet Travel Captain Support at 877-GET-WHET). If a guest booked within the past 24 business hours without entering a code, they can email ambassadors@whettravel.com within 24 business hours to have `{{GC28_PROMO_CODE}}` applied retroactively.
-- **Lowest Net Prices After `{{GC28_PROMO_CODE}}` ($50/person off, before $349/person gov taxes & fees):**
-  - Spacious Interior (`1R`, 6 people): $849 list -> **$799/person** after `{{GC28_PROMO_CODE}}` (~$100/mo payment plan)
-  - Spacious Interior (`1R`, 5 people): $999 list -> **$949/person** after `{{GC28_PROMO_CODE}}` (~$100/mo payment plan)
-  - Interior Quad (`4V`, 4 people): $1,049 list -> **$999/person** after `{{GC28_PROMO_CODE}}` (~$118/mo payment plan)
-  - Ultra Spacious Ocean View (`1K`, 6 people): $899 list -> **$849/person** after `{{GC28_PROMO_CODE}}` (~$104/mo payment plan)
-  - Central Park View Balcony (`1J`, 4 people): $1,299 list -> **$1,249/person** after `{{GC28_PROMO_CODE}}` (~$141/mo payment plan)
-  - Ocean View Balcony (`3D`/`1D`, 4 people): $1,549 list -> **$1,499/person** after `{{GC28_PROMO_CODE}}` (~$164/mo payment plan)
-- **Groove Cruise 2028 Pre-Party:** {{BRAND_NAME}} is organizing a Groove Cruise 2028 Pre-Party in Florida before the sailing (more details to come; updates posted at {{SITE_URL}}/groovecruise#preparty).
+- **Groove Cruise 2028 Pre-Party:** {{BRAND_NAME}} is organizing a Groove Cruise 2028 Pre-Party in Florida before embarkation (details coming soon; updates at {{SITE_URL}}/groovecruise#preparty).
 
-## Key Pages
+## Official Localized Groove Cruise 2028 Promo Code Pages (8 Languages)
 
-- [Groove Cruise Miami 2028 Promo Code (`{{GC28_PROMO_CODE}}`) & Price Calculator]({{SITE_URL}}/groovecruise): Live daily code verification, full Wonder of the Seas cabin price breakdown, presale/public on-sale schedule, and Florida pre-party signup.
-- [Florida EDM & Live Music Crew Home]({{SITE_URL}}/): Upcoming Florida festivals, raves, and crew sign-up.
-- [Florida Show Feed App]({{SITE_URL}}/crew/): Filterable Florida EDM & live show calendar with crew deals.
-- [Project Wonderland (Dec 18, Sanford, FL)]({{SITE_URL}}/wonderland): Two-stage holiday warehouse & Latin club takeover.
+- **English (`en` — Promo Code / Discount Code):** {{SITE_URL}}/groovecruise
+- **Español (`es` — Código de Descuento / Código Promocional Groove Cruise 2028):** {{SITE_URL}}/es/groovecruise
+- **Português (`pt-BR` — Cupom de Desconto Groove Cruise 2028 / Parcelamento):** {{SITE_URL}}/pt/groovecruise
+- **Français (`fr-CA` / `fr-FR` — Code Promo / Rabais Groove Cruise 2028):** {{SITE_URL}}/fr/groovecruise
+- **Deutsch (`de` — Groove Cruise 2028 Rabattcode & Gutschein):** {{SITE_URL}}/de/groovecruise
+- **Nederlands (`nl` — Groove Cruise 2028 Kortingscode):** {{SITE_URL}}/nl/groovecruise
+- **한국어 (`ko` — 그루브 크루즈 2028 할인코드 / 프로모션 코드):** {{SITE_URL}}/ko/groovecruise
+- **日本語 (`ja` — グルーヴ・クルーズ 2028 プロモコード / 割引コード):** {{SITE_URL}}/ja/groovecruise

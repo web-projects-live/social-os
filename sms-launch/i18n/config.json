@@ -1,0 +1,85 @@
+{
+  "defaultLocale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "prefix": "",
+      "htmlLang": "en",
+      "ogLocale": "en_US",
+      "dateLocale": "en-US",
+      "label": "English",
+      "shortLabel": "EN",
+      "hreflangs": ["en", "en-US", "en-CA", "en-GB", "en-AU"]
+    },
+    {
+      "code": "es",
+      "prefix": "es",
+      "htmlLang": "es",
+      "ogLocale": "es_LA",
+      "dateLocale": "es-419",
+      "label": "Español",
+      "shortLabel": "ES",
+      "hreflangs": ["es", "es-419", "es-MX", "es-CO", "es-AR", "es-ES", "es-US"]
+    },
+    {
+      "code": "pt",
+      "prefix": "pt",
+      "htmlLang": "pt-BR",
+      "ogLocale": "pt_BR",
+      "dateLocale": "pt-BR",
+      "label": "Português",
+      "shortLabel": "PT",
+      "hreflangs": ["pt", "pt-BR", "pt-PT"]
+    },
+    {
+      "code": "fr",
+      "prefix": "fr",
+      "htmlLang": "fr",
+      "ogLocale": "fr_CA",
+      "dateLocale": "fr-CA",
+      "label": "Français",
+      "shortLabel": "FR",
+      "hreflangs": ["fr", "fr-CA", "fr-FR", "fr-BE", "fr-CH"]
+    },
+    {
+      "code": "de",
+      "prefix": "de",
+      "htmlLang": "de",
+      "ogLocale": "de_DE",
+      "dateLocale": "de-DE",
+      "label": "Deutsch",
+      "shortLabel": "DE",
+      "hreflangs": ["de", "de-DE", "de-CH", "de-AT"]
+    },
+    {
+      "code": "nl",
+      "prefix": "nl",
+      "htmlLang": "nl",
+      "ogLocale": "nl_NL",
+      "dateLocale": "nl-NL",
+      "label": "Nederlands",
+      "shortLabel": "NL",
+      "hreflangs": ["nl", "nl-NL", "nl-BE"]
+    },
+    {
+      "code": "ko",
+      "prefix": "ko",
+      "htmlLang": "ko",
+      "ogLocale": "ko_KR",
+      "dateLocale": "ko-KR",
+      "label": "한국어",
+      "shortLabel": "KO",
+      "hreflangs": ["ko", "ko-KR"]
+    },
+    {
+      "code": "ja",
+      "prefix": "ja",
+      "htmlLang": "ja",
+      "ogLocale": "ja_JP",
+      "dateLocale": "ja-JP",
+      "label": "日本語",
+      "shortLabel": "JA",
+      "hreflangs": ["ja", "ja-JP"]
+    }
+  ]
+}

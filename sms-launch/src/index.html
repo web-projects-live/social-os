@@ -1,49 +1,56 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{HTML_LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Any beat. Any crowd. {{BRAND_NAME}}.</title>
-<meta name="description" content="A live music crew based in Florida. EDM, rock, hip-hop and anything with a beat and a crowd. Find the shows, go together, look out for each other.">
+<title>{{T_HOME_META_TITLE}}</title>
+<meta name="description" content="{{T_HOME_META_DESC}}">
 <meta name="theme-color" content="#05071C">
-<link rel="canonical" href="{{SITE_URL}}/">
+<link rel="canonical" href="{{CANONICAL_URL}}">
+{{H_HREFLANG}}
 <meta property="og:type" content="website">
+<meta property="og:locale" content="{{OG_LOCALE}}">
 <meta property="og:site_name" content="{{BRAND_NAME}}">
-<meta property="og:title" content="{{BRAND_NAME}} live">
-<meta property="og:description" content="Any beat. Any crowd. {{BRAND_NAME}}. Join the crew.">
-<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:title" content="{{T_HOME_META_TITLE}}">
+<meta property="og:description" content="{{T_HOME_META_DESC}}">
+<meta property="og:url" content="{{CANONICAL_URL}}">
 <meta property="og:image" content="{{SITE_URL}}/img/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{{BRAND_NAME}} live logo">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{{SITE_URL}}/img/og-image.jpg">
-<link rel="icon" href="favicon-32.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preload" as="image" href="img/ripple-900.webp" imagesrcset="img/ripple-900.webp 900w, img/ripple-1600.webp 1600w" imagesizes="100vw">
-<link rel="preload" href="img/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="{{ASSET_PREFIX}}favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="{{ASSET_PREFIX}}apple-touch-icon.png">
+<link rel="preload" as="image" href="{{ASSET_PREFIX}}img/ripple-900.webp" imagesrcset="{{ASSET_PREFIX}}img/ripple-900.webp 900w, {{ASSET_PREFIX}}img/ripple-1600.webp 1600w" imagesizes="100vw">
+<link rel="preload" href="{{ASSET_PREFIX}}img/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Groove Cruise Miami 2028 — Wonder of the Seas","startDate":"2028-01-20T16:00:00-05:00","endDate":"2028-01-24T09:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"PortMiami — Wonder of the Seas","address":{"@type":"PostalAddress","addressLocality":"Miami","addressRegion":"FL","postalCode":"33132","addressCountry":"US"}},"image":"{{SITE_URL}}/img/gc28/og-gc28.jpg","organizer":{"@type":"Organization","name":"Whet Travel / Groove Cruise"},"offers":{"@type":"AggregateOffer","url":"{{CANONICAL_URL}}groovecruise","lowPrice":"799","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Project Wonderland 2026: Christmas Rave","startDate":"2026-12-18T21:00:00-05:00","endDate":"2026-12-19T03:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Sanford, FL","address":{"@type":"PostalAddress","addressLocality":"Sanford","addressRegion":"FL","postalCode":"32773","addressCountry":"US"}},"image":"{{SITE_URL}}/img/wonderland-1000.webp","organizer":{"@type":"Organization","name":"All Access Crew"},"offers":{"@type":"Offer","url":"https://posh.vip/e/project-wonderland-2026?t=john","availability":"https://schema.org/InStock"}}</script>
-<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Event","name":"Sullivan King presents Reckless Ritz III (Night One)","startDate":"2027-01-29T22:00:00-05:00","endDate":"2027-01-30T02:45:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"The Ritz Ybor","address":{"@type":"PostalAddress","streetAddress":"1503 E 7th Ave","addressLocality":"Tampa","addressRegion":"FL","postalCode":"33605","addressCountry":"US"}},"image":"{{SITE_URL}}/img/reckless-ritz-1000.webp","performer":[{"@type":"MusicGroup","name":"Sullivan King"},{"@type":"MusicGroup","name":"Grabbitz"}],"organizer":{"@type":"Organization","name":"Sunset Events"},"offers":{"@type":"Offer","url":"https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712427?afflky=SunsetEvents","validFrom":"2026-12-03T11:00:00-05:00"}},{"@context":"https://schema.org","@type":"Event","name":"Sullivan King presents Reckless Ritz III (Night Two)","startDate":"2027-01-30T22:00:00-05:00","endDate":"2027-01-31T02:45:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"The Ritz Ybor","address":{"@type":"PostalAddress","streetAddress":"1503 E 7th Ave","addressLocality":"Tampa","addressRegion":"FL","postalCode":"33605","addressCountry":"US"}},"image":"{{SITE_URL}}/img/reckless-ritz-1000.webp","performer":[{"@type":"MusicGroup","name":"Sullivan King"},{"@type":"MusicGroup","name":"Zoey808"}],"organizer":{"@type":"Organization","name":"Sunset Events"},"offers":{"@type":"Offer","url":"https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712430?afflky=SunsetEvents","validFrom":"2026-12-03T11:00:00-05:00"}}]</script>
-<link rel="stylesheet" href="home.css?v=8">
+<link rel="stylesheet" href="{{ASSET_PREFIX}}home.css?v=9">
 <script>document.documentElement.classList.add('js')</script>
 </head>
-<body>
+<body data-locale="{{LOCALE_CODE}}">
 <nav class="nav" aria-label="Main">
-  <a href="#top" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
-  <div class="nav-links"><a href="#events" class="nav-link">Shows</a><a href="groovecruise" class="nav-link">GC 2028 Code</a><a href="#join" class="btn btn-sm">Join the crew</a></div>
+  <a href="#top" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="{{ASSET_PREFIX}}img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
+  <div class="nav-links">
+    <a href="#events" class="nav-link">{{T_NAV_SHOWS}}</a>
+    <a href="{{LOCALE_GC_HREF}}" class="nav-link">{{T_NAV_GC_CODE}}</a>
+    {{H_LANG_SWITCHER}}
+    <a href="#join" class="btn btn-sm">{{T_NAV_JOIN}}</a>
+  </div>
 </nav>
 
 <header class="hero" id="top">
-  <img class="hero-bg" src="img/ripple-900.webp" srcset="img/ripple-900.webp 900w, img/ripple-1600.webp 1600w" sizes="100vw" alt="" width="1600" height="893" fetchpriority="high">
+  <img class="hero-bg" src="{{ASSET_PREFIX}}img/ripple-900.webp" srcset="{{ASSET_PREFIX}}img/ripple-900.webp 900w, {{ASSET_PREFIX}}img/ripple-1600.webp 1600w" sizes="100vw" alt="" width="1600" height="893" fetchpriority="high">
   <div class="hero-inner">
     <div class="mark-wrap" aria-hidden="true">
       <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
-      <img class="mark" src="img/mark-480.webp?v=3" alt="" width="320" height="320">
+      <img class="mark" src="{{ASSET_PREFIX}}img/mark-480.webp?v=3" alt="" width="320" height="320">
     </div>
-    <h1><span class="l1">Any beat.</span><span class="l2">Any crowd.</span><span class="l3" aria-label="{{BRAND_NAME}}."><span style="--i:0;--c:#3BE8FF">e</span><span style="--i:1;--c:#4CD9FF">v</span><span style="--i:2;--c:#5DC9FF">e</span><span style="--i:3;--c:#70B6FF">r</span><span style="--i:4;--c:#86A2FF">y</span><span style="--i:5;--c:#9C8FFA">d</span><span style="--i:6;--c:#B47CF0">r</span><span style="--i:7;--c:#C96AE6">o</span><span style="--i:8;--c:#DD57DD">p</span><span style="--i:9;--c:#F042D6">.</span></span></h1>
-    <p class="lede">A Florida crew for people who live for live music. EDM, rock, hip-hop and anything with a beat and a crowd. We find the shows, go together and look out for each other.</p>
+    <h1><span class="l1">{{T_HOME_H1_L1}}</span><span class="l2">{{T_HOME_H1_L2}}</span><span class="l3" aria-label="{{BRAND_NAME}}."><span style="--i:0;--c:#3BE8FF">e</span><span style="--i:1;--c:#4CD9FF">v</span><span style="--i:2;--c:#5DC9FF">e</span><span style="--i:3;--c:#70B6FF">r</span><span style="--i:4;--c:#86A2FF">y</span><span style="--i:5;--c:#9C8FFA">d</span><span style="--i:6;--c:#B47CF0">r</span><span style="--i:7;--c:#C96AE6">o</span><span style="--i:8;--c:#DD57DD">p</span><span style="--i:9;--c:#F042D6">.</span></span></h1>
+    <p class="lede">{{T_HOME_LEDE}}</p>
     <div class="cta">
-      <a href="#join" class="btn">Join the crew</a>
+      <a href="{{LOCALE_GC_HREF}}" class="btn">{{T_HOME_GC_BTN1}}</a>
       <a href="{{INSTAGRAM_URL}}" class="btn btn-ghost" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg><span>{{INSTAGRAM_HANDLE}}</span></a>
     </div>
   </div>
@@ -51,102 +58,87 @@
 </header>
 
 <div class="marquee" aria-label="Sounds we chase">
-  <div class="track"><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Big room</span><i aria-hidden="true"></i><span>Hip-hop</span><i aria-hidden="true"></i><span>Rock</span><i aria-hidden="true"></i><span>Metal</span><i aria-hidden="true"></i><span>Indie</span><i aria-hidden="true"></i><span>Pop</span><i aria-hidden="true"></i><span>Anything with a beat</span><i aria-hidden="true"></i><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Big room</span><i aria-hidden="true"></i><span>Hip-hop</span><i aria-hidden="true"></i><span>Rock</span><i aria-hidden="true"></i><span>Metal</span><i aria-hidden="true"></i><span>Indie</span><i aria-hidden="true"></i><span>Pop</span><i aria-hidden="true"></i><span>Anything with a beat</span><i aria-hidden="true"></i></div>
+  <div class="track"><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Tech House</span><i aria-hidden="true"></i><span>Groove Cruise 2028</span><i aria-hidden="true"></i><span>PortMiami</span><i aria-hidden="true"></i><span>Orlando</span><i aria-hidden="true"></i><span>Tampa</span><i aria-hidden="true"></i><span>House</span><i aria-hidden="true"></i><span>Techno</span><i aria-hidden="true"></i><span>Dubstep</span><i aria-hidden="true"></i><span>Bass</span><i aria-hidden="true"></i><span>Trance</span><i aria-hidden="true"></i><span>Drum &amp; bass</span><i aria-hidden="true"></i><span>Tech House</span><i aria-hidden="true"></i><span>Groove Cruise 2028</span><i aria-hidden="true"></i><span>PortMiami</span><i aria-hidden="true"></i><span>Orlando</span><i aria-hidden="true"></i><span>Tampa</span><i aria-hidden="true"></i></div>
 </div>
 
-<section class="events" id="events" aria-labelledby="pw-title">
+<section class="events" id="events" aria-labelledby="gc-home-title">
   <div class="snow" aria-hidden="true"></div>
   <div class="wrap">
-    <p class="kicker reveal">Upcoming</p>
-    <article class="event reveal" id="project-wonderland">
-      <a class="event-flyer" href="wonderland" aria-label="Learn more about Project Wonderland">
-        <img src="img/wonderland-600.webp" srcset="img/wonderland-600.webp 600w, img/wonderland-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Project Wonderland 2026 flyer: All Access Crew and Vice present a Christmas rave, Friday December 18 in Sanford, Florida" width="1000" height="1250" loading="lazy">
-      </a>
-      <div class="event-body">
-        <p class="event-by">All Access Crew &amp; Vice present</p>
-        <h2 class="event-title" id="pw-title">Project <span>Wonderland</span></h2>
-        <ul class="event-meta">
-          <li><b>Fri, Dec 18</b></li>
-          <li>9 PM to 3 AM</li>
-          <li>Sanford, FL</li>
-          <li>18+</li>
-        </ul>
-        <p class="event-lede">A Christmas rave with two stages and two whole moods: a warehouse takeover and a Latin club. Wear your best holiday rave fit, because that's part of the ticket.</p>
-        <div class="stages">
-          <div class="stage stage-ice"><span class="stage-ico" aria-hidden="true">❄</span><h3>The Ice Factory</h3><p>A warehouse takeover turned underground winter wonderland. House, tech house and bass.</p></div>
-          <div class="stage stage-casa"><span class="stage-ico" aria-hidden="true">✦</span><h3>Casa de Navidad</h3><p>A Latin club with reggaeton, dembow and Latin anthems.</p></div>
-        </div>
-        <div class="cta event-cta">
-          <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Get tickets</a>
-          <a class="btn btn-ghost" href="wonderland">Learn more</a>
-          <a class="btn btn-ghost" href="#join">Roll with the crew</a>
-        </div>
-        <p class="event-note">Tickets are on Posh, and the price goes up as each tier sells out.</p>
-      </div>
-    </article>
-
-    <article class="event event-rr reveal" id="reckless-ritz-iii">
-      <a class="event-flyer" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712427?afflky=SunsetEvents" rel="noopener" aria-label="Reckless Ritz III tickets">
-        <img src="img/reckless-ritz-600.webp" srcset="img/reckless-ritz-600.webp 600w, img/reckless-ritz-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Reckless Ritz III flyer: Sullivan King presents two nights at The Ritz Ybor in Tampa, with Grabbitz on Friday January 29 and Zoey808 on Saturday January 30" width="1000" height="1250" loading="lazy">
-      </a>
-      <div class="event-body">
-        <p class="event-by">Sullivan King presents</p>
-        <h2 class="event-title" id="rr-title">Reckless <span>Ritz III</span></h2>
-        <ul class="event-meta">
-          <li><b>Fri, Jan 29</b></li>
-          <li><b>Sat, Jan 30</b></li>
-          <li>Doors 10 PM</li>
-          <li>The Ritz Ybor, Tampa</li>
-          <li>18+</li>
-          <li class="event-onsale"><b>On sale Dec 3, 11 AM</b></li>
-        </ul>
-        <p class="event-lede">Sullivan King takes over The Ritz Ybor for two nights of heavy bass and metal, with a different support act each night. Friday is album night: his new album, <i>Anthems of the Afterlife</i>, comes out January 29. Pick your night or run it back for both.</p>
-        <div class="stages">
-          <div class="stage stage-fri"><span class="stage-ico" aria-hidden="true">I</span><h3>Fri, Jan 29 · Album night</h3><p>Sullivan King with Grabbitz, plus local support from Sando and Relu, on the day <i>Anthems of the Afterlife</i> drops.</p></div>
-          <div class="stage stage-sat"><span class="stage-ico" aria-hidden="true">II</span><h3>Sat, Jan 30</h3><p>Sullivan King with Zoey808, plus local support from Domatix and Tsketch.</p></div>
-        </div>
-        <div class="cta event-cta">
-          <a class="btn" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712427?afflky=SunsetEvents" rel="noopener">Friday tickets</a>
-          <a class="btn" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712430?afflky=SunsetEvents" rel="noopener">Saturday tickets</a>
-          <a class="btn btn-ghost" href="#join">Roll with the crew</a>
-        </div>
-        <p class="event-note">Tickets go on sale Thursday, Dec 3 at 11 AM ET on Eventim. Presented by Sunset Events, and VIP tables are booked through The Ritz Ybor.</p>
-      </div>
-    </article>
+    <p class="kicker reveal">{{T_HOME_UPCOMING}}</p>
 
     <article class="event reveal" id="groove-cruise-2028">
-      <a class="event-flyer" href="groovecruise" aria-label="Groove Cruise Miami 2028 promo code {{GC28_PROMO_CODE}} and pre-party details">
-        <img src="img/gc28/pricing-600.webp" srcset="img/gc28/pricing-600.webp 600w, img/gc28/pricing-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Groove Cruise Miami 2028 Wonder of the Seas starting prices flyer" width="1000" height="1250" loading="lazy">
+      <a class="event-flyer" href="{{LOCALE_GC_HREF}}" aria-label="Groove Cruise Miami 2028 promo code {{GC28_PROMO_CODE}}">
+        <img src="{{ASSET_PREFIX}}img/gc28/pricing-600.webp" srcset="{{ASSET_PREFIX}}img/gc28/pricing-600.webp 600w, {{ASSET_PREFIX}}img/gc28/pricing-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Groove Cruise Miami 2028 Wonder of the Seas starting prices flyer" width="1000" height="1250" loading="lazy">
       </a>
       <div class="event-body">
         <p class="event-by">Whet Travel · The 40th Sailing · Wonder of the Seas</p>
-        <h2 class="event-title">Groove Cruise <span>Miami 2028</span></h2>
+        <h2 class="event-title" id="gc-home-title">Groove Cruise <span>Miami 2028</span></h2>
         <ul class="event-meta">
           <li><b>Jan 20–24, 2028</b></li>
           <li>PortMiami → Taino Bay</li>
           <li>96 hrs nonstop music</li>
           <li class="event-onsale"><b>Code {{GC28_PROMO_CODE}}: $50–$200 Off</b></li>
         </ul>
-        <p class="event-lede">Four straight days of house, techno, trance and bass across 13 stages aboard Royal Caribbean's <i>Wonder of the Seas</i>. Use verified crew code <b>{{GC28_PROMO_CODE}}</b> for $50 off per person (up to $200 off your stateroom)—and hop on our Florida pre-party list (more details coming soon).</p>
+        <p class="event-lede">{{H_HOME_GC_LEDE}}</p>
         <div class="cta event-cta">
-          <a class="btn" href="groovecruise">Get Code {{GC28_PROMO_CODE}} ($50–$200 Off)</a>
-          <a class="btn btn-ghost" href="groovecruise#preparty">Florida Pre-Party List</a>
+          <a class="btn" href="{{LOCALE_GC_HREF}}">{{T_HOME_GC_BTN1}}</a>
+          <a class="btn btn-ghost" href="{{LOCALE_GC_HREF}}#preparty">{{T_HOME_GC_BTN2}}</a>
         </div>
-        <p class="event-note">Verified active {{GC28_VERIFIED_DISPLAY}}. Spacious Interior 5–6 person cabins drop as low as $799–$949/person after code {{GC28_PROMO_CODE}} (~$100/mo payment plan).</p>
+        <p class="event-note">{{T_HOME_GC_NOTE}}</p>
+      </div>
+    </article>
+
+    <article class="event reveal" id="project-wonderland">
+      <a class="event-flyer" href="{{ASSET_PREFIX}}wonderland" aria-label="Project Wonderland">
+        <img src="{{ASSET_PREFIX}}img/wonderland-600.webp" srcset="{{ASSET_PREFIX}}img/wonderland-600.webp 600w, {{ASSET_PREFIX}}img/wonderland-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Project Wonderland 2026 flyer" width="1000" height="1250" loading="lazy">
+      </a>
+      <div class="event-body">
+        <p class="event-by">All Access Crew &amp; Vice present</p>
+        <h2 class="event-title">Project <span>Wonderland</span></h2>
+        <ul class="event-meta">
+          <li><b>Fri, Dec 18</b></li>
+          <li>9 PM to 3 AM</li>
+          <li>Sanford, FL</li>
+          <li>18+</li>
+        </ul>
+        <p class="event-lede">Two stages, one night: The Ice Factory (house &amp; tech house warehouse) and Casa de Navidad (reggaeton &amp; dembow).</p>
+        <div class="cta event-cta">
+          <a class="btn" href="https://posh.vip/e/project-wonderland-2026?t=john" rel="noopener">Posh Tickets</a>
+          <a class="btn btn-ghost" href="{{ASSET_PREFIX}}wonderland">Details</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="event event-rr reveal" id="reckless-ritz-iii">
+      <a class="event-flyer" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712427?afflky=SunsetEvents" rel="noopener" aria-label="Reckless Ritz III tickets">
+        <img src="{{ASSET_PREFIX}}img/reckless-ritz-600.webp" srcset="{{ASSET_PREFIX}}img/reckless-ritz-600.webp 600w, {{ASSET_PREFIX}}img/reckless-ritz-1000.webp 1000w" sizes="(min-width:860px) 420px, 92vw" alt="Reckless Ritz III flyer" width="1000" height="1250" loading="lazy">
+      </a>
+      <div class="event-body">
+        <p class="event-by">Sullivan King presents</p>
+        <h2 class="event-title">Reckless <span>Ritz III</span></h2>
+        <ul class="event-meta">
+          <li><b>Jan 29–30, 2027</b></li>
+          <li>The Ritz Ybor, Tampa</li>
+          <li>18+</li>
+        </ul>
+        <div class="cta event-cta">
+          <a class="btn" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712427?afflky=SunsetEvents" rel="noopener">Fri Jan 29</a>
+          <a class="btn btn-ghost" href="https://wl.eventim.us/event/sullivan-king-presents-reckless-ritz-iii/712430?afflky=SunsetEvents" rel="noopener">Sat Jan 30</a>
+        </div>
       </div>
     </article>
   </div>
 </section>
 
 <section class="how" id="how">
-  <img class="how-bg" src="img/turntable-800.webp" srcset="img/turntable-800.webp 800w, img/turntable-1400.webp 1400w" sizes="100vw" alt="" width="1400" height="781" loading="lazy">
+  <img class="how-bg" src="{{ASSET_PREFIX}}img/turntable-800.webp" srcset="{{ASSET_PREFIX}}img/turntable-800.webp 800w, {{ASSET_PREFIX}}img/turntable-1400.webp 1400w" sizes="100vw" alt="" width="1400" height="781" loading="lazy">
   <div class="wrap">
-    <p class="kicker reveal">How it works</p>
-    <h2 class="reveal">Less scrolling. More dancing.</h2>
+    <p class="kicker reveal">{{T_HOME_HOW_KICKER}}</p>
+    <h2 class="reveal">{{T_HOME_HOW_H2}}</h2>
     <div class="steps">
-      <article class="step reveal"><b>01</b><h3>Find the shows</h3><p>Show picks and drops across Florida, sorted by the sounds and cities you choose.</p></article>
-      <article class="step reveal"><b>02</b><h3>Go together</h3><p>Meetups before the gates open, so nobody has to roll solo unless they want to.</p></article>
-      <article class="step reveal"><b>03</b><h3>Look out for each other</h3><p>Water, a meeting spot and a crew that checks on you. That's the deal.</p></article>
+      <article class="step reveal"><b>01</b><h3>{{T_HOME_STEP1_H}}</h3><p>{{T_HOME_STEP1_P}}</p></article>
+      <article class="step reveal"><b>02</b><h3>{{T_HOME_STEP2_H}}</h3><p>{{T_HOME_STEP2_P}}</p></article>
+      <article class="step reveal"><b>03</b><h3>{{T_HOME_STEP3_H}}</h3><p>{{T_HOME_STEP3_P}}</p></article>
     </div>
   </div>
 </section>
@@ -154,13 +146,13 @@
 <section class="john" id="john">
   <div class="wrap john-grid">
     <figure class="photo-wide reveal">
-      <img src="img/john-festival-800.webp" srcset="img/john-festival-800.webp 800w, img/john-festival-1400.webp 1400w" sizes="(min-width: 900px) 560px, 92vw" alt="John smiling at a festival at night, stage lights behind him" width="1400" height="781" loading="lazy">
+      <img src="{{ASSET_PREFIX}}img/john-festival-800.webp" srcset="{{ASSET_PREFIX}}img/john-festival-800.webp 800w, {{ASSET_PREFIX}}img/john-festival-1400.webp 1400w" sizes="(min-width: 900px) 560px, 92vw" alt="John Carraway at a festival" width="1400" height="781" loading="lazy">
     </figure>
     <div class="john-copy reveal">
-      <p class="kicker">Who's behind it</p>
-      <h2>Hey, I'm John Carraway.</h2>
-      <p>You'll find me in Orlando, Tampa, Miami and wherever the music takes me. I started {{BRAND_NAME}} for the crew I always wanted: good people, good music and someone to share the drop with.</p>
-      <p><a href="{{INSTAGRAM_URL}}" rel="noopener">Say hi on Instagram {{INSTAGRAM_HANDLE}}</a></p>
+      <p class="kicker">{{T_HOME_JOHN_KICKER}}</p>
+      <h2>{{T_HOME_JOHN_H2}}</h2>
+      <p>{{T_HOME_JOHN_P}}</p>
+      <p><a href="{{INSTAGRAM_URL}}" rel="noopener">{{INSTAGRAM_HANDLE}}</a></p>
     </div>
   </div>
 </section>
@@ -168,35 +160,27 @@
 <section class="join" id="join">
   <div class="wrap narrow">
     <p class="kicker reveal">Free · 18+</p>
-    <h2 class="reveal">Never miss a drop</h2>
-    <p class="reveal">{{BRAND_NAME}} is here for you: every Florida show, the best deals, and only the alerts you pick. Group chats and meetups are there if something catches your eye. Or just get the drops and do your own thing.</p>
-    <ul class="perks reveal">
-      <li><b>Every Florida show in one app:</b> raves, club nights and festivals from Miami to Jacksonville, filtered to your area and your sound.</li>
-      <li><b>Alerts your way:</b> a Thursday roundup of the weekend's shows, crew deal alerts, or both, for your areas and your sound. Change it or turn it off anytime.</li>
-      <li><b>Crew discounts:</b> verified codes that get you in for less, like Groove Cruise Miami 2028 (code <b>{{GC28_PROMO_CODE}}</b>) and Zoolu Mardi Gras.</li>
-      <li><b>Connect if you want to:</b> group chats and meetups are coming to the app. Jump in when something catches your eye, with your group or solo, or skip them. No Instagram needed.</li>
-    </ul>
+    <h2 class="reveal">{{T_HOME_JOIN_H2}}</h2>
+    <p class="reveal">{{T_HOME_JOIN_P}}</p>
     <div class="card reveal">
-    <form id="crew-form" novalidate data-api="{{SUPABASE_URL}}/functions/v1/crew">
-      <label for="cf-email">Email</label>
-      <input type="email" id="cf-email" name="email" maxlength="254" autocomplete="email" inputmode="email" required>
-      <div class="hp" aria-hidden="true"><label for="cf-web">Leave this empty</label><input type="text" id="cf-web" name="website" tabindex="-1" autocomplete="off"></div>
-      <label class="consent"><input type="checkbox" id="cf-ok" required> <span>I'm 18+ and OK with {{BRAND_NAME}} emails. We keep it light, and you can unsubscribe anytime. See the <a href="privacy.html">Privacy Policy</a>.</span></label>
-      <button type="submit" id="cf-submit">Get the app</button>
-      <p id="cf-msg" class="small" role="status" aria-live="polite"></p>
-    </form>
-    <div id="cf-done" hidden>
-      <p class="ok">You're in.</p>
-      <p>Get the app and pick your alerts. Tell us what you're into if you want, or skip all that and just browse.</p>
-      <a class="btn" id="cf-app" href="crew/">Get the app</a>
-    </div>
+      <form id="crew-form" novalidate data-api="{{SUPABASE_URL}}/functions/v1/crew">
+        <label for="cf-email">{{T_FORM_EMAIL}}</label>
+        <input type="email" id="cf-email" name="email" maxlength="254" autocomplete="email" inputmode="email" required>
+        <div class="hp" aria-hidden="true"><label for="cf-web">Leave empty</label><input type="text" id="cf-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <label class="consent"><input type="checkbox" id="cf-ok" required> <span>{{H_FORM_CONSENT}} (<a href="{{ASSET_PREFIX}}privacy.html">Privacy</a>)</span></label>
+        <button type="submit" id="cf-submit">{{T_HOME_JOIN_BTN}}</button>
+        <p id="cf-msg" class="small" role="status" aria-live="polite"></p>
+      </form>
+      <div id="cf-done" hidden>
+        <p class="ok">{{T_FORM_OK}}</p>
+        <a class="btn" id="cf-app" href="{{ASSET_PREFIX}}crew/">{{T_HOME_JOIN_BTN}}</a>
+      </div>
     </div>
   </div>
 </section>
 
 <section class="follow">
   <div class="wrap narrow">
-    <h2 class="reveal">Follow along</h2>
     <div class="socials reveal">
       <a href="{{INSTAGRAM_URL}}" rel="noopener" class="social ig"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg><span><b>Instagram</b>{{INSTAGRAM_HANDLE}}</span></a>
       <a href="{{TIKTOK_URL}}" rel="noopener" class="social tt"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 2h-3.3v13.2a2.9 2.9 0 1 1-2.1-2.8V9a6.2 6.2 0 1 0 5.4 6.2V8.6a7.6 7.6 0 0 0 4.4 1.4V6.7a4.4 4.4 0 0 1-4.4-4.7z"/></svg><span><b>TikTok</b>{{INSTAGRAM_HANDLE}}</span></a>
@@ -204,27 +188,26 @@
       <a href="{{X_URL}}" rel="noopener" class="social x"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg><span><b>X</b>{{INSTAGRAM_HANDLE}}</span></a>
     </div>
     <div class="contact reveal">
-      <h2>Get in touch</h2>
-      <p>Promoters, venues, DJs and anyone who wants in:</p>
       <a class="mail" href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>
     </div>
   </div>
 </section>
 
 <footer class="foot">
-  <img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40" loading="lazy">
-  <nav aria-label="Footer"><a href="#join">Join the crew</a><a href="text.html">Text alerts</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></nav>
+  <img src="{{ASSET_PREFIX}}img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40" loading="lazy">
+  <nav aria-label="Footer"><a href="{{LOCALE_GC_HREF}}">{{T_NAV_GC_CODE}}</a><a href="#join">{{T_NAV_JOIN}}</a><a href="{{ASSET_PREFIX}}terms.html">Terms</a><a href="{{ASSET_PREFIX}}privacy.html">Privacy</a><a href="{{ASSET_PREFIX}}contact.html">Contact</a></nav>
   <p>Any beat. Any crowd. {{BRAND_NAME}}.<br>&copy; 2026 {{BRAND_NAME}}</p>
 </footer>
 <script>
 (function () {
+  var ASSET_PREFIX = '{{J_ASSET_PREFIX}}';
   var f = document.getElementById('crew-form'); if (!f) return;
   var msg = document.getElementById('cf-msg'), btn = document.getElementById('cf-submit');
   function say(t, ok) { msg.textContent = t; msg.className = 'small ' + (ok ? 'ok' : 'err'); }
   function done(r) {
     var app = document.getElementById('cf-app');
     if (r && /^[0-9a-f-]{36}$/.test(r.id || '') && /^[0-9a-f]{48}$/.test(r.key || '')) {
-      app.href = 'crew/?j=' + r.id + '.' + r.key;
+      app.href = ASSET_PREFIX + 'crew/?j=' + r.id + '.' + r.key;
       if (r.p && /^[0-9a-f-]{36}$/.test(r.p.id || '') && /^[A-Za-z0-9_-]{16,64}$/.test(r.p.t || '')) app.href += '&p=' + r.p.id + '.' + r.p.t;
     }
     f.hidden = true; document.getElementById('cf-done').hidden = false;
@@ -232,15 +215,15 @@
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var email = f.elements['email'].value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('Check your email address.');
-    if (!document.getElementById('cf-ok').checked) return say("Tick the box to confirm you're 18+ and OK with crew emails.");
-    btn.disabled = true; say('Sending...', true);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('{{J_FORM_ERR_EMAIL}}');
+    if (!document.getElementById('cf-ok').checked) return say('{{J_FORM_ERR_CONSENT}}');
+    btn.disabled = true; say('{{J_FORM_SENDING}}', true);
     fetch(f.dataset.api + '?action=join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email, consent: true, from: location.pathname, website: f.elements['website'].value })
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j; }); })
       .then(function (j) { if (window.edt) edt('signup'); done(j); })
-      .catch(function () { say("That didn't go through. Try again, or email {{SUPPORT_EMAIL}}."); })
+      .catch(function () { say('{{J_FORM_ERR_NET}}'); })
       .then(function () { btn.disabled = false; });
   });
 })();
@@ -253,8 +236,16 @@
   els.forEach(function (e) { io.observe(e); });
   var nav = document.querySelector('.nav');
   addEventListener('scroll', function () { nav.classList.toggle('solid', scrollY > 40); }, { passive: true });
+  document.querySelectorAll('.lang-menu a[href]').forEach(function (a) {
+    if (location.search) a.href = a.getAttribute('href') + location.search;
+  });
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('.lang-dd details[open]').forEach(function (d) {
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  });
 })();
 </script>
-<script src="t.js?v=2" defer></script>
+<script src="{{ASSET_PREFIX}}t.js?v=2" defer></script>
 </body>
 </html>
