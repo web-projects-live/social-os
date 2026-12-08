@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "Du triffst mich auf den Dancefloors in Miami, Orlando und Tampa. Ich habe everydrop gegründet, um gute Leute und gute Musik zusammenzubringen.",
   "HOME_JOIN_H2": "Verpasse keinen Drop",
   "HOME_JOIN_P": "Alle Florida-Shows, Groove Cruise 2028 Pre-Party-Updates und Crew-Rabatte.",
-  "HOME_JOIN_BTN": "Zur App"
+  "HOME_JOIN_BTN": "Zur App",
+  "LEDGER_SUMMARY": "Tägliches Prüfprotokoll ({{STREAK_DAYS}} aufeinanderfolgende Prüfungen bestanden)",
+  "LEDGER_ENTRY": "Geprüft & aktiv — Code EVERYDROP im Whet Travel Ambassador-Programm bestätigt (50 $/Person, bis zu 200 $/Kabine Rabatt) & Checkout erreichbar."
 }

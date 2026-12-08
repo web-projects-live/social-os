@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "マイアミ、オーランド、タンパのフェス現場で活動しています。最高の音楽と仲間をつなぐために everydrop を立ち上げました。",
   "HOME_JOIN_H2": "最新ドロップを見逃さない",
   "HOME_JOIN_P": "フロリダのEDMイベント、Groove Cruise 2028前夜祭の続報、限定割引コードをお届けします。",
-  "HOME_JOIN_BTN": "アプリを開く"
+  "HOME_JOIN_BTN": "アプリを開く",
+  "LEDGER_SUMMARY": "毎日の有効性確認ログ（{{STREAK_DAYS}}日連続で動作確認済み）",
+  "LEDGER_ENTRY": "有効確認済み — Whet Travel公認コード EVERYDROP の有効ステータス（1名$50・1室最大$200オフ）および予約ページ稼働を確認。"
 }

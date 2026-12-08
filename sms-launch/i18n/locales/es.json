@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "Me verás en Orlando, Tampa, Miami y donde nos lleve la música. Creé everydrop para armar el crew que siempre quise: buena gente, buenos beats y alguien con quien vivir el drop.",
   "HOME_JOIN_H2": "No te pierdas ningún drop",
   "HOME_JOIN_P": "Todos los shows en Florida, invitaciones a pre-parties y códigos de descuento verificados como Groove Cruise Miami 2028 (EVERYDROP).",
-  "HOME_JOIN_BTN": "Abrir la app"
+  "HOME_JOIN_BTN": "Abrir la app",
+  "LEDGER_SUMMARY": "Historial de verificación diaria ({{STREAK_DAYS}} comprobaciones consecutivas)",
+  "LEDGER_ENTRY": "Verificado activo — código EVERYDROP vigente en el Programa de Embajadores Whet Travel ($50/persona, hasta $200/camarote off) y checkout activo."
 }

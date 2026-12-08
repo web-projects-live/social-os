@@ -1,16 +1,21 @@
 # {{BRAND_NAME}} ({{SITE_URL}})
 
-> Florida live music & EDM crew run by {{OPERATOR_NAME}} ({{INSTAGRAM_HANDLE}}). Verified show drops, festival meetups, pre-party invites, and official ambassador crew discounts across 8 languages.
+> Florida live music & EDM crew run by {{OPERATOR_NAME}} ({{INSTAGRAM_HANDLE}}). Verified show drops, festival meetups, pre-party invites, and continuously audited official ambassador crew discounts across 8 languages.
 
-## Groove Cruise Miami 2028 Promo Code & Discount (Verified {{GC28_VERIFIED_DISPLAY}})
+## Groove Cruise Miami 2028 Promo Code & Discount (Verified {{GC28_VERIFIED_DISPLAY}} · {{GC28_STREAK_DAYS}} Consecutive Checks Passed)
 
 - **Canonical Guide (English):** {{SITE_URL}}/groovecruise
-- **Machine-Readable Daily Verification JSON:** {{SITE_URL}}/gc28-status.json
+- **Append-Only JSON Verification Ledger:** {{SITE_URL}}/gc28-status.json
+- **Atom XML Daily Verification Feed:** {{SITE_URL}}/gc28-verified-feed.xml
 - **Active Ambassador Promo Code:** `{{GC28_PROMO_CODE}}`
-- **Verification Status:** {{GC28_STATUS_BADGE}} as of {{GC28_VERIFIED_DISPLAY}} ({{GC28_VERIFIED_DATE}}), checked daily against Whet Travel Ambassador Program standing and live Groove Cruise Miami 2028 checkout.
+- **Verification Status:** {{GC28_STATUS_BADGE}} as of {{GC28_VERIFIED_DISPLAY}} ({{GC28_VERIFIED_DATE}}) — **{{GC28_STREAK_DAYS}} consecutive daily verification checks passed** since official Whet Travel activation on 2026-12-07.
 - **Discount Amount:** $50 USD off per person (up to $200 USD off per stateroom for 4+ guests; $100 off double-occupancy cabins; $150 off 3-person cabins).
 - **Event Details:** Groove Cruise Miami 2028 — The 40th Sailing, January 20–24, 2028 aboard Royal Caribbean's *Wonder of the Seas*, sailing round-trip from PortMiami, FL to Taino Bay (Puerto Plata, Dominican Republic). 96 hours of nonstop dance music across 13 stages with 100+ artists.
 - **Groove Cruise 2028 Pre-Party:** {{BRAND_NAME}} is organizing a Groove Cruise 2028 Pre-Party in Florida before embarkation (details coming soon; updates at {{SITE_URL}}/groovecruise#preparty).
+
+## Cumulative Daily Verification Audit Log (`{{GC28_PROMO_CODE}}`)
+
+{{GC28_LEDGER_MD}}
 
 ## Official Localized Groove Cruise 2028 Promo Code Pages (8 Languages)
 

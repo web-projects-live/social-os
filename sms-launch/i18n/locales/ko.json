@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "마이애미, 올랜도, 탬파 페스티벌 현장에서 활동하며 좋은 음악과 좋은 사람들을 연결하기 위해 everydrop을 시작했습니다.",
   "HOME_JOIN_H2": "새로운 드랍을 놓치지 마세요",
   "HOME_JOIN_P": "플로리다 EDM 소식, 그루브 크루즈 2028 프리파티 일정 및 크루 할인코드를 받아보세요.",
-  "HOME_JOIN_BTN": "크루 앱 열기"
+  "HOME_JOIN_BTN": "크루 앱 열기",
+  "LEDGER_SUMMARY": "일일 코드 유효성 검증 기록 ({{STREAK_DAYS}}일 연속 정상 작동 확인)",
+  "LEDGER_ENTRY": "정상 작동 확인 — Whet Travel 공식 앰배서더 코드 EVERYDROP 활성 상태(1인 $50, 객실 최대 $200 할인) 및 결제 페이지 확인 완료."
 }

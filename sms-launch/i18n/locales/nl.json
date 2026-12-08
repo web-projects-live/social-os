@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "Je vindt me op festivals in Miami, Orlando en Tampa. Ik startte everydrop voor goede mensen, dikke beats en een echte festivalcrew.",
   "HOME_JOIN_H2": "Mis geen enkele drop",
   "HOME_JOIN_P": "Florida EDM-events, Groove Cruise 2028 pre-party updates en crewkortingen.",
-  "HOME_JOIN_BTN": "Open de app"
+  "HOME_JOIN_BTN": "Open de app",
+  "LEDGER_SUMMARY": "Dagelijks verificatielogboek ({{STREAK_DAYS}} opeenvolgende controles geslaagd)",
+  "LEDGER_ENTRY": "Geverifieerd actief — code EVERYDROP actief in het Whet Travel Ambassador Program ($50/pp, tot $200/hut korting) & checkout live."
 }

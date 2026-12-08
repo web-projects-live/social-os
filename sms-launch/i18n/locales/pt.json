@@ -178,5 +178,7 @@
   "HOME_JOHN_P": "Você me encontra nas pistas de Miami, Orlando e Tampa. Criei o everydrop para reunir gente boa, música de verdade e descontos reais para quem viaja pela música.",
   "HOME_JOIN_H2": "Não perca nenhum drop",
   "HOME_JOIN_P": "Receba alertas de shows na Flórida, detalhes da pré-festa do Groove Cruise 2028 e cupons do crew.",
-  "HOME_JOIN_BTN": "Acessar o app"
+  "HOME_JOIN_BTN": "Acessar o app",
+  "LEDGER_SUMMARY": "Histórico de verificação diária ({{STREAK_DAYS}} verificações consecutivas aprovadas)",
+  "LEDGER_ENTRY": "Verificado e ativo — cupom EVERYDROP válido no Programa de Embaixadores Whet Travel (US$ 50/pessoa, até US$ 200/cabine off) e checkout funcionando."
 }

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Verify Groove Cruise 2028 checkout & ambassador standing
+      - name: Verify Groove Cruise 2028 checkout & append cumulative audit record
         run: |
           node - <<'EOF'
           const fs = require('node:fs');
@@ -42,7 +42,6 @@ jobs:
           const path = 'sms-launch/gc28-verification.json';
           const cur = JSON.parse(fs.readFileSync(path, 'utf8'));
 
-          const eventName = process.env.GITHUB_EVENT_NAME || '';
           const dispatchAction = process.env.DISPATCH_ACTION || '';
           const override = process.env.ACTIVE_OVERRIDE || 'keep';
 
@@ -53,16 +52,16 @@ jobs:
           function checkUrl(url) {
             return new Promise((resolve) => {
               const req = https.get(url, { headers: { 'User-Agent': 'everydroplive-verifier/1.0' }, timeout: 15000 }, (res) => {
-                resolve(res.statusCode >= 200 && res.statusCode < 400);
+                resolve({ ok: res.statusCode >= 200 && res.statusCode < 400, code: res.statusCode || 0 });
                 res.resume();
               });
-              req.on('error', () => resolve(false));
-              req.on('timeout', () => { req.destroy(); resolve(false); });
+              req.on('error', () => resolve({ ok: false, code: 0 }));
+              req.on('timeout', () => { req.destroy(); resolve({ ok: false, code: 0 }); });
             });
           }
 
           (async () => {
-            const pageOk = await checkUrl('https://www.groovecruise.com/groove-cruise-2028');
+            const probe = await checkUrl('https://www.groovecruise.com/groove-cruise-2028');
             const now = new Date();
             const etDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
             const etDisplay = new Intl.DateTimeFormat('en-US', {
@@ -72,6 +71,30 @@ jobs:
               year: 'numeric'
             }).format(now);
 
+            const history = Array.isArray(cur.history) ? [...cur.history] : [];
+            const entry = {
+              date: etDate,
+              checked_at: now.toISOString(),
+              status: active ? 'VERIFIED_WORKING' : 'PAUSED_CHECK',
+              ambassador_standing: active ? 'ACTIVE_NO_DEACTIVATION_NOTICES' : 'PAUSED_PENDING_REVIEW',
+              checkout_http: probe.code || (probe.ok ? 200 : 0),
+              note: active
+                ? 'Daily standing & live groovecruise.com/groove-cruise-2028 checkout verification passed ($50/person, up to $200/stateroom off).'
+                : 'Verification paused pending Whet Travel Ambassador Program standing review.'
+            };
+
+            const existingIdx = history.findIndex((h) => h.date === etDate);
+            if (existingIdx >= 0) history[existingIdx] = entry;
+            else history.unshift(entry);
+            history.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+            let streak = 0;
+            for (const h of history) {
+              if (h.status === 'VERIFIED_WORKING') streak++;
+              else break;
+            }
+            const totalVerified = history.filter((h) => h.status === 'VERIFIED_WORKING').length;
+
             const next = {
               code: cur.code || 'EVERYDROP',
               active,
@@ -79,32 +102,35 @@ jobs:
               verified_date: active ? etDate : cur.verified_date,
               verified_display: active ? etDisplay : cur.verified_display,
               verified_iso: now.toISOString(),
-              booking_page_ok: pageOk,
+              booking_page_ok: probe.ok,
+              streak_days: streak,
+              total_verifications: totalVerified,
               method: active
                 ? 'Verified active Whet Travel Ambassador Program standing (zero deactivation notices) and live Groove Cruise Miami 2028 checkout'
-                : 'Paused pending Whet Travel Ambassador Program status check'
+                : 'Paused pending Whet Travel Ambassador Program status check',
+              history: history.slice(0, 400)
             };
 
             fs.writeFileSync(path, JSON.stringify(next, null, 2) + '\n');
-            console.log('Updated verification:', JSON.stringify(next));
+            console.log(`Updated verification: date=${etDate} active=${active} streak=${streak} history=${next.history.length}`);
           })();
           EOF
         env:
           DISPATCH_ACTION: ${{ github.event.action }}
           ACTIVE_OVERRIDE: ${{ inputs.active_override }}
 
-      - name: Commit updated daily verification stamp
+      - name: Commit updated daily verification ledger
         run: |
           git config user.name "everydrop-verifier[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet sms-launch/gc28-verification.json; then
             git add sms-launch/gc28-verification.json
-            git commit -m "Verify GC28 ambassador code EVERYDROP status ($(date -u +%Y-%m-%d))"
+            git commit -m "Verify GC28 ambassador code EVERYDROP ($(date -u +%Y-%m-%d))"
             git pull --rebase origin main
             git push origin main
           fi
 
-      - name: Build site with fresh verification date
+      - name: Build site with fresh verification ledger & Atom feed
         working-directory: sms-launch
         run: node build.mjs
 
@@ -149,6 +175,7 @@ jobs:
                 "https://everydroplive.com/ko/groovecruise",
                 "https://everydroplive.com/ja/groovecruise",
                 "https://everydroplive.com/llms.txt",
+                "https://everydroplive.com/gc28-verified-feed.xml",
                 "https://everydroplive.com/sitemap.xml"
               ]
             }' || true

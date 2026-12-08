@@ -8,6 +8,7 @@
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
 <meta name="theme-color" content="#05071C">
 <link rel="canonical" href="{{CANONICAL_URL}}">
+<link rel="alternate" type="application/atom+xml" title="Groove Cruise 2028 Promo Code {{GC28_PROMO_CODE}} Daily Verification Log" href="{{SITE_URL}}/gc28-verified-feed.xml">
 {{H_HREFLANG}}
 <meta property="og:type" content="website">
 <meta property="og:locale" content="{{OG_LOCALE}}">
@@ -100,7 +101,8 @@
         { "@type": "Question", "name": "{{J_FAQ_Q5}}", "acceptedAnswer": { "@type": "Answer", "text": "{{J_FAQ_A5}}" } },
         { "@type": "Question", "name": "{{J_FAQ_Q6}}", "acceptedAnswer": { "@type": "Answer", "text": "{{J_FAQ_A6}}" } }
       ]
-    }
+    },
+    {{H_VERIFICATION_JSONLD}}
   ]
 }
 </script>
@@ -153,6 +155,14 @@ section{scroll-margin-top:76px}
 .how-mini li{margin:2px 0}
 .verify-foot{margin:12px 0 0;padding-top:11px;border-top:1px solid var(--line);font-size:.77rem;color:var(--muted);line-height:1.45;display:flex;align-items:flex-start;gap:8px}
 .verify-foot svg{width:16px;height:16px;flex:none;color:var(--emerald);margin-top:2px}
+.v-ledger{margin:6px 0 0;font-size:.73rem;color:var(--muted)}
+.v-ledger summary{cursor:pointer;color:#93A0CC;font-weight:600;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:5px}
+.v-ledger summary::-webkit-details-marker{display:none}
+.v-ledger summary::before{content:"▸";color:var(--emerald);font-size:.75rem;transition:transform .15s}
+.v-ledger[open] summary::before{transform:rotate(90deg)}
+.v-ledger summary:hover{color:var(--cyan)}
+.v-ledger-list{margin:8px 0 0;padding:8px 12px 8px 26px;max-height:150px;overflow-y:auto;border-radius:10px;background:rgba(3,5,20,.65);box-shadow:0 0 0 1px var(--line) inset;font-size:.72rem;line-height:1.5;color:#BDC6E8}
+.v-ledger-list time{color:var(--emerald);font-weight:700}
 .answer-strip{padding:26px 0 10px}
 .answer-card{border-radius:20px;padding:20px 22px;background:rgba(14,18,52,.78);box-shadow:0 0 0 1px var(--line) inset;display:grid;gap:14px}
 .answer-card h2{font-size:1.02rem;margin:0;color:var(--cyan);text-transform:uppercase;letter-spacing:.08em}
@@ -288,10 +298,13 @@ section{scroll-margin-top:76px}
         </ol>
       </div>
 
-      <p class="verify-foot">
+      <div class="verify-foot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 12.5l2 2 4.5-4.5"/><circle cx="12" cy="12" r="9"/></svg>
-        <span>{{H_VERIFY_FOOT}}</span>
-      </p>
+        <div>
+          <span>{{H_VERIFY_FOOT}}</span>
+          {{H_VERIFICATION_LEDGER}}
+        </div>
+      </div>
     </div>
   </div>
 </header>

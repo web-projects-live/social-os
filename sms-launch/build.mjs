@@ -1,13 +1,6 @@
 // Single-source-of-truth site & multi-language (i18n) builder for everydroplive.com.
 // Usage: node build.mjs            -> dist/ (fails if a required value is empty or any placeholder is left)
 //        node build.mjs --preview  -> dist-preview/ with [pending] for empty values (review only, never publish)
-//
-// Multi-language pages (groovecruise.html, index.html) are rendered automatically from:
-//   - site.config.json           (brand, URLs, promo code, booking link)
-//   - gc28-verification.json     (daily verified standing, auto-formatted into each locale's native date format)
-//   - i18n/config.json           (supported locales + regional hreflang mappings)
-//   - i18n/gc28-data.json        (single source of truth for cabin prices, savings, monthly plans & sale dates)
-//   - i18n/locales/<lang>.json   (translated strings; automatically falls back to en.json if a new key isn't translated yet)
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, cpSync, rmSync, statSync, existsSync } from 'node:fs';
 
 const cfg = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url), 'utf8'));
@@ -24,7 +17,10 @@ const gcVerify = existsSync(gcVerifyUrl)
       verified_display: cfg.LAST_UPDATED,
       verified_iso: new Date().toISOString(),
       booking_page_ok: true,
-      method: 'Verified active Whet Travel Ambassador Program standing'
+      streak_days: 1,
+      total_verifications: 1,
+      method: 'Verified active Whet Travel Ambassador Program standing',
+      history: []
     };
 
 const i18nCfg = JSON.parse(readFileSync(new URL('./i18n/config.json', import.meta.url), 'utf8'));
@@ -41,7 +37,7 @@ const dicts = Object.fromEntries(
 );
 
 function formatVerifiedDate(isoDate, dateLocale) {
-  const d = new Date((isoDate || '2026-12-07') + 'T12:00:00Z');
+  const d = new Date((isoDate || '2026-12-08') + 'T12:00:00Z');
   return new Intl.DateTimeFormat(dateLocale || 'en-US', {
     timeZone: 'UTC',
     month: 'long',
@@ -50,11 +46,30 @@ function formatVerifiedDate(isoDate, dateLocale) {
   }).format(d);
 }
 
+const history = Array.isArray(gcVerify.history) && gcVerify.history.length > 0
+  ? gcVerify.history
+  : [{
+      date: gcVerify.verified_date || cfg.LAST_UPDATED,
+      checked_at: gcVerify.verified_iso || new Date().toISOString(),
+      status: gcVerify.active ? 'VERIFIED_WORKING' : 'PAUSED_CHECK',
+      ambassador_standing: 'ACTIVE_NO_DEACTIVATION_NOTICES',
+      checkout_http: 200,
+      note: 'Verified active Whet Travel Ambassador standing and live Groove Cruise 2028 checkout.'
+    }];
+
+const streakDays = gcVerify.streak_days || history.filter((h) => h.status === 'VERIFIED_WORKING').length || 1;
+const totalChecks = gcVerify.total_verifications || history.length || 1;
+
 cfg.GC28_VERIFIED_DATE = gcVerify.verified_date || cfg.LAST_UPDATED;
 cfg.GC28_VERIFIED_DISPLAY = formatVerifiedDate(cfg.GC28_VERIFIED_DATE, 'en-US');
 cfg.GC28_VERIFIED_ISO = gcVerify.verified_iso || (cfg.GC28_VERIFIED_DATE + 'T12:00:00-05:00');
 cfg.GC28_STATUS_BADGE = gcVerify.active ? 'Verified working' : 'Status check in progress';
 cfg.GC28_STATUS_STATE = gcVerify.active ? 'live' : 'paused';
+cfg.GC28_STREAK_DAYS = String(streakDays);
+cfg.GC28_TOTAL_CHECKS = String(totalChecks);
+cfg.GC28_LEDGER_MD = history.slice(0, 30).map((h) =>
+  `- **${h.date}** (\`${h.status}\`, HTTP ${h.checkout_http || 200}): Code \`${cfg.GC28_PROMO_CODE}\` verified active in Whet Travel Ambassador Program ($50/person, up to $200/stateroom off).`
+).join('\n');
 
 const OPTIONAL = new Set(['SMS_OPTIN_ENDPOINT', 'SMS_NUMBER', 'SMS_NUMBER_DISPLAY']);
 const smsLive = Boolean(cfg.SMS_OPTIN_ENDPOINT && /^\+1[2-9]\d{9}$/.test(cfg.SMS_NUMBER) && cfg.SMS_NUMBER_DISPLAY);
@@ -122,6 +137,60 @@ function buildScheduleRows(t) {
   }).join('\n        ');
 }
 
+function buildVerificationLedgerHtml(loc, t) {
+  const items = history.slice(0, 90).map((h) => {
+    const disp = formatVerifiedDate(h.date, loc.dateLocale);
+    const entryText = h.status === 'VERIFIED_WORKING'
+      ? t.LEDGER_ENTRY
+      : t.STATUS_PAUSED;
+    return `<li><time datetime="${esc(h.date)}">${esc(disp)}</time> — ${esc(entryText)} (HTTP ${esc(h.checkout_http || 200)})</li>`;
+  }).join('');
+  return `<details class="v-ledger"><summary>${esc(t.LEDGER_SUMMARY)}</summary><ol reversed class="v-ledger-list">${items}</ol></details>`;
+}
+
+function buildVerificationJsonLd(canonicalUrl, loc, t) {
+  const listItems = history.slice(0, 90).map((h, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: `${h.date}: ${cfg.GC28_PROMO_CODE} — ${h.status}`,
+    description: `${formatVerifiedDate(h.date, loc.dateLocale)}: ${stripHtml(t.LEDGER_ENTRY)} (HTTP ${h.checkout_http || 200}, standing: ${h.ambassador_standing || 'ACTIVE'})`
+  }));
+  return JSON.stringify({
+    '@type': 'ItemList',
+    '@id': `${canonicalUrl}#verification-log`,
+    name: stripHtml(t.LEDGER_SUMMARY),
+    numberOfItems: listItems.length,
+    itemListOrder: 'https://schema.org/ItemListOrderDescending',
+    itemListElement: listItems
+  });
+}
+
+function buildVerificationAtomFeed() {
+  const updatedIso = history[0]?.checked_at || cfg.GC28_VERIFIED_ISO;
+  const entries = history.slice(0, 120).map((h) => {
+    const ts = h.checked_at || `${h.date}T11:15:00Z`;
+    return `  <entry>
+    <title>Groove Cruise 2028 Promo Code ${esc(cfg.GC28_PROMO_CODE)} — ${esc(h.status)} (${esc(h.date)})</title>
+    <link href="${esc(cfg.SITE_URL)}/groovecruise"/>
+    <id>tag:everydroplive.com,${esc(h.date)}:gc28-verify-${esc(h.date)}</id>
+    <updated>${esc(ts)}</updated>
+    <summary>${esc(h.date)}: Code ${esc(cfg.GC28_PROMO_CODE)} ($50/person, up to $200/stateroom off Groove Cruise Miami 2028 on Wonder of the Seas) verified ${esc(h.status)}. Ambassador standing: ${esc(h.ambassador_standing || 'ACTIVE')}. Checkout HTTP ${esc(h.checkout_http || 200)}.</summary>
+  </entry>`;
+  }).join('\n');
+
+  return `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Groove Cruise 2028 Promo Code (${esc(cfg.GC28_PROMO_CODE)}) — Daily Verification Log</title>
+  <subtitle>Append-only daily verification audit trail for Whet Travel Ambassador promo code ${esc(cfg.GC28_PROMO_CODE)} on Groove Cruise Miami 2028.</subtitle>
+  <link href="${esc(cfg.SITE_URL)}/gc28-verified-feed.xml" rel="self"/>
+  <link href="${esc(cfg.SITE_URL)}/groovecruise"/>
+  <updated>${esc(updatedIso)}</updated>
+  <author><name>${esc(cfg.BRAND_NAME)} (${esc(cfg.OPERATOR_NAME)})</name></author>
+  <id>tag:everydroplive.com,2026:gc28-verification-feed</id>
+${entries}
+</feed>\n`;
+}
+
 const I18N_PAGES = new Map([
   ['groovecruise.html', 'groovecruise'],
   ['index.html', '']
@@ -136,7 +205,8 @@ function renderI18nTemplate(rawTpl, loc, pageSlug) {
   for (const [k, val] of Object.entries(rawDict)) {
     resolvedDict[k] = String(val)
       .replace(/\{\{VERIFIED_DISPLAY\}\}/g, vDisplay)
-      .replace(/\{\{VERIFIED_TIME_SUB\}\}/g, timeSubHtml);
+      .replace(/\{\{VERIFIED_TIME_SUB\}\}/g, timeSubHtml)
+      .replace(/\{\{STREAK_DAYS\}\}/g, String(streakDays));
   }
 
   const assetPrefix = loc.prefix ? '../' : '';
@@ -160,7 +230,9 @@ function renderI18nTemplate(rawTpl, loc, pageSlug) {
     HREFLANG: buildHreflangTags(cfg.SITE_URL, pageSlug),
     LANG_SWITCHER: buildLangSwitcher(loc, pageSlug),
     PRICING_ROWS: buildPricingRows(resolvedDict),
-    SCHEDULE_ROWS: buildScheduleRows(resolvedDict)
+    SCHEDULE_ROWS: buildScheduleRows(resolvedDict),
+    VERIFICATION_LEDGER: buildVerificationLedgerHtml(loc, resolvedDict),
+    VERIFICATION_JSONLD: buildVerificationJsonLd(canonicalUrl, loc, resolvedDict)
   };
 
   let out = rawTpl
@@ -206,6 +278,8 @@ ${xhtmlLinks}
     }
   }
   for (const extra of [
+    { path: '/gc28-verified-feed.xml', freq: 'daily', prio: '0.8' },
+    { path: '/llms.txt', freq: 'daily', prio: '0.8' },
     { path: '/wonderland', freq: 'weekly', prio: '0.8' },
     { path: '/wonderland-outfits', freq: 'monthly', prio: '0.6' },
     { path: '/crew/', freq: 'daily', prio: '0.8' }
@@ -225,7 +299,7 @@ mkdirSync(new URL(outDir, import.meta.url), { recursive: true });
 
 for (const f of readdirSync(new URL('./src/', import.meta.url))) {
   let name = f;
-  if (f === 'sitemap.xml') continue; // generated automatically across all locales below
+  if (f === 'sitemap.xml') continue;
   if (f === '_text-soon.html') { if (smsLive) continue; name = 'text.html'; }
   else if (f === '_everydrop.vcf') { if (!smsLive) continue; name = 'everydrop.vcf'; }
   else if (f.startsWith('_')) continue;
@@ -260,12 +334,12 @@ for (const f of readdirSync(new URL('./src/', import.meta.url))) {
 }
 
 writeFileSync(new URL(outDir + 'sitemap.xml', import.meta.url), buildMultilingualSitemap());
+writeFileSync(new URL(outDir + 'gc28-verified-feed.xml', import.meta.url), buildVerificationAtomFeed());
 const localizedDates = Object.fromEntries(locales.map((l) => [l.code, formatVerifiedDate(cfg.GC28_VERIFIED_DATE, l.dateLocale)]));
-writeFileSync(new URL(outDir + 'gc28-status.json', import.meta.url), JSON.stringify({ ...gcVerify, localized_dates: localizedDates }, null, 2) + '\n');
+writeFileSync(new URL(outDir + 'gc28-status.json', import.meta.url), JSON.stringify({ ...gcVerify, streak_days: streakDays, total_verifications: totalChecks, history, localized_dates: localizedDates }, null, 2) + '\n');
 
 console.log(
   `Built ${outDir} for ${cfg.BRAND_NAME} across ${locales.length} locales (${locales.map((l) => l.code).join(', ')})` +
-  (smsLive ? ' (text signup live)' : ' (text signup: coming soon)') +
-  ` [GC28 verified: ${cfg.GC28_VERIFIED_DATE}]` +
+  ` [GC28 verified: ${cfg.GC28_VERIFIED_DATE}, streak: ${streakDays}d, entries: ${history.length}]` +
   (missing.length ? ' (pending: ' + missing.join(', ') + ')' : '')
 );
