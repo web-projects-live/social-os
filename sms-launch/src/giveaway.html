@@ -96,8 +96,7 @@ $('method').addEventListener('change', () => {
 $('age').addEventListener('change', () => { $('enterbtn').disabled = !$('age').checked; });
 
 // Ended state: swap the page to a "join the crew" message once entries close.
-// Triggers on the server's is_closed/no-giveaway answer, or on the clock passing the cutoff.
-const CUTOFF = Date.parse('2026-12-11T05:00:00Z');
+// Triggers on the server's is_closed/no-giveaway answer, or on the clock passing midnight ET on Dec 10.
 function showEnded(msg) {
   $('enter').hidden = true;
   const h = document.querySelector('h1'); if (h) h.textContent = 'This drop has ended';
@@ -106,9 +105,8 @@ function showEnded(msg) {
 }
 fetch(GA + '?action=active&slug=' + SLUG).then(r => r.json()).then(j => {
   const g = j.giveaway;
-  if (!g || g.is_closed || Date.now() >= CUTOFF) showEnded('Thanks for entering. Entries closed at midnight and the winner is drawn now. I\'ll reach out to the winner directly.');
-}).catch(() => { if (Date.now() >= CUTOFF) showEnded('Entries have closed. Thanks for stopping by.'); });
-if (Date.now() >= CUTOFF) showEnded('Entries have closed. Thanks for stopping by.');
+  if (!g || g.is_closed) showEnded('Thanks for entering. Entries closed at midnight and the winner is drawn now. I\'ll reach out to the winner directly.');
+}).catch(() => {});
 
 $('entry').addEventListener('submit', async e => {
   e.preventDefault();
