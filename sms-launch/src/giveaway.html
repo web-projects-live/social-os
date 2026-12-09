@@ -118,10 +118,11 @@ $('entry').addEventListener('submit', async e => {
       slug: SLUG, contact_method: $('method').value, contact_value: $('value').value, display_name: $('name').value,
       is_age_confirmed: $('age').checked, via, website: e.target.website.value }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) { say($('msg'), j.error || "That didn't go through. Try again.", 'err'); btn.disabled = false; return; }
+    if (!r.ok && !j.already_entered) { say($('msg'), j.error || "That didn't go through. Try again.", 'err'); btn.disabled = false; return; }
+    if (!r.ok && j.error) { say($('msg'), j.error, 'err'); btn.disabled = false; return; }
     if ($('method').value === 'phone') $('aphone').value = $('value').value;
     $('enter').hidden = true; $('after').hidden = false;
-    if (j.already_entered) $('afterline').textContent = "You were already entered. Drawing is at midnight, good luck!";
+    if (j.already_entered) $('afterline').textContent = "You're already in the drawing! Drawing is at midnight, good luck!";
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) { say($('msg'), "That didn't go through. Try again in a minute.", 'err'); btn.disabled = false; }
 });
