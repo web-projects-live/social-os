@@ -130,7 +130,7 @@ function showEnded(msg) {
   $('enter').hidden = true;
   const h = document.querySelector('h1'); if (h) h.textContent = 'This drop has ended';
   const p = document.querySelector('.txt-hero > p'); if (p) p.textContent = msg;
-  say($('clock'), 'Want the next ticket drop first? Join the crew at everydroplive.com/crew.');
+  say($('clock'), 'Want the next ticket drop first? Join the crew at everydroplive.com/crew/.');
 }
 fetch(GA + '?action=active&slug=' + SLUG).then(r => r.json()).then(j => {
   const g = j.giveaway;
