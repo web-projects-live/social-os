@@ -65,8 +65,8 @@ function normalizeContact(method: string, raw: string): { clean: string; norm: s
 
   if (method === "phone") {
     const d = v.replace(/\D/g, "");
-    const n = d.length === 11 && d[0] === "1" ? d.slice(1) : d;
-    if (!/^[2-9]\d{9}$/.test(n)) return { error: "Enter a valid 10-digit US phone number." };
+    if (d.length < 10) return { error: "Enter a valid phone number (at least 10 digits)." };
+    const n = d.length > 10 && d[0] === "1" ? d.slice(1, 11) : d.slice(-10);
     const clean = `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
     return { clean, norm: `phone:+1${n}` };
   }
