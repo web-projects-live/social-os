@@ -1318,6 +1318,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   speakeasy: { run: srcSpeakeasy },
   uepresents: { run: srcUepresents },
   musicofourdesire: { run: srcMusicOfOurDesire },
+  dreamlandnye: { run: srcMusicOfOurDesire },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
