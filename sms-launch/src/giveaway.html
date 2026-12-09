@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crew Ticket Drops: win 2 tickets to GorillaT at Celine | {{BRAND_NAME}}</title>
+<meta name="description" content="2 free tickets to GorillaT at Celine Orlando this Thursday. No follows, likes or signups. Just tell us how to reach you if you win.">
+<link rel="canonical" href="{{SITE_URL}}/giveaway">
+<link rel="stylesheet" href="sms.css">
+<link rel="icon" href="favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#05071C">
+<meta property="og:title" content="Crew Ticket Drops: 2 tickets to GorillaT at Celine">
+<meta property="og:description" content="No follows, likes or signups. Drop how to reach you. Drawing at midnight.">
+<meta property="og:image" content="{{SITE_URL}}/img/og-image.jpg">
+<style>
+select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0A0E17;color:var(--text);font-size:16px}
+textarea{width:100%;min-height:70px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0A0E17;color:var(--text);font:16px system-ui,sans-serif}
+.prize{display:inline-block;font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#001015;background:var(--green);border-radius:999px;padding:3px 12px}
+.clock{font-weight:700;color:var(--green)}
+.quiet{margin-top:26px;text-align:center}
+.quiet .links{justify-content:center}
+.secondary{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header><a href="./" aria-label="{{BRAND_NAME}} home"><img src="img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="180" height="48"></a></header>
+
+  <div class="txt-hero">
+    <span class="prize">Crew Ticket Drops</span>
+    <h1>Win 2 tickets to GorillaT at Celine</h1>
+    <p>Orlando &middot; Thursday, Dec 10 &middot; 18+. I had extra tickets and want them to go to someone who'll use them. No follows, no likes, no signups. Just tell me how to reach you if you win.</p>
+    <p class="small"><span class="clock" id="clock">Enter by 11:59 PM ET tonight &middot; drawing at midnight</span></p>
+  </div>
+
+  <section id="enter" class="card">
+    <form id="entry" novalidate>
+      <label for="method">Best way to reach you</label>
+      <select id="method" name="method">
+        <option value="phone">Phone / text</option>
+        <option value="instagram">Instagram</option>
+        <option value="radiate">Radiate</option>
+        <option value="email">Email</option>
+        <option value="other">Something else</option>
+      </select>
+      <label for="value" id="valuelabel">Phone number</label>
+      <input id="value" name="value" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 555-0123" maxlength="120">
+      <label for="name">First name <span class="small">(optional)</span></label>
+      <input id="name" name="name" type="text" autocomplete="given-name" maxlength="60">
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="consent"><input type="checkbox" id="age"> <span>I'm 18 or older.</span></label>
+      <button id="enterbtn" type="submit" disabled>Enter the drawing</button>
+      <p class="small disclosure">Only used to send you the tickets if you win. Nothing else, no marketing, not shared. Your info is deleted after the show. One entry per person, one winner gets both tickets. Drawing is random at midnight and I'll reach out to the winner directly; if there's no reply by Thursday afternoon, I'll draw a backup. Free to enter, no purchase necessary. See <a href="privacy.html">Privacy</a>.</p>
+      <p id="msg" class="small" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="after" class="card" hidden>
+    <h2 style="margin-top:0">You're in. Good luck!</h2>
+    <p id="afterline">Drawing is at midnight. If you win, I'll reach out the way you asked.</p>
+    <p class="small">If you'd like, you can also hear about future Crew Ticket Drops. Totally optional, and you can skip it.</p>
+
+    <form id="alerts" novalidate>
+      <fieldset>
+        <legend>What should I text you about? <span class="small">Just giveaways is fine</span></legend>
+        <div class="chips">
+          <label><input type="checkbox" name="topics" value="free" checked> Free ticket drops</label>
+          <label><input type="checkbox" name="topics" value="drops"> Ticket on-sales</label>
+          <label><input type="checkbox" name="topics" value="weekend"> This weekend roundup</label>
+          <label><input type="checkbox" name="topics" value="meetups"> Crew meetups</label>
+          <label><input type="checkbox" name="topics" value="merch"> Merch</label>
+        </div>
+      </fieldset>
+      <label for="aphone">Mobile number (US)</label>
+      <input id="aphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 555-0123">
+      <label class="consent"><input type="checkbox" id="aconsent">
+        <span id="consent_text">Yes, text me {{BRAND_NAME}} alerts about the things I picked at the number above. I'm 18 or older and agree to get recurring automated marketing texts. Consent is not a condition of any purchase or of entering a giveaway. Msg frequency varies based on your alert preferences. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. See Terms and Privacy at everydroplive.com.</span>
+      </label>
+      <button id="abtn" type="submit" disabled>Text me</button>
+      <p class="small">You'll get one text asking you to reply YES. Nothing else is sent until you do. <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy</a></p>
+      <p id="amsg" class="small" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2>Anything else you'd want alerts for?</h2>
+    <p class="small">I'm building this right now. Tell me an artist, venue, genre or anything else and I'll see if I can add it.</p>
+    <textarea id="wish" maxlength="400" placeholder="e.g. anything in Tampa, GorillaT, free shows..."></textarea>
+    <button id="wishbtn" type="button" class="secondary">Send suggestion</button>
+    <p id="wmsg" class="small" role="status" aria-live="polite"></p>
+
+    <div class="quiet">
+      <p class="small">Going to GorillaT anyway? I'll be there. Come say hi. Wanna hang out online too?</p>
+      <div class="links">
+        <a href="{{INSTAGRAM_URL}}" rel="noopener">Instagram</a>
+        <a href="{{TIKTOK_URL}}" rel="noopener">TikTok</a>
+        <a href="{{FACEBOOK_URL}}" rel="noopener">Facebook</a>
+        <a href="./#join">Join the crew</a>
+      </div>
+    </div>
+  </section>
+
+  <footer><a href="./">Home</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
+</main>
+<script>
+const GA = "{{SUPABASE_URL}}/functions/v1/giveaway";
+const SMS = "{{SMS_OPTIN_ENDPOINT}}";
+const SLUG = "gorillat-celine-2026-12-10";
+const $ = id => document.getElementById(id);
+const via = new URLSearchParams(location.search).get('via') || '';
+const say = (el, t, cls) => { el.textContent = t; el.className = 'small ' + (cls || ''); };
+
+const hints = {
+  phone: ['Phone number', 'tel', '(407) 555-0123'],
+  instagram: ['Instagram handle', 'text', '@yourname'],
+  radiate: ['Radiate username', 'text', 'your username'],
+  email: ['Email', 'email', 'you@example.com'],
+  other: ['App + handle (Snapchat, Discord, etc.)', 'text', 'e.g. Snapchat: yourname']
+};
+$('method').addEventListener('change', () => {
+  const h = hints[$('method').value];
+  $('valuelabel').textContent = h[0]; $('value').type = h[1]; $('value').placeholder = h[2];
+});
+$('age').addEventListener('change', () => { $('enterbtn').disabled = !$('age').checked; });
+$('aconsent').addEventListener('change', () => { $('abtn').disabled = !$('aconsent').checked; });
+
+// Close state, driven by the server.
+fetch(GA + '?action=active&slug=' + SLUG).then(r => r.json()).then(j => {
+  const g = j.giveaway;
+  if (!g) { $('enter').hidden = true; say($('clock'), 'This drop has ended. Join the crew to catch the next one.'); }
+  else if (g.is_closed) { $('enter').hidden = true; say($('clock'), g.status === 'open' ? 'Entries are closed. Drawing at midnight!' : 'Entries are closed and the drawing is done. Thanks for playing!'); }
+}).catch(() => {});
+
+$('entry').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('enterbtn'); btn.disabled = true; say($('msg'), 'Entering...');
+  try {
+    const r = await fetch(GA + '?action=enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      slug: SLUG, contact_method: $('method').value, contact_value: $('value').value, display_name: $('name').value,
+      is_age_confirmed: $('age').checked, via, website: e.target.website.value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { say($('msg'), j.error || "That didn't go through. Try again.", 'err'); btn.disabled = false; return; }
+    if ($('method').value === 'phone') $('aphone').value = $('value').value;
+    $('enter').hidden = true; $('after').hidden = false;
+    if (j.already_entered) $('afterline').textContent = "You were already entered. Drawing is at midnight, good luck!";
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) { say($('msg'), "That didn't go through. Try again in a minute.", 'err'); btn.disabled = false; }
+});
+
+$('alerts').addEventListener('submit', async e => {
+  e.preventDefault();
+  const d = $('aphone').value.replace(/\D/g, ''), n = d.length === 11 && d[0] === '1' ? d.slice(1) : d;
+  if (!/^[2-9]\d{9}$/.test(n)) return say($('amsg'), 'Enter a 10-digit US mobile number.', 'err');
+  $('abtn').disabled = true; say($('amsg'), 'Sending...');
+  try {
+    const r = await fetch(SMS + '?action=optin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      phone: '+1' + n, topics: [...e.target.querySelectorAll('input[name=topics]:checked')].map(i => i.value), genres: [], regions: [],
+      is_18_plus: true, consent_text: $('consent_text').innerText, page_url: location.origin + location.pathname }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    say($('amsg'), j.already ? "You're already in. We saved your picks." : j.held ? "You're on the list. We'll text you to confirm with YES when texts start." : 'Check your phone and reply YES to confirm.', 'ok');
+  } catch (err) { say($('amsg'), "That didn't go through. Try again in a minute.", 'err'); $('abtn').disabled = false; }
+});
+
+$('wishbtn').addEventListener('click', async () => {
+  const t = $('wish').value.trim(); if (t.length < 3) return say($('wmsg'), 'Type a quick note first.', 'err');
+  try {
+    const r = await fetch(GA + '?action=wish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: SLUG, request_text: t }) });
+    if (!r.ok) throw 0; $('wish').value = ''; say($('wmsg'), 'Got it, thanks! I will see what I can add.', 'ok');
+  } catch (err) { say($('wmsg'), "Didn't send. Try again in a minute.", 'err'); }
+});
+</script>
+<script src="t.js?v=1" defer></script>
+</body>
+</html>
