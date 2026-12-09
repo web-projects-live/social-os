@@ -1066,6 +1066,58 @@ async function srcFlraves(): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: Speakeasy Go organizer pages (e.g. TK Lounge / Tampa Karaoke VIP) ----------
+// Speakeasy Go embeds schema.org ItemList on profile pages and schema.org Event JSON-LD on individual event pages.
+async function srcSpeakeasy(): Promise<Item[]> {
+  const targets = [
+    { name: "TK Lounge", url: "https://spkeasy.com/tampa-karaoke-vip?vid=VN-bwc2", city: "Tampa" }
+  ];
+  const today = todayET();
+  const items: Item[] = [];
+  for (const t of targets) {
+    try {
+      const html = await get(t.url);
+      const ldMatch = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/);
+      if (!ldMatch) continue;
+      const ld = JSON.parse(ldMatch[1]);
+      const elements = ld.itemListElement ?? [];
+      for (const el of elements) {
+        const evUrl = el.url;
+        const evName = el.name;
+        if (!evUrl || !evName) continue;
+        try {
+          const evHtml = await get(evUrl);
+          const evLdMatch = evHtml.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/);
+          if (!evLdMatch) continue;
+          const evLd = JSON.parse(evLdMatch[1]);
+          if (evLd["@type"] !== "Event") continue;
+          const startDate = String(evLd.startDate ?? "").slice(0, 10);
+          if (!startDate || startDate < today) continue;
+          const title = decode(String(evLd.name ?? evName)).replace(/\s*-\s*[A-Z\s]+,\s*FL$/, "").trim();
+          const loc = evLd.location ?? {};
+          const venue = loc.name ? decode(String(loc.name)) : t.name;
+          const city = loc.address?.addressLocality ? decode(String(loc.address.addressLocality)) : t.city;
+          const img = Array.isArray(evLd.image) ? evLd.image[0] : evLd.image;
+          items.push({
+            dedup_key: key(startDate, venue ?? city, title),
+            title,
+            artists: splitArtists(title),
+            venue,
+            city,
+            region: regionFor(city),
+            event_date: startDate,
+            kind: looksLikeAfters(title, null) ? "afters" : "show",
+            ticket_url: evUrl,
+            event_url: evUrl,
+            image_url: img ?? null,
+          });
+        } catch (_) { /* individual event fetch optional */ }
+      }
+    } catch (_) { /* target fetch optional */ }
+  }
+  return items;
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -1225,6 +1277,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   technoairlines: { run: srcTechnoAirlines },
   ticketfairy: { run: srcTicketFairy },
   flraves: { run: srcFlraves },
+  speakeasy: { run: srcSpeakeasy },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
