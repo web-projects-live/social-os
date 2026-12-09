@@ -9,7 +9,7 @@
 // more often does nothing extra: each source is skipped until its interval has passed, with a
 // 10-minute floor even when ?force=1.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { fillWhoAI } from "../radiate/who_ai.ts";
+const fillWhoAI = async (_db: unknown, _max = 6) => ({ chats: 0, filled: 0, errors: [] });
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
