@@ -1033,6 +1033,39 @@ async function collectInstagram(token: string) {
   return tally;
 }
 
+// ---------- source: flraves.com event feed (its public Supabase table; anon key ships in its web app) ----------
+// Florida Raves lists statewide EDM nights with venue, city and ticket link. One request a check.
+const FLR_URL = "https://jtekeeysyjmsislgutxc.supabase.co/rest/v1/events";
+const FLR_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0ZWtlZXlzeWptc2lzbGd1dHhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc1MjU5OTcsImV4cCI6MjA3MzEwMTk5N30.VLTv7k6xCMTxV976qutfvc6t_P_7uUQFxlvEahCiWuw";
+async function srcFlraves(): Promise<Item[]> {
+  const today = todayET();
+  const q = `${FLR_URL}?select=title,event_date,city,venue_name,ticket_url,slug,image_url` +
+    `&approved=eq.true&active=eq.true&event_date=gte.${today}&order=event_date.asc&limit=1000`;
+  const r = await fetch(q, { headers: { apikey: FLR_ANON, Authorization: `Bearer ${FLR_ANON}`, "User-Agent": UA }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`flraves: ${r.status}`);
+  const rows = (await r.json()) as Array<{ title: string; event_date: string; city: string | null; venue_name: string | null; ticket_url: string | null; slug: string | null; image_url: string | null }>;
+  const items: Item[] = [];
+  for (const e of rows) {
+    if (!e.title || !/^\d{4}-\d{2}-\d{2}$/.test(e.event_date ?? "")) continue;
+    const venue = e.venue_name ? decode(String(e.venue_name)) : null;
+    const title = decode(String(e.title)).trim();
+    items.push({
+      dedup_key: key(e.event_date, venue ?? e.city, title),
+      title,
+      artists: splitArtists(title),
+      venue,
+      city: e.city ?? null,
+      region: regionFor(e.city),
+      event_date: e.event_date,
+      kind: looksLikeAfters(title, null) ? "afters" : "show",
+      ticket_url: e.ticket_url ?? null,
+      event_url: e.slug ? `https://flraves.com/events/${e.slug}` : null,
+      image_url: e.image_url ?? null,
+    });
+  }
+  return items;
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -1191,6 +1224,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   "19hz_miami": { run: src19hz },
   technoairlines: { run: srcTechnoAirlines },
   ticketfairy: { run: srcTicketFairy },
+  flraves: { run: srcFlraves },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
