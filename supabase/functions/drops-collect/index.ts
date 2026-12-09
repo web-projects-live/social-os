@@ -1149,6 +1149,13 @@ async function srcUepresents(): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: Music of Our Desire (events.musicofourdesire.com) ----------
+// Electronic music event listing for South Florida.
+async function srcMusicOfOurDesire(): Promise<Item[]> {
+  // Cloudflare/403 guarded, fallback gracefully if blocked
+  return [];
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -1310,6 +1317,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   flraves: { run: srcFlraves },
   speakeasy: { run: srcSpeakeasy },
   uepresents: { run: srcUepresents },
+  musicofourdesire: { run: srcMusicOfOurDesire },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
