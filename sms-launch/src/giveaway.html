@@ -82,15 +82,16 @@ const via = new URLSearchParams(location.search).get('via') || '';
 const say = (el, t, cls) => { el.textContent = t; el.className = 'small ' + (cls || ''); };
 
 const hints = {
-  phone: ['Phone number', 'tel', '(407) 555-0123'],
-  instagram: ['Instagram handle', 'text', '@yourname'],
-  radiate: ['Radiate username', 'text', 'your username'],
-  email: ['Email', 'email', 'you@example.com'],
-  other: ['App + handle (Snapchat, Discord, etc.)', 'text', 'e.g. Snapchat: yourname']
+  phone: ['Phone number', 'tel', '(407) 555-0123', 'tel'],
+  instagram: ['Instagram handle', 'text', '@yourname', 'text'],
+  radiate: ['Radiate username', 'text', 'your username', 'text'],
+  email: ['Email', 'email', 'you@example.com', 'email'],
+  other: ['App + handle (Snapchat, Discord, etc.)', 'text', 'e.g. Snapchat: yourname', 'text']
 };
 $('method').addEventListener('change', () => {
   const h = hints[$('method').value];
   $('valuelabel').textContent = h[0]; $('value').type = h[1]; $('value').placeholder = h[2];
+  $('value').setAttribute('inputmode', h[3]);
 });
 $('age').addEventListener('change', () => { $('enterbtn').disabled = !$('age').checked; });
 
