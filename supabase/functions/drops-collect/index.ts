@@ -1394,6 +1394,8 @@ async function collect(force: boolean, only: string | null, keys: Keys) {
   }
   // EDMTrain shows the other sources picked up since stop counting as EDMTrain-only.
   await db.rpc("edmtrain_recheck");
+  // Automatically generate and save a fresh digest after every collection run so the admin app stays instantly up to date.
+  await digest(true, null).catch(() => null);
   // Phone alerts that didn't match a show yet get another try against the fresh data.
   const { data: rematched } = await db.rpc("phone_alerts_rematch");
   results.phone_alerts_rematched = Number(rematched ?? 0);
