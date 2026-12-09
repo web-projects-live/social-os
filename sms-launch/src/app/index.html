@@ -21,6 +21,7 @@
 
 <nav id="tabs" class="tabs" hidden>
   <button data-tab="digest" class="on">Digest</button>
+  <button data-tab="tasks">Tasks <span id="tskcount" class="count">2</span></button>
   <button data-tab="dms">DMs <span id="dmcount" class="count" hidden></span></button>
   <button data-tab="texts">Texts <span id="txcount" class="count" hidden></span></button>
   <button data-tab="comments">Comments <span id="cmcount" class="count" hidden></span></button>
@@ -55,6 +56,32 @@
   <nav id="days" class="days" hidden></nav>
   <article id="digest" hidden></article>
   <p id="status" class="muted center"></p>
+  </div>
+
+  <div id="view-tasks" hidden>
+    <section class="card">
+      <h2 style="margin-top:0">Essential Freaks / Season 6 GA Pass</h2>
+      <p class="muted small">Tasks required to earn your free GA Weekend Pass.</p>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" style="margin-top:3px" checked>
+          <span><b>Follow @season6festival and @essentialfreaks</b> on Instagram &amp; TikTok with post notifications enabled.</span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" style="margin-top:3px">
+          <span><b>Comment on new posts</b> (leave a relevant comment on at least 70% of eligible posts from your dashboard).</span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" style="margin-top:3px">
+          <span><b>Share approved campaign posts &amp; Stories</b>, tagging the publishing account and disclosing your partner relationship.</span>
+        </label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Recent posts to check</h2>
+      <p class="muted small">New posts from watched promo accounts will appear here automatically when detected.</p>
+      <div id="taskposts" class="muted">No new campaign posts right now. Check back when @season6festival or @essentialfreaks post!</div>
+    </section>
   </div>
 
   <div id="view-dms" hidden>

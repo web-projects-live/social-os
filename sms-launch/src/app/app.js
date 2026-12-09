@@ -113,7 +113,7 @@
   // ---------- key ----------
   function lock(msg) {
     store.del('ed_key'); key = null;
-    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-dms', 'view-texts', 'view-comments', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
+    ['setup', 'days', 'digest', 'settings', 'refresh', 'menu', 'tabs', 'view-tasks', 'view-dms', 'view-texts', 'view-comments', 'view-radiate', 'view-traffic'].forEach((id) => $(id).hidden = true);
     $('locked').hidden = false;
     $('keyerr').hidden = !msg; $('keyerr').textContent = msg || '';
     $('status').textContent = '';
@@ -199,6 +199,7 @@
   function showTab(t) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $('view-digest').hidden = t !== 'digest';
+    $('view-tasks').hidden = t !== 'tasks'; if (t === 'tasks') loadTasks();
     $('view-dms').hidden = t !== 'dms';
     $('view-texts').hidden = t !== 'texts';
     $('view-comments').hidden = t !== 'comments';
@@ -729,9 +730,9 @@
     if ($('view-comments').hidden) loadComments(); // fills the tab's count
     if ($('view-texts').hidden) loadTexts();
   }
-  $('refresh').onclick = () => { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
+  $('refresh').onclick = () => { load(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
 
   (async () => {
     if ('serviceWorker' in navigator) {
@@ -750,3 +751,18 @@
     if (key) unlocked(); else lock();
   })();
 })();
+
+  // ---------- tasks tab ----------
+  async function loadTasks() {
+    try {
+      const r = await api('digest');
+      const posts = (r.digests?.[0]?.instagram_posts || []).filter(p => p.handle === 'season6festival' || p.handle === 'essentialfreaks');
+      if (posts.length) {
+        $('taskposts').innerHTML = posts.map(p => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b style="color:var(--text)">@${esc(p.handle)}</b>: ${esc(p.caption || 'New post')} <a href="${esc(p.permalink)}" target="_blank" rel="noopener" style="color:var(--ice);display:block;margin-top:4px">View post &rarr;</a></div>`).join('');
+      } else {
+        $('taskposts').innerHTML = 'No new campaign posts right now from @season6festival or @essentialfreaks.';
+      }
+    } catch (_) {
+      $('taskposts').innerHTML = 'Could not load campaign posts.';
+    }
+  }
