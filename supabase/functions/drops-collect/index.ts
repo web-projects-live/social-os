@@ -1118,6 +1118,37 @@ async function srcSpeakeasy(): Promise<Item[]> {
   return items;
 }
 
+// ---------- source: Underground Events Presents (uepresents.com / Bunker Afters) ----------
+// Wix-powered events site listing underground afters in Orlando. One request a check.
+async function srcUepresents(): Promise<Item[]> {
+  const html = await get("https://www.uepresents.com/tickets");
+  const today = todayET();
+  const items: Item[] = [];
+  // Extract event JSON blocks from Wix server-side state
+  const matches = html.matchAll(/"title":"([^"]+)","startDateFormatted":"([^"]+)","startDate":"([^"]+)".*?"mainImage":\{[^}]*"url":"([^"]+)"/g);
+  for (const m of matches) {
+    const [, rawTitle, dateStr, startIso, imgUrl] = m;
+    const title = decode(rawTitle).trim();
+    const date = String(startIso).slice(0, 10);
+    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) continue;
+    const venue = /6969/i.test(title) ? "6969 Hanging Moss Rd" : "Orlando";
+    items.push({
+      dedup_key: key(date, venue, title),
+      title,
+      artists: splitArtists(title),
+      venue,
+      city: "Orlando",
+      region: "central_fl",
+      event_date: date,
+      kind: looksLikeAfters(title, null) ? "afters" : "show",
+      ticket_url: "https://www.uepresents.com/tickets",
+      event_url: "https://www.uepresents.com/tickets",
+      image_url: imgUrl ? imgUrl.replace(/\\/g, "") : null,
+    });
+  }
+  return items;
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -1278,6 +1309,7 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   ticketfairy: { run: srcTicketFairy },
   flraves: { run: srcFlraves },
   speakeasy: { run: srcSpeakeasy },
+  uepresents: { run: srcUepresents },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
