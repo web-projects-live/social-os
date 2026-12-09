@@ -103,7 +103,8 @@ function showEnded(msg) {
   const p = document.querySelector('.txt-hero > p'); if (p) p.textContent = msg;
   say($('clock'), 'Want the next ticket drop first? Join the crew at everydroplive.com/crew/.');
 }
-fetch(GA + '?action=active&slug=' + SLUG).then(r => r.json()).then(j => {
+const ANON_KEY = "sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx";
+fetch(GA + '?action=active&slug=' + SLUG, { headers: { 'apikey': ANON_KEY } }).then(r => r.json()).then(j => {
   const g = j.giveaway;
   if (!g || g.is_closed) showEnded('Thanks for entering. Entries closed at midnight and the winner is drawn now. I\'ll reach out to the winner directly.');
 }).catch(() => {});
@@ -112,7 +113,7 @@ $('entry').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('enterbtn'); btn.disabled = true; say($('msg'), 'Entering...');
   try {
-    const r = await fetch(GA + '?action=enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const r = await fetch(GA + '?action=enter', { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': ANON_KEY }, body: JSON.stringify({
       slug: SLUG, contact_method: $('method').value, contact_value: $('value').value, display_name: $('name').value,
       is_age_confirmed: $('age').checked, via, website: e.target.website.value }) });
     const j = await r.json().catch(() => ({}));
