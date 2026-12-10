@@ -755,14 +755,58 @@
   // ---------- tasks tab ----------
   async function loadTasks() {
     try {
-      const r = await api('digest');
-      const posts = (r.digests?.[0]?.instagram_posts || []).filter(p => p.handle === 'season6festival' || p.handle === 'essentialfreaks');
-      if (posts.length) {
-        $('taskposts').innerHTML = posts.map(p => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b style="color:var(--text)">@${esc(p.handle)}</b>: ${esc(p.caption || 'New post')} <a href="${esc(p.permalink)}" target="_blank" rel="noopener" style="color:var(--ice);display:block;margin-top:4px">View post &rarr;</a></div>`).join('');
+      const j = await api('tasks');
+      const tasks = j.tasks || [];
+      $('tskcount').textContent = tasks.filter(t => t.status === 'pending').length || '';
+      $('tskcount').hidden = !tasks.filter(t => t.status === 'pending').length;
+      if (tasks.length) {
+        $('tasklist').innerHTML = tasks.map(t => {
+          const comments = (t.metadata?.comments || []).map(c => `<div style="font-size:0.8rem;color:var(--muted);margin-top:4px">&bull; ${esc(c.text)}</div>`).join('');
+          return `<div class="card" style="margin-bottom:12px;padding:14px">
+            <div style="display:flex;align-items:flex-start;justify-content:between;gap:10px">
+              <div>
+                <span class="tag" style="text-transform:uppercase;font-size:0.7rem">${esc(t.category)}</span>
+                <h3 style="margin:4px 0 6px;font-size:1.05rem;color:${t.status==='done'?'var(--muted)':'var(--text)'};text-decoration:${t.status==='done'?'line-through':'none'}">${esc(t.title)}</h3>
+                ${t.description ? `<p class="muted small" style="margin:0 0 8px">${esc(t.description)}</p>` : ''}
+                ${comments}
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" data-tsk="${t.id}" data-st="${t.status==='done'?'pending':'done'}">${t.status==='done'?'Reopen':'Done'}</button>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px">
+              <input type="text" placeholder="Add a comment / update..." id="tcm-${t.id}" style="flex:1;padding:6px 10px;font-size:0.85rem;border-radius:8px;border:1px solid var(--line);background:#0b0f30;color:var(--text)">
+              <button class="btn btn-sm" data-tcm="${t.id}">Comment</button>
+            </div>
+          </div>`;
+        }).join('');
       } else {
-        $('taskposts').innerHTML = 'No new campaign posts right now from @season6festival or @essentialfreaks.';
+        $('tasklist').innerHTML = '<p class="muted center">No active tasks right now.</p>';
       }
     } catch (_) {
-      $('taskposts').innerHTML = 'Could not load campaign posts.';
+      $('tasklist').innerHTML = '<p class="err center">Could not load tasks.</p>';
     }
   }
+
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-tsk]');
+    if (btn) {
+      const id = btn.dataset.tsk, status = btn.dataset.st;
+      try {
+        await api('task_update', 'POST', { id, status });
+        loadTasks();
+      } catch (err) { alert('Failed: ' + err.message); }
+    }
+    const cbtn = e.target.closest('button[data-tcm]');
+    if (cbtn) {
+      const id = cbtn.dataset.tcm;
+      const input = document.getElementById('tcm-' + id);
+      const comment = input ? input.value.trim() : '';
+      if (!comment) return;
+      try {
+        await api('task_update', 'POST', { id, comment });
+        input.value = '';
+        loadTasks();
+      } catch (err) { alert('Failed: ' + err.message); }
+    }
+  });
