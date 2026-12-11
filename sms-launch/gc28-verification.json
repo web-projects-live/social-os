@@ -2,14 +2,22 @@
   "code": "EVERYDROP",
   "active": true,
   "activated_date": "2026-12-07",
-  "verified_date": "2026-12-09",
-  "verified_display": "December 9, 2026",
-  "verified_iso": "2026-12-10T01:28:13.985Z",
+  "verified_date": "2026-12-10",
+  "verified_display": "December 10, 2026",
+  "verified_iso": "2026-12-11T04:22:20.937Z",
   "booking_page_ok": true,
-  "streak_days": 3,
-  "total_verifications": 3,
+  "streak_days": 4,
+  "total_verifications": 4,
   "method": "Verified active Whet Travel Ambassador Program standing (zero deactivation notices) and live Groove Cruise Miami 2028 checkout",
   "history": [
+    {
+      "date": "2026-12-10",
+      "checked_at": "2026-12-11T04:22:20.937Z",
+      "status": "VERIFIED_WORKING",
+      "ambassador_standing": "ACTIVE_NO_DEACTIVATION_NOTICES",
+      "checkout_http": 200,
+      "note": "Daily standing & live groovecruise.com/groove-cruise-2028 checkout verification passed ($50/person, up to $200/stateroom off)."
+    },
     {
       "date": "2026-12-09",
       "checked_at": "2026-12-10T01:28:13.985Z",
