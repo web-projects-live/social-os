@@ -29,7 +29,12 @@
   async function api(action, method = 'GET', body) {
     const r = await fetch(`${API}?action=${action}`, {
       method,
-      headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: {
+        'x-everydrop-token': key || '',
+        'apikey': 'sb_publishable_default_or_anon_placeholder',
+        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const j = await r.json().catch(() => ({}));
@@ -351,7 +356,12 @@
   async function rapi(action, method = 'GET', body) {
     const r = await fetch(`${RAD}?action=${action}`, {
       method,
-      headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: {
+        'x-everydrop-token': key || '',
+        'apikey': 'sb_publishable_default_or_anon_placeholder',
+        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const j = await r.json().catch(() => ({}));
@@ -495,7 +505,12 @@
   async function tapi(action, method = 'GET', body, qs = '') {
     const r = await fetch(`${TRF}?action=${action}${qs}`, {
       method,
-      headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: {
+        'x-everydrop-token': key || '',
+        'apikey': 'sb_publishable_default_or_anon_placeholder',
+        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const j = await r.json().catch(() => ({}));
