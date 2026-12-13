@@ -1258,6 +1258,8 @@ async function srcStellarSpectrum(): Promise<Item[]> {
 // eventbrite_event_lookups), then each enabled organizer in eventbrite_organizers is asked for its
 // live events, keeping those at a Florida venue. Official API only; no Eventbrite pages are read.
 const EB = "https://www.eventbriteapi.com/v3";
+// Venues on the watch also list non-music nights; those stay out.
+const EB_NOT_MUSIC = /\b(yoga|trivia|karaoke|bingo|comedy|stand-?up|football|redzone|watch party|brunch|paint|sip (?:and|&|n) paint|workshop|class|seminar|networking|toy drive|wine tasting|run club|market)\b/i;
 async function ebGet(path: string, token: string): Promise<any> {
   const r = await fetch(`${EB}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`eventbrite ${r.status} ${path.split("?")[0]}`);
@@ -1307,7 +1309,7 @@ async function srcEventbrite(token: string): Promise<Item[]> {
         const date = String(e.start?.local ?? "").slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) continue;
         const title = decode(String(e.name?.text ?? "")).trim();
-        if (!title) continue;
+        if (!title || EB_NOT_MUSIC.test(title)) continue;
         const venue = v.name ? decode(String(v.name)).trim() : null;
         const city = v.address?.city ? String(v.address.city).trim() : null;
         const startLabel = label12(String(e.start?.local ?? ""));
