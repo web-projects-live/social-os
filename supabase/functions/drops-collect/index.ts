@@ -1789,17 +1789,20 @@ async function digest(save: boolean, hours: number | null) {
   // each with EDMTrain's own link as their terms require.
   const { data: gapRows } = await db.from("edmtrain_events")
     .select("event_date, title, venue, city, region, link, first_seen_at")
-    .eq("in_drops", false).order("event_date", { ascending: true }).limit(500);
-  const gaps = (gapRows ?? []) as { event_date: string; title: string; venue: string | null; city: string | null; region: string; link: string; first_seen_at: string }[];
-  const newGaps = gaps.filter((g) => g.first_seen_at >= since)
-    .sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region) || a.event_date.localeCompare(b.event_date));
+    .eq("in_drops", false).gte("event_date", todayET()).order("event_date", { ascending: true }).limit(500);
+  // Livestreams aren't Florida shows, so they never count as gaps.
+  const gaps = ((gapRows ?? []) as { event_date: string; title: string; venue: string | null; city: string | null; region: string; link: string; first_seen_at: string }[])
+    .filter((g) => !/^virtual$/i.test(g.city ?? "") && !/live ?stream/i.test(g.venue ?? ""));
+  const newGaps = gaps.filter((g) => g.first_seen_at >= since);
+  // John asked (Dec 13) to see every current gap each morning, soonest first, with new ones marked.
   const gapLine = (g: typeof gaps[number]) =>
-    `- ${fmtDay(g.event_date)}: ${g.title}${[g.venue, g.city].filter(Boolean).length ? ` @ ${[g.venue, g.city].filter(Boolean).join(", ")}` : ""} ${g.link}`;
+    `- ${fmtDay(g.event_date)}: ${g.title}${[g.venue, g.city].filter(Boolean).length ? ` @ ${[g.venue, g.city].filter(Boolean).join(", ")}` : ""}${g.first_seen_at >= since ? " (new)" : ""} ${g.link}`;
+  const GAP_CAP = 25;
   const gapsText = gaps.length
-    ? [`Only on edmtrain, not in your other sources (${newGaps.length} new, ${gaps.length} upcoming in all)`,
-       ...(newGaps.length ? newGaps.slice(0, CAP).map(gapLine) : ["- nothing new since the last digest"]),
-       ...(newGaps.length > CAP ? [`  +${newGaps.length - CAP} more in edmtrain_events`] : [])].join("\n")
-    : "";
+    ? [`Current gaps: only on edmtrain, not in your other sources (${gaps.length} upcoming, ${newGaps.length} new)`,
+       ...gaps.slice(0, GAP_CAP).map(gapLine),
+       ...(gaps.length > GAP_CAP ? [`  +${gaps.length - GAP_CAP} more in edmtrain_events`] : [])].join("\n")
+    : "Current gaps: none. Every upcoming edmtrain show is in your other sources.";
 
   // Private only: Florida dance shows on SeatGeek the tracker is missing (see seatgeekGaps),
   // each with SeatGeek's link and credit as their terms ask.
