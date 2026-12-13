@@ -2,6 +2,9 @@
 //
 //   GET  ?action=shows                       -> upcoming Florida shows (public listing fields only), genre/subgenre list
 //                                               and everydrop crew deals (public.crew_deals: confirmed discounts only)
+//   GET  ?action=genre_police                -> Genre Police game: subgenres with teaching notes and example tracks
+//                                               (public.genre_police); previews are looked up in the player's browser
+// Saved picks carry genres and subs (crew_subgenres slugs); a show matches either (migration 067).
 //   POST ?action=subscribe   {subscription, regions, genres}  -> turn on weekend alerts for this device
 //   POST ?action=prefs       {endpoint, regions, genres}      -> change the regions/genres for this device
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
@@ -96,7 +99,13 @@ async function subgenres(): Promise<Sub_[]> {
   const { data, error } = await db.from("crew_subgenres").select("slug, label, parent, tags, sort").order("parent").order("sort");
   if (error) throw new Error(error.message);
   subCache = { at: Date.now(), rows: (data ?? []) as Sub_[] };
+  subSlugs = new Set(subCache.rows.map((x) => x.slug));
   return subCache.rows;
+}
+// Known subgenre slugs, filled by subgenres(). Requests that save picks load it first.
+let subSlugs = new Set<string>();
+function validSubs(x: unknown): string[] {
+  return Array.isArray(x) ? [...new Set(x.map(String).filter((v) => subSlugs.has(v)))].slice(0, 60) : [];
 }
 async function genreMeta() {
   const [{ data }, subs] = await Promise.all([db.from("crew_genres").select("slug, label, sort").order("sort"), subgenres()]);
@@ -106,7 +115,7 @@ async function genreMeta() {
   }));
 }
 
-const DROP_COLS = "id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources";
+const DROP_COLS = "id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, subgenres, sources";
 async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
   const [cfg, subRows, promo] = await Promise.all([config(), subgenres(), promoted()]);
   const byTag = new Map<string, Sub_[]>();
@@ -130,7 +139,12 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     .sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)) || String(a.title).localeCompare(String(b.title)));
   return data.filter((d) => d.title && d.event_date).map((d) => {
     const p = promo.get(String(d.id));
-    const matched = (d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []) as Sub_[];
+    // Subgenres: the show's own tags here, plus drops.subgenres (tags, title words and artists; migration 067).
+    const bySlug = new Map(subRows.map((x) => [x.slug, x]));
+    const matched = [
+      ...(d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []),
+      ...(d.subgenres ?? []).map((x: string) => bySlug.get(x)).filter(Boolean),
+    ] as Sub_[];
     const genres = [...new Set([...(d.genres ?? []).map((g: string) => GENRE_FOLD[g] ?? g), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
     return {
     id: String(d.id),
@@ -183,7 +197,7 @@ async function setupVapid() {
   vapidReady = true;
 }
 
-type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[]; genres?: string[] };
+type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[]; genres?: string[]; subs?: string[] };
 type Note = { title: string; body: string; url: string; tag: string };
 
 async function sendTo(s: Sub, note: Note): Promise<"sent" | "gone" | "failed"> {
@@ -208,10 +222,11 @@ function validGenres(x: unknown): string[] {
   const g = Array.isArray(x) ? [...new Set(x.map(String).filter((v) => GENRES.includes(v)))] : [];
   return g.includes("any") ? [] : g; // "any" = everything, stored as no filter
 }
-// A member who picked genres only hears about shows tagged with one of them; shows we
-// couldn't tag go only to members with no genre filter, so picks stay low-noise.
-const genreMatch = (picks: string[] | undefined, show: Show) =>
-  !picks?.length || show.genres.some((g) => picks.includes(g));
+// A member who picked genres or subgenres only hears about shows carrying one of them (a genre OR a
+// subgenre, so someone can follow just "riddim"); shows we couldn't tag go only to members with no
+// filter at all, so picks stay low-noise.
+const genreMatch = (picks: string[] | undefined, show: Show, subPicks: string[] = []) =>
+  (!picks?.length && !subPicks.length) || show.genres.some((g) => picks?.includes(g)) || show.subs.some((x) => subPicks.includes(x));
 function validEndpoint(x: unknown): string | null {
   const s = typeof x === "string" ? x : "";
   if (s.length > 800) return null;
@@ -232,7 +247,7 @@ async function weekly() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay(); // 4 = Thursday
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
   const list = (await shows(fri, sun)).filter((s) => s.date >= fri && s.region !== "road_trip");
-  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, prefs_id").limit(MAX_SUBS);
+  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, subs, prefs_id").limit(MAX_SUBS);
   // Phones linked to preferences follow them; phones with no link keep their own areas and sounds.
   const { data: pfRows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["push"]).limit(MAX_SUBS);
   const pfs = new Map(((pfRows ?? []) as Prefs[]).map((p) => [p.id, p]));
@@ -243,7 +258,7 @@ async function weekly() {
     if (s.prefs_id && !pf) { out.off++; continue; } // linked, and the roundup isn't on for push
     const regions = pf ? pf.regions : s.regions, kinds = pf ? pf.kinds : [];
     const mine = (regions.length ? list.filter((x) => regions.includes(x.region ?? "")) : list)
-      .filter((x) => genreMatch(pf ? pf.genres : s.genres, x))
+      .filter((x) => genreMatch(pf ? pf.genres : s.genres, x, (pf ? pf.subs : s.subs) ?? []))
       .filter((x) => !kinds.length || kinds.includes(x.kind));
     if (!mine.length) { out.empty++; continue; }
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 3);
@@ -279,8 +294,8 @@ async function sha256hex(s: string) {
 // ---------- notification preferences (public.crew_prefs) ----------
 const CHANNELS = ["push", "email", "sms"];
 const KINDS = ["show", "festival", "afters"];
-type Prefs = { id: string; email: string | null; preset: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; kinds: string[] };
-const PREFS_COLS = "id, email, preset, roundup, deals, regions, genres, kinds";
+type Prefs = { id: string; email: string | null; preset: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; subs: string[]; kinds: string[] };
+const PREFS_COLS = "id, email, preset, roundup, deals, regions, genres, subs, kinds";
 // A new email: the Thursday email and crew deals in it (the email only goes out once John switches it on).
 const NEW_EMAIL_PREFS = { preset: "everything", roundup: ["email"], deals: ["email"] };
 
@@ -359,7 +374,7 @@ async function smsRoundup(list: Show[], rank: (s: Show) => number) {
   const { data: rows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["sms"]).in("id", ids);
   const people = ((rows ?? []) as Prefs[]).map((pf) => {
     const mine = (pf.regions.length ? list.filter((x) => pf.regions.includes(x.region ?? "")) : list)
-      .filter((x) => genreMatch(pf.genres, x)).filter((x) => !pf.kinds.length || pf.kinds.includes(x.kind));
+      .filter((x) => genreMatch(pf.genres, x, pf.subs)).filter((x) => !pf.kinds.length || pf.kinds.includes(x.kind));
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 2)
       .map((x) => `${x.artists[0] ?? x.title} (${DOW(x.date)})`).join(" and ");
     const where = pf.regions.length === 1 ? ` around ${REGION_NAME[pf.regions[0]]}` : "";
@@ -381,7 +396,7 @@ function cleanPrefs(b: Record<string, unknown> | null, emailAllowed: boolean, sm
   const roundup = ch(b?.roundup), deals = ch(b?.deals);
   let kinds = pick(b?.kinds, KINDS);
   if (kinds.length === KINDS.length) kinds = [];
-  return { roundup, deals, kinds, regions: validRegions(b?.regions), genres: validGenres(b?.genres),
+  return { roundup, deals, kinds, regions: validRegions(b?.regions), genres: validGenres(b?.genres), subs: validSubs(b?.subs),
     preset: presetOf(roundup, deals, kinds), updated_at: new Date().toISOString() };
 }
 // Turn email on for whatever this person already gets; with nothing on yet, the new-email default.
@@ -397,7 +412,7 @@ const maskEmail = (e: string | null) => {
 };
 async function prefsView(p: Prefs) {
   return { email: maskEmail(p.email), email_ok: await emailOk(p.email), sms_ok: await smsOk(p.id), preset: p.preset, roundup: p.roundup,
-    deals: p.deals, regions: p.regions, genres: p.genres, kinds: p.kinds, live: await liveChannels() };
+    deals: p.deals, regions: p.regions, genres: p.genres, subs: p.subs ?? [], kinds: p.kinds, live: await liveChannels() };
 }
 function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined) {
   const endpoint = validEndpoint(s?.endpoint);
@@ -405,13 +420,13 @@ function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unk
   const auth = typeof s?.keys?.auth === "string" ? s.keys.auth.slice(0, 100) : "";
   return endpoint && p256dh && auth ? { endpoint, p256dh, auth } : null;
 }
-async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, p: { id: string; regions: string[]; genres: string[] }) {
+async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, p: { id: string; regions: string[]; genres: string[]; subs?: string[] }) {
   const { data: had } = await db.from("crew_push_subs").select("id").eq("endpoint", sub.endpoint).maybeSingle();
   if (!had) {
     const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
     if ((count ?? 0) >= MAX_SUBS) return "Alerts are full right now. Try again later.";
   }
-  const { error } = await db.from("crew_push_subs").upsert({ ...sub, regions: p.regions, genres: p.genres, prefs_id: p.id }, { onConflict: "endpoint" });
+  const { error } = await db.from("crew_push_subs").upsert({ ...sub, regions: p.regions, genres: p.genres, subs: p.subs ?? [], prefs_id: p.id }, { onConflict: "endpoint" });
   if (error) throw new Error(error.message);
   return null;
 }
@@ -503,8 +518,23 @@ Deno.serve(async (req) => {
         { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
     }
 
+    // Genre Police (crew app game): subgenres to learn, with teaching notes and example tracks. The game
+    // finds each track's official preview in the player's own browser; no audio passes through here.
+    if (action === "genre_police" && req.method === "GET") {
+      const [meta, gp] = await Promise.all([genreMeta(), db.from("genre_police").select("slug, bpm, vibe, listen_for, tracks, spotify_playlist").eq("active", true)]);
+      if (gp.error) throw new Error(gp.error.message);
+      const notes = new Map((gp.data ?? []).map((r) => [r.slug, r]));
+      const genres = meta.map((g) => ({ ...g, subs: g.subs.filter((x) => notes.has(x.slug)).map((x) => {
+        const n = notes.get(x.slug)!;
+        return { ...x, bpm: n.bpm, vibe: n.vibe, listen_for: n.listen_for, spotify: https(n.spotify_playlist),
+          tracks: (Array.isArray(n.tracks) ? n.tracks : []).slice(0, 6).map((t: { artist?: unknown; title?: unknown }) => ({ artist: clip(t.artist, 60), title: clip(t.title, 80) })).filter((t: { artist: string | null; title: string | null }) => t.artist && t.title) };
+      }) })).filter((g) => g.subs.length);
+      return json({ ok: true, genres }, 200, { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
+    }
+
     if (req.method !== "POST") return json({ ok: false, error: "unknown action" }, 404);
     const body = await req.json().catch(() => ({}));
+    await subgenres(); // fills the known subgenre slugs used to check saved picks
 
     if (action === "subscribe") {
       const s = body?.subscription;
@@ -514,7 +544,7 @@ Deno.serve(async (req) => {
       if (!endpoint || !p256dh || !auth) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
       const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
       if ((count ?? 0) >= MAX_SUBS) return json({ ok: false, error: "Alerts are full right now. Try again later." }, 503);
-      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions), genres: validGenres(body?.genres) }, { onConflict: "endpoint" });
+      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions), genres: validGenres(body?.genres), subs: validSubs(body?.subs) }, { onConflict: "endpoint" });
       if (error) throw new Error(error.message);
       return json({ ok: true });
     }
@@ -524,6 +554,7 @@ Deno.serve(async (req) => {
       if (!endpoint) return json({ ok: false, error: "bad endpoint" }, 400);
       const upd: Record<string, string[]> = { regions: validRegions(body?.regions) };
       if (Array.isArray(body?.genres)) upd.genres = validGenres(body.genres); // older app versions send no genres
+      if (Array.isArray(body?.subs)) upd.subs = validSubs(body.subs);
       await db.from("crew_push_subs").update(upd).eq("endpoint", endpoint);
       return json({ ok: true });
     }
@@ -616,11 +647,11 @@ Deno.serve(async (req) => {
     if (action === "prefs_device") {
       const sub = parseSub(body?.subscription);
       if (!sub) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
-      const { data: had } = await db.from("crew_push_subs").select("id, prefs_id, regions, genres").eq("endpoint", sub.endpoint).maybeSingle();
+      const { data: had } = await db.from("crew_push_subs").select("id, prefs_id, regions, genres, subs").eq("endpoint", sub.endpoint).maybeSingle();
       if (had?.prefs_id) return json({ ok: true, p: await creds(had.prefs_id) });
       // Older phones keep what they had (the Thursday roundup with their areas and sounds).
       const next = body?.prefs ? cleanPrefs(body.prefs, false)
-        : { preset: "weekend", roundup: ["push"], deals: [], kinds: [], regions: had?.regions ?? [], genres: had?.genres ?? [] };
+        : { preset: "weekend", roundup: ["push"], deals: [], kinds: [], regions: had?.regions ?? [], genres: had?.genres ?? [], subs: had?.subs ?? [] };
       const { data: row, error } = await db.from("crew_prefs").insert(next).select(PREFS_COLS).single();
       if (error || !row) throw new Error(error?.message ?? "prefs insert failed");
       const pushOn = next.roundup.includes("push") || next.deals.includes("push");
@@ -660,8 +691,8 @@ Deno.serve(async (req) => {
       const pushOn = next.roundup.includes("push") || next.deals.includes("push");
       const sub = parseSub(body?.subscription);
       if (pushOn) {
-        if (sub) { const full = await linkSub(sub, { id: p.id, regions: next.regions, genres: next.genres }); if (full) return json({ ok: false, error: full }, 503); }
-        await db.from("crew_push_subs").update({ regions: next.regions, genres: next.genres }).eq("prefs_id", p.id);
+        if (sub) { const full = await linkSub(sub, { id: p.id, regions: next.regions, genres: next.genres, subs: next.subs }); if (full) return json({ ok: false, error: full }, 503); }
+        await db.from("crew_push_subs").update({ regions: next.regions, genres: next.genres, subs: next.subs }).eq("prefs_id", p.id);
       } else {
         // Push is off for this person: drop every phone linked to them, and this one.
         await db.from("crew_push_subs").delete().eq("prefs_id", p.id);

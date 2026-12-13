@@ -231,9 +231,9 @@ async function runWelcome() {
 // ---------- the Thursday email ----------
 const CREW_API = "https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew";
 type DShow = { title: string; artists: string[]; venue: string | null; city: string | null; region: string | null; date: string;
-  time: string | null; kind: string; tickets: string | null; link: string | null; genres: string[] };
+  time: string | null; kind: string; tickets: string | null; link: string | null; genres: string[]; subs?: string[] };
 type DDeal = { title: string; place: string | null; start: string; end: string | null; url: string; code: string | null; label: string };
-type DPrefs = { id: string; email: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; kinds: string[] };
+type DPrefs = { id: string; email: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; subs?: string[]; kinds: string[] };
 const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 const dayName = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -242,7 +242,9 @@ const MAX_LIST = 12;
 function forPerson(p: DPrefs, shows: DShow[], deals: DDeal[]) {
   const mine = p.roundup.includes("email")
     ? shows.filter((x) => (!p.regions.length || p.regions.includes(x.region ?? "")) &&
-        (!p.genres.length || x.genres.some((g) => p.genres.includes(g))) && (!p.kinds.length || p.kinds.includes(x.kind)))
+        // A genre OR a subgenre pick matches (migration 067); nothing picked = everything.
+        ((!p.genres.length && !(p.subs ?? []).length) || x.genres.some((g) => p.genres.includes(g)) ||
+          (x.subs ?? []).some((v) => (p.subs ?? []).includes(v))) && (!p.kinds.length || p.kinds.includes(x.kind)))
     : [];
   return { shows: mine, deals: p.deals.includes("email") ? deals : [] };
 }
@@ -354,7 +356,7 @@ async function runDigest(preview: boolean, pick: { regions?: unknown } = {}) {
   if (preview) {
     // A sample person who picked everything, or only the areas passed in; sends nothing.
     const regions = Array.isArray(pick.regions) ? pick.regions.map(String).filter((r) => r in REGION_NAME) : [];
-    const sample = { id: "", email: "", roundup: ["email"], deals: ["email"], regions, genres: [], kinds: [] };
+    const sample = { id: "", email: "", roundup: ["email"], deals: ["email"], regions, genres: [], subs: [], kinds: [] };
     return { ok: true, weekend: week.fri, ...digest(forPerson(sample, week.shows, week.deals), `${SITE}/crew/?p=sample`,
       `${SITE}/unsubscribe.html?s=sample&t=sample`, cfg.mail_postal ?? "[mailing address]", whereFor(regions)) };
   }
@@ -364,7 +366,7 @@ async function runDigest(preview: boolean, pick: { regions?: unknown } = {}) {
   if (!cfg.mail_postal) return { ok: true, skipped: "no mailing address" };
   const kind = `digest-${week.fri}`;
 
-  const { data: pf } = await db.from("crew_prefs").select("id, email, roundup, deals, regions, genres, kinds")
+  const { data: pf } = await db.from("crew_prefs").select("id, email, roundup, deals, regions, genres, subs, kinds")
     .not("email", "is", null).or("roundup.cs.{email},deals.cs.{email}").limit(2000);
   const people = (pf ?? []) as DPrefs[];
   if (!people.length) return { ok: true, sent: 0 };
