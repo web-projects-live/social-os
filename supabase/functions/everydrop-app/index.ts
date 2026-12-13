@@ -36,7 +36,7 @@ function cors(req: Request): Record<string, string> {
   const o = req.headers.get("origin") ?? "";
   return {
     "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : "https://everydroplive.com",
-    "Access-Control-Allow-Headers": "x-everydrop-token, content-type",
+    "Access-Control-Allow-Headers": "x-everydrop-token, content-type, apikey, authorization",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -207,6 +207,47 @@ Deno.serve(async (req) => {
     const want = await expectedToken();
     const got = req.headers.get("x-everydrop-token") ?? "";
     if (!want || !sameString(got.trim(), want)) return json({ ok: false, error: "unauthorized" }, 401);
+
+    // Tasks tab (public.user_tasks): list, check off / comment, add.
+    const listTasks = async () => {
+      const { data, error } = await db.from("user_tasks").select("*")
+        .order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    };
+    if (action === "tasks") return json({ ok: true, tasks: await listTasks() });
+    if (action === "task_update" && req.method === "POST") {
+      const b = await req.json();
+      const id = Number(b?.id);
+      if (!id) return json({ ok: false, error: "missing task id" }, 400);
+      const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (b?.status && ["pending", "done", "skipped"].includes(b.status)) updates.status = b.status;
+      if (b?.comment !== undefined) {
+        const { data: cur } = await db.from("user_tasks").select("metadata").eq("id", id).maybeSingle();
+        const meta = (cur?.metadata ?? {}) as Record<string, any>;
+        const comments = Array.isArray(meta.comments) ? meta.comments : [];
+        const text = String(b.comment ?? "").trim();
+        if (text) comments.push({ text: text.slice(0, 1000), at: new Date().toISOString() });
+        meta.comments = comments;
+        updates.metadata = meta;
+      }
+      const { error } = await db.from("user_tasks").update(updates).eq("id", id);
+      if (error) throw new Error(error.message);
+      return json({ ok: true, tasks: await listTasks() });
+    }
+    if (action === "task_create" && req.method === "POST") {
+      const b = await req.json();
+      const title = String(b?.title ?? "").trim().slice(0, 120);
+      if (!title) return json({ ok: false, error: "task title is required" }, 400);
+      const { error } = await db.from("user_tasks").insert({
+        title,
+        description: String(b?.description ?? "").trim().slice(0, 400) || null,
+        category: String(b?.category ?? "general").trim().slice(0, 30),
+        due_at: b?.due_at ? String(b.due_at) : null,
+      });
+      if (error) throw new Error(error.message);
+      return json({ ok: true, tasks: await listTasks() });
+    }
 
     if (action === "digest" && req.method === "GET") {
       const { data, error } = await db.from("drop_digests")

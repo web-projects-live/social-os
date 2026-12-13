@@ -31,8 +31,6 @@
       method,
       headers: {
         'x-everydrop-token': key || '',
-        'apikey': 'sb_publishable_default_or_anon_placeholder',
-        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -358,8 +356,6 @@
       method,
       headers: {
         'x-everydrop-token': key || '',
-        'apikey': 'sb_publishable_default_or_anon_placeholder',
-        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -507,8 +503,6 @@
       method,
       headers: {
         'x-everydrop-token': key || '',
-        'apikey': 'sb_publishable_default_or_anon_placeholder',
-        'authorization': 'Bearer sb_publishable_default_or_anon_placeholder',
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,

@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
   const o = req.headers.get("origin") ?? "";
   const h = {
     "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : "https://everydroplive.com",
-    "Access-Control-Allow-Headers": "x-everydrop-token, content-type",
+    "Access-Control-Allow-Headers": "x-everydrop-token, content-type, apikey, authorization",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
