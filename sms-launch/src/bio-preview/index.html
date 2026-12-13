@@ -17,12 +17,14 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://zskqjwwcyczezouglzmi.supabase.co" crossorigin>
 <link rel="preload" href="/img/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/linkpage/bio.css?v=1">
+<link rel="stylesheet" href="/linkpage/bio.css?v=2">
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
 <main class="page">
+  <div class="layout">
+  <aside class="side">
   <div class="top">
     <button class="icon-btn" id="share" type="button" aria-label="Share this page">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
@@ -34,12 +36,16 @@
     <p class="tag">Any beat. Any stage.</p>
     <span class="handle">@everydroplive · John Carraway</span>
   </header>
-  <div id="sections">
-    <div class="socials" aria-hidden="true">
-      <span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span>
+    <div id="side-sections">
+      <div class="socials" aria-hidden="true">
+        <span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span><span class="skel" style="width:46px;height:46px;border-radius:50%"></span>
+      </div>
+      <div class="sec"><div class="skel" style="height:86px"></div></div>
     </div>
-    <div class="sec"><div class="skel" style="height:86px"></div></div>
+  </aside>
+  <div id="sections">
     <div class="sec"><div class="skel" style="height:420px"></div></div>
+  </div>
   </div>
   <footer>
     <img class="logo" src="/img/logo-wide-900.webp" width="150" height="40" alt="everydroplive">
@@ -48,7 +54,7 @@
   </footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/linkpage/bio.js?v=1" defer></script>
+<script src="/linkpage/bio.js?v=2" defer></script>
 <script src="/t.js" defer></script>
 </body>
 </html>
