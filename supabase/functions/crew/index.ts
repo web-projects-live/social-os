@@ -263,6 +263,12 @@ const JOIN_REGIONS = ["Orlando", "Tampa Bay", "Miami / South FL", "Jacksonville"
 const JOIN_GENRES = ["House", "Techno", "Dubstep / bass", "Trance", "Drum & bass", "Big room EDM", "Hip-hop", "Rock / metal", "Indie / pop", "Funk / soul", "Anything with a beat"];
 const JOIN_WANTS = ["New shows near me", "Crew discounts and ticket deals", "Free and budget raves", "Crew meetups", "Afters", "Festival trips"];
 const JOIN_CONSENT = "email-consent-2026-12-05: I'm 18 or older. Email me everydrop show news, meetups and crew updates. Unsubscribe anytime.";
+// Quick-join consent shown by the site's crew forms (home, crew app join card, giveaway page), Dec 12.
+// The page sends consent_v; the stored text must match the checkbox the person saw.
+const QUICK_CONSENT: Record<string, string> = {
+  std: "email-consent-2026-12-12: I'm 18 or older. Email me everydrop deals and show updates. Unsubscribe anytime.",
+  giveaway: "email-consent-2026-12-12g: I'm 18 or older. Email me everydrop deals, show updates and giveaways. Unsubscribe anytime.",
+};
 const pick = (v: unknown, allowed: string[]) =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && allowed.includes(x)))] : [];
 async function sha256hex(s: string) {
@@ -557,7 +563,7 @@ Deno.serve(async (req) => {
       const key = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
       const from = typeof body?.from === "string" && /^\/[A-Za-z0-9/_.-]{0,60}$/.test(body.from) ? body.from : "/crew/";
       const { data, error } = await db.from("crew_signups").insert({
-        email, email_consent: true, age_confirmed: true, email_consent_text: JOIN_CONSENT, sms_consent: false,
+        email, email_consent: true, age_confirmed: true, email_consent_text: QUICK_CONSENT[body?.consent_v === "giveaway" ? "giveaway" : "std"], sms_consent: false,
         source_page: from + "#quick", user_agent: clip(req.headers.get("user-agent"), 300), profile_key_hash: await sha256hex(key),
       }).select("id").single();
       if (error || !data) throw new Error(error?.message ?? "join failed");

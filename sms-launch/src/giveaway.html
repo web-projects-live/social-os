@@ -21,6 +21,11 @@ textarea{width:100%;min-height:70px;padding:12px;border-radius:10px;border:1px s
 .quiet{margin-top:26px;text-align:center}
 .quiet .links{justify-content:center}
 .secondary{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
+#crew{margin-top:18px}
+#crew .opt{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+#crew h2{margin:.5em 0 .2em}
+#crew ul{margin:.6em 0;padding-left:1.2em;line-height:1.6}
+#crew .soft{font-size:.92rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -66,8 +71,32 @@ textarea{width:100%;min-height:70px;padding:12px;border-radius:10px;border:1px s
         <a href="{{INSTAGRAM_URL}}" rel="noopener">Instagram</a>
         <a href="{{TIKTOK_URL}}" rel="noopener">TikTok</a>
         <a href="{{FACEBOOK_URL}}" rel="noopener">Facebook</a>
-        <a href="./#join">Join the crew</a>
+        <a href="#crew">Join the crew</a>
       </div>
+    </div>
+  </section>
+
+  <section id="crew" class="card">
+    <span class="opt">Optional</span>
+    <h2>Join the everydrop crew</h2>
+    <p>Free, and all it takes is your email.</p>
+    <ul>
+      <li>Crew deals and discount codes for shows</li>
+      <li>What's happening across the Florida EDM scene, all in one place</li>
+      <li>First dibs on ticket giveaways like this one</li>
+    </ul>
+    <p class="soft">There's a group chat and meetups too if you ever want to roll with us. Totally optional, no pressure. Plenty of people just come for the deals.</p>
+    <form id="crewform" novalidate>
+      <label for="cemail">Email</label>
+      <input id="cemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com">
+      <input class="hp" type="text" id="cweb" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="consent"><input type="checkbox" id="cok"> <span>I'm 18 or older. Email me everydrop deals, show updates and giveaways. Unsubscribe anytime. (<a href="privacy.html">Privacy</a>)</span></label>
+      <button id="cbtn" type="submit">Join free</button>
+      <p id="cmsg" class="small" role="status" aria-live="polite"></p>
+    </form>
+    <div id="cdone" hidden>
+      <p class="ok">You're in! Keep an eye on your inbox for the next drop.</p>
+      <div class="links"><a id="capp" href="crew/">Get the app</a></div>
     </div>
   </section>
 
@@ -101,7 +130,7 @@ function showEnded(msg) {
   $('enter').hidden = true;
   const h = document.querySelector('h1'); if (h) h.textContent = 'This drop has ended';
   const p = document.querySelector('.txt-hero > p'); if (p) p.textContent = msg;
-  say($('clock'), 'Want the next ticket drop first? Join the crew at everydroplive.com/crew/.');
+  say($('clock'), 'Want the next ticket drop first? Join the crew below.');
 }
 const ANON_KEY = "sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx";
 fetch(GA + '?action=active&slug=' + SLUG, { headers: { 'apikey': ANON_KEY } }).then(r => r.json()).then(j => {
@@ -119,13 +148,35 @@ $('entry').addEventListener('submit', async e => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok && !j.already_entered) { say($('msg'), j.error || "That didn't go through. Try again.", 'err'); btn.disabled = false; return; }
     if (!r.ok && j.error) { say($('msg'), j.error, 'err'); btn.disabled = false; return; }
-    if ($('method').value === 'phone') $('aphone').value = $('value').value;
+    if ($('method').value === 'email' && !$('cemail').value) $('cemail').value = $('value').value.trim();
     $('enter').hidden = true; $('after').hidden = false;
     if (j.already_entered) $('afterline').textContent = "You're already in the drawing! Drawing is at midnight, good luck!";
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) { say($('msg'), "That didn't go through. Try again in a minute.", 'err'); btn.disabled = false; }
 });
 
+
+// Optional crew signup. Separate from the drawing: entering never requires it.
+$('crewform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('cemail').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say($('cmsg'), 'Check your email address.', 'err');
+  if (!$('cok').checked) return say($('cmsg'), "Tick the box to confirm you're 18+ and OK with crew emails.", 'err');
+  const btn = $('cbtn'); btn.disabled = true; say($('cmsg'), 'Joining...');
+  try {
+    const r = await fetch("{{SUPABASE_URL}}/functions/v1/crew?action=join", { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, consent: true, consent_v: 'giveaway', from: '/giveaway', website: $('cweb').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || r.status);
+    if (/^[0-9a-f-]{36}$/.test(j.id || '') && /^[0-9a-f]{48}$/.test(j.key || '')) {
+      let href = 'crew/?j=' + j.id + '.' + j.key;
+      if (j.p && /^[0-9a-f-]{36}$/.test(j.p.id || '') && /^[A-Za-z0-9_-]{16,64}$/.test(j.p.t || '')) href += '&p=' + j.p.id + '.' + j.p.t;
+      $('capp').href = href;
+    }
+    if (window.edt) edt('signup');
+    $('crewform').hidden = true; $('cdone').hidden = false;
+  } catch (err) { say($('cmsg'), "That didn't go through. Try again or email {{SUPPORT_EMAIL}}.", 'err'); btn.disabled = false; }
+});
 </script>
 <script src="t.js?v=1" defer></script>
 </body>

@@ -26,7 +26,7 @@
 <link rel="preload" href="{{ASSET_PREFIX}}img/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Groove Cruise Miami 2028 — Wonder of the Seas","startDate":"2028-01-20T16:00:00-05:00","endDate":"2028-01-24T09:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"PortMiami — Wonder of the Seas","address":{"@type":"PostalAddress","addressLocality":"Miami","addressRegion":"FL","postalCode":"33132","addressCountry":"US"}},"image":"{{SITE_URL}}/img/gc28/og-gc28.jpg","organizer":{"@type":"Organization","name":"Whet Travel / Groove Cruise"},"offers":{"@type":"AggregateOffer","url":"{{CANONICAL_URL}}groovecruise","lowPrice":"799","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Project Wonderland 2026: Christmas Rave","startDate":"2026-12-18T21:00:00-05:00","endDate":"2026-12-19T03:00:00-05:00","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Sanford, FL","address":{"@type":"PostalAddress","addressLocality":"Sanford","addressRegion":"FL","postalCode":"32773","addressCountry":"US"}},"image":"{{SITE_URL}}/img/wonderland-1000.webp","organizer":{"@type":"Organization","name":"All Access Crew"},"offers":{"@type":"Offer","url":"https://posh.vip/e/project-wonderland-2026?t=john","availability":"https://schema.org/InStock"}}</script>
-<link rel="stylesheet" href="{{ASSET_PREFIX}}home.css?v=9">
+<link rel="stylesheet" href="{{ASSET_PREFIX}}home.css?v=10">
 <script>document.documentElement.classList.add('js')</script>
 <style>
 .wl-copy{display:inline-flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1.5px dashed rgba(159,243,255,.6);background:rgba(3,5,20,.6);color:#fff;font:inherit;font-size:.9rem;cursor:pointer;transition:border-color .2s,box-shadow .2s}
@@ -171,17 +171,22 @@
     <p class="kicker reveal">Free · 18+</p>
     <h2 class="reveal">{{T_HOME_JOIN_H2}}</h2>
     <p class="reveal">{{T_HOME_JOIN_P}}</p>
+    <ul class="join-perks reveal">
+      <li>{{T_HOME_JOIN_B1}}</li>
+      <li>{{T_HOME_JOIN_B2}}</li>
+    </ul>
+    <p class="reveal join-opt">{{T_HOME_JOIN_OPT}}</p>
     <div class="card reveal">
       <form id="crew-form" novalidate data-api="{{SUPABASE_URL}}/functions/v1/crew">
         <label for="cf-email">{{T_FORM_EMAIL}}</label>
         <input type="email" id="cf-email" name="email" maxlength="254" autocomplete="email" inputmode="email" required>
         <div class="hp" aria-hidden="true"><label for="cf-web">Leave empty</label><input type="text" id="cf-web" name="website" tabindex="-1" autocomplete="off"></div>
-        <label class="consent"><input type="checkbox" id="cf-ok" required> <span>{{H_FORM_CONSENT}} (<a href="{{ASSET_PREFIX}}privacy.html">Privacy</a>)</span></label>
-        <button type="submit" id="cf-submit">{{T_HOME_JOIN_BTN}}</button>
+        <label class="consent"><input type="checkbox" id="cf-ok" required> <span>{{T_HOME_JOIN_CONSENT}} (<a href="{{ASSET_PREFIX}}privacy.html">Privacy</a>)</span></label>
+        <button type="submit" id="cf-submit">{{T_HOME_JOIN_SUBMIT}}</button>
         <p id="cf-msg" class="small" role="status" aria-live="polite"></p>
       </form>
       <div id="cf-done" hidden>
-        <p class="ok">{{T_FORM_OK}}</p>
+        <p class="ok">{{T_HOME_JOIN_OK}}</p>
         <a class="btn" id="cf-app" href="{{ASSET_PREFIX}}crew/">{{T_HOME_JOIN_BTN}}</a>
       </div>
     </div>
@@ -229,7 +234,7 @@
     btn.disabled = true; say('{{J_FORM_SENDING}}', true);
     fetch(f.dataset.api + '?action=join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, consent: true, from: location.pathname, website: f.elements['website'].value })
+      body: JSON.stringify({ email: email, consent: true, consent_v: 'std', from: location.pathname, website: f.elements['website'].value })
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j; }); })
       .then(function (j) { if (window.edt) edt('signup'); done(j); })
       .catch(function () { say('{{J_FORM_ERR_NET}}'); })
