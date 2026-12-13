@@ -1156,6 +1156,179 @@ async function srcMusicOfOurDesire(): Promise<Item[]> {
   return [];
 }
 
+// ---------- shared: schema.org Event blocks in a page ----------
+function ldEvents(html: string): Record<string, any>[] {
+  const evs: Record<string, any>[] = [];
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = (x: unknown) => {
+        if (Array.isArray(x)) x.forEach(walk);
+        else if (x && typeof x === "object") {
+          const o = x as Record<string, any>;
+          if (/(Event|Festival)$/.test(String(o["@type"] ?? "")) && o.startDate && o.name) evs.push(o);
+          else Object.values(o).forEach(walk);
+        }
+      };
+      walk(JSON.parse(m[1]));
+    } catch (_) { /* skip bad block */ }
+  }
+  return evs;
+}
+const TIX_HOSTS = /href="(https?:\/\/(?:www\.)?(?:ticketweb\.com|etix\.com|eventbrite\.com|ticketmaster\.com|seetickets\.us|tixr\.com|eventim\.us|[a-z0-9-]+\.frontgatetickets\.com|posh\.vip|ticketfairy\.com|dice\.fm|shotgun\.live)[^"#]*)"/i;
+const label12 = (iso: string) => {
+  const t = iso.match(/T(\d{2}):(\d{2})/);
+  return t ? `${((+t[1] + 11) % 12) + 1}${t[2] === "00" ? "" : ":" + t[2]}${+t[1] < 12 ? "am" : "pm"}` : null;
+};
+
+// ---------- source: Electric Feels (electricfeelsparty.com), the promoter's own site ----------
+// Indie and electronic dance party touring US cities, Florida stops included (Orlando, Miami).
+// robots.txt allows everything and the site's terms cover SMS only, with no ban on reading (checked
+// Dec 13, 2026). The upcoming page links each stop at /events/<m>-<d>-<yy>-<city>-<state>/; only the
+// -fl stops are read, one page each, every 12 hours.
+const EF = "https://electricfeelsparty.com";
+async function srcElectricFeels(): Promise<Item[]> {
+  const list = await get(`${EF}/upcoming/`);
+  const slugs = [...new Set([...list.matchAll(/\/events\/(\d{1,2})-(\d{1,2})-(\d{2})-([a-z-]+?)-fl\/?["'#?]/gi)].map((m) => m[0].replace(/["'#?]$/, "")))];
+  const today = todayET();
+  const items: Item[] = [];
+  for (const path of slugs.slice(0, 20)) {
+    const m = path.match(/\/events\/(\d{1,2})-(\d{1,2})-(\d{2})-([a-z-]+?)-fl\/?$/i)!;
+    const date = ymd(2000 + +m[3], +m[1], +m[2]);
+    if (date < today) continue;
+    const url = `${EF}${path.endsWith("/") ? path : path + "/"}`;
+    let html = "";
+    try { html = await get(url); } catch (_) { /* listing alone */ }
+    const ev = ldEvents(html)[0];
+    const text = strip(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " "));
+    const cityGuess = m[4].split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    const card = text.match(/\|\s*([^|]{2,60}?)\s*(?:\((\d{2})\+\))?\s*\|\s*([A-Za-z .'-]{2,40}),\s*FL\b/);
+    const venue = (ev?.location?.name ? decode(String(ev.location.name)).trim() : null) ?? (card ? card[1].trim() : null);
+    const city = (ev?.location?.address?.addressLocality ? String(ev.location.address.addressLocality).trim() : null) ?? (card ? card[3].trim() : cityGuess);
+    const og = decode(html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)?.[1] ?? "");
+    const title = (ev?.name ? decode(String(ev.name)) : og.replace(/\s*[|–-]\s*Electric Feels.*$/i, "")).trim() || `Electric Feels ${cityGuess}`;
+    const named = /electric feels/i.test(title) ? title : `Electric Feels: ${title}`;
+    const tix = html.match(TIX_HOSTS)?.[1] ?? null;
+    items.push({
+      dedup_key: key(date, venue ?? city, named), title: named, artists: [], venue, city,
+      region: regionFor(city), event_date: date, start_label: ev?.startDate ? label12(String(ev.startDate)) : null, kind: "show",
+      ticket_url: tix ? decode(tix) : null, event_url: url,
+      image_url: decode(html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1] ?? "") || null,
+      age: card?.[2] ? `${card[2]}+` : null, tags: ["indie dance"], raw: { page: path },
+    } as Item);
+  }
+  return items;
+}
+
+// ---------- source: Stellar Spectrum Society (stellarspectrumsociety.com), Pensacola promoter ----------
+// Their own Wix site lists upcoming nights on /event-list, each with an /event-details/ page that
+// carries a schema.org Event (date, venue, address). robots.txt blocks only one search crawler
+// (checked Dec 13, 2026). Read every 12 hours.
+const SSS = "https://www.stellarspectrumsociety.com";
+async function srcStellarSpectrum(): Promise<Item[]> {
+  const list = await get(`${SSS}/event-list`);
+  const pages = [...new Set([...list.matchAll(/https?:\/\/(?:www\.)?stellarspectrumsociety\.com\/event-details\/[a-z0-9-]+/gi)].map((m) => m[0].replace(/^http:/, "https:")))];
+  const today = todayET();
+  const items: Item[] = [];
+  for (const url of pages.slice(0, 15)) {
+    let html: string;
+    try { html = await get(url); } catch (_) { continue; }
+    const ev = ldEvents(html)[0];
+    if (!ev) { PREVIEW_NOTES.push({ url, why: "no event data" }); continue; }
+    const date = String(ev.startDate).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) continue;
+    const title = decode(String(ev.name)).trim();
+    const venue = ev.location?.name ? decode(String(ev.location.name)).trim() : null;
+    const city = ev.location?.address?.addressLocality ? String(ev.location.address.addressLocality).trim() : "Pensacola";
+    const offer = Array.isArray(ev.offers) ? ev.offers[0] : ev.offers;
+    items.push({
+      dedup_key: key(date, venue ?? city, title), title, artists: splitArtists(title), venue, city,
+      region: regionFor(city), event_date: date, start_label: label12(String(ev.startDate)),
+      kind: looksLikeAfters(title, label12(String(ev.startDate))) ? "afters" : "show",
+      ticket_url: url, event_url: url,
+      price_text: offer?.price ? `$${offer.price}` : null,
+      image_url: typeof ev.image === "string" ? ev.image : ev.image?.url ?? null, tags: [], raw: { page: url.replace(SSS, "") },
+    } as Item);
+  }
+  return items;
+}
+
+// ---------- source: Eventbrite organizers (official API, key: Edge Function secret EVENTBRITE_TOKEN) ----------
+// Eventbrite's public search was retired, so this watches organizers instead. Organizers are found
+// from Eventbrite ticket links already in drops (one event lookup each, 20 per check, remembered in
+// eventbrite_event_lookups), then each enabled organizer in eventbrite_organizers is asked for its
+// live events, keeping those at a Florida venue. Official API only; no Eventbrite pages are read.
+const EB = "https://www.eventbriteapi.com/v3";
+async function ebGet(path: string, token: string): Promise<any> {
+  const r = await fetch(`${EB}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`eventbrite ${r.status} ${path.split("?")[0]}`);
+  return await r.json();
+}
+async function srcEventbrite(token: string): Promise<Item[]> {
+  const { data: rows } = await db.from("drops").select("ticket_url,event_url")
+    .or("ticket_url.ilike.%eventbrite.%,event_url.ilike.%eventbrite.%").limit(1000);
+  const ids = new Set<string>();
+  for (const r of rows ?? []) for (const u of [r.ticket_url, r.event_url]) {
+    const m = String(u ?? "").match(/eventbrite\.[a-z.]+\/e\/(?:[^?#\/]*-)?(\d{9,})/i);
+    if (m) ids.add(m[1]);
+  }
+  const { data: seen } = await db.from("eventbrite_event_lookups").select("event_id");
+  const done = new Set((seen ?? []).map((s) => String(s.event_id)));
+  let looked = 0;
+  for (const id of ids) {
+    if (done.has(id) || looked >= 20) continue;
+    looked++;
+    let org: string | null = null, name: string | null = null;
+    try {
+      const e = await ebGet(`/events/${id}/?expand=organizer`, token);
+      org = e.organizer_id ? String(e.organizer_id) : null;
+      name = e.organizer?.name ?? null;
+    } catch (e) {
+      if (/eventbrite (401|403)/.test(String((e as Error).message))) throw e; // bad token: stop
+    }
+    await db.from("eventbrite_event_lookups").upsert({ event_id: id, organizer_id: org, looked_at: new Date().toISOString() });
+    if (org) await db.from("eventbrite_organizers").upsert({ organizer_id: org, name, from_event: id }, { onConflict: "organizer_id", ignoreDuplicates: true });
+  }
+  const { data: orgs } = await db.from("eventbrite_organizers").select("organizer_id,name").eq("enabled", true).limit(60);
+  const today = todayET();
+  const items: Item[] = [];
+  for (const o of orgs ?? []) {
+    let cont: string | null = null;
+    for (let page = 0; page < 3; page++) {
+      let d: any;
+      try {
+        d = await ebGet(`/organizers/${o.organizer_id}/events/?status=live&order_by=start_asc&expand=venue,ticket_availability${cont ? `&continuation=${encodeURIComponent(cont)}` : ""}`, token);
+      } catch (e) {
+        if (/eventbrite (401|403)/.test(String((e as Error).message))) throw e;
+        break;
+      }
+      for (const e of d.events ?? []) {
+        const v = e.venue;
+        if (e.online_event || !v || String(v.address?.region ?? "").toUpperCase() !== "FL") continue;
+        const date = String(e.start?.local ?? "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) continue;
+        const title = decode(String(e.name?.text ?? "")).trim();
+        if (!title) continue;
+        const venue = v.name ? decode(String(v.name)).trim() : null;
+        const city = v.address?.city ? String(v.address.city).trim() : null;
+        const startLabel = label12(String(e.start?.local ?? ""));
+        const end = String(e.end?.local ?? "").slice(0, 10);
+        const min = e.ticket_availability?.minimum_ticket_price?.display;
+        items.push({
+          dedup_key: key(date, venue ?? city, title), title, artists: splitArtists(title), venue, city,
+          region: regionFor(city), event_date: date, end_date: end && end > date ? end : null, start_label: startLabel,
+          kind: looksLikeAfters(title, startLabel) ? "afters" : /fest/i.test(title) ? "festival" : "show",
+          ticket_url: e.url ?? null, event_url: e.url ?? null, image_url: e.logo?.url ?? null,
+          price_text: e.is_free ? "Free" : min ? `From ${min}` : null, tags: [],
+          raw: { eventbrite_id: e.id, organizer: o.name ?? o.organizer_id },
+        } as Item);
+      }
+      cont = d.pagination?.has_more_items ? d.pagination?.continuation ?? null : null;
+      if (!cont) break;
+    }
+  }
+  return items;
+}
+
 // ---------- runner ----------
 // API keys come from the caller (the GitHub Actions secret of the same name, sent as a header)
 // or, if set, from an Edge Function secret. Keys are never stored in the database.
@@ -1318,7 +1491,11 @@ const SOURCES: Record<string, { run: (k: Keys) => Promise<Item[]>; needsKey?: st
   speakeasy: { run: srcSpeakeasy },
   uepresents: { run: srcUepresents },
   musicofourdesire: { run: srcMusicOfOurDesire },
-  dreamlandnye: { run: srcMusicOfOurDesire },
+  // dreamlandnye.com could not be read and its tickets are on Tixr, whose terms bar automated reading; off (see 066).
+  dreamlandnye: { run: async () => [] },
+  electricfeels: { run: srcElectricFeels },
+  stellar_spectrum: { run: srcStellarSpectrum },
+  eventbrite: { run: (k) => srcEventbrite(k.EVENTBRITE_TOKEN!), needsKey: "EVENTBRITE_TOKEN" },
   orpheum: { run: srcOrpheum },
   baycare_sound: { run: srcBaycareSound },
   ritz_ybor: { run: srcRitzYbor },
@@ -1707,6 +1884,8 @@ Deno.serve(async (req) => {
         SEATGEEK_CLIENT_ID: ["SEATGEEK_CLIENT_ID", "SEAT_GEEK_CLIENT_ID", "SEAT-GEEK-KEY", "SEAT_GEEK_KEY", "SEATGEEK_KEY"]
           .map((n) => Deno.env.get(n)).find(Boolean) || undefined,
         SEATGEEK_CLIENT_SECRET: Deno.env.get("SEATGEEK_CLIENT_SECRET") || undefined,
+        // Eventbrite private token: only from Supabase secrets, never from a header.
+        EVENTBRITE_TOKEN: Deno.env.get("EVENTBRITE_TOKEN") || undefined,
       };
       const res = await collect(url.searchParams.get("force") === "1", url.searchParams.get("source"), keys);
       return Response.json({ ok: true, mode, results: res });
