@@ -53,3 +53,17 @@
 .rank{font-size:1.3rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;margin:.2em 0}
 .linkbtn{background:none;border:0;color:var(--cyan);text-decoration:underline;cursor:pointer;padding:4px}
 .credit{font-size:.75rem;color:var(--muted);margin-top:10px}
+.tabs{margin:0 0 10px}
+.board{margin:0;padding:0;list-style:none;counter-reset:r}
+.board li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);counter-increment:r}
+.board li:first-child{border-top:0}
+.board li::before{content:counter(r);width:28px;text-align:center;font-weight:800;color:var(--muted)}
+.board li:nth-child(1)::before{content:"🥇"}.board li:nth-child(2)::before{content:"🥈"}.board li:nth-child(3)::before{content:"🥉"}
+.board .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .sc{font-weight:800}
+.board .st{color:var(--muted);font-size:.8rem;width:52px;text-align:right}
+.board li.me{color:var(--cyan)}
+.showas label{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
+.showas input[type=radio]{width:20px;height:20px;accent-color:var(--cyan)}
+.showas input[type=text]{width:100%;margin:2px 0 6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:16px}
+.msg.bad{color:#ff9aac}

@@ -17,6 +17,9 @@
 //                                                          or drop this phone's push alerts)
 //   POST ?action=prefs_device  {subscription, prefs?}  -> a phone with no email: its own preferences row
 //   POST ?action=prefs_session header Authorization      -> a signed-in crew member's row (by verified email)
+//   GET  ?action=gp_board                                 -> Genre Police leaderboard (all-time and this month)
+//   POST ?action=gp_board_me | gp_me | gp_score  header Authorization -> the board with me marked;
+//        my entry (body {show_as: crew|custom|hidden, board_name} changes how I show); save a game {score, rounds, streak}
 //   POST ?action=prefs_stop    {pid, t}                  -> stop everything: no alerts, off the email list
 //   POST ?action=deal_alerts   header x-everydrop-token -> push new crew deals to phones that want them (cron)
 //
@@ -64,6 +67,61 @@ const PUSH_HOSTS = [/\.googleapis\.com$/, /\.mozilla\.com$/, /\.push\.apple\.com
 const MAX_SUBS = 20000;
 
 const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+
+// ---------- Genre Police leaderboard ----------
+// Scores come from the player's browser, so they're bounded and rate limited, and only full
+// 10-round games count. Names: crew name, a separate leaderboard name, or hidden.
+const GP_HIDDEN = "Anonymous raver";
+const GP_RESERVED = /^(everydrop|everydroplive|admin|mod|moderator|official|john ?carraway|support|anonymous raver)$/i;
+type GpRow = { user_id: string; show_as: string; board_name: string | null; best_score: number; best_streak: number;
+  best_at: string | null; month: string | null; month_score: number; month_streak: number; month_at: string | null; plays: number; last_play_at: string | null };
+const gpMonth = () => todayET().slice(0, 7);
+async function gpUser(req: Request): Promise<{ id: string; name: string } | { error: string; status: number }> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return { error: "signed_out", status: 401 };
+  const { data: u, error } = await db.auth.getUser(jwt);
+  if (error || !u?.user) return { error: "signed_out", status: 401 };
+  const { data: pr } = await db.from("crew_profiles").select("display_name, banned").eq("user_id", u.user.id).maybeSingle();
+  if (!pr) return { error: "no_profile", status: 403 };
+  if (pr.banned) return { error: "banned", status: 403 };
+  return { id: u.user.id, name: pr.display_name };
+}
+const gpName = (r: GpRow, crewName: string) => r.show_as === "hidden" ? GP_HIDDEN : r.show_as === "custom" && r.board_name ? r.board_name : crewName;
+async function gpBoard(me?: string) {
+  const month = gpMonth();
+  const [all, mon] = await Promise.all([
+    db.from("genre_police_scores").select("user_id, show_as, board_name, best_score, best_streak, best_at, crew_profiles!inner(display_name, banned)")
+      .gt("best_score", 0).eq("crew_profiles.banned", false)
+      .order("best_score", { ascending: false }).order("best_streak", { ascending: false }).order("best_at", { ascending: true }).limit(20),
+    db.from("genre_police_scores").select("user_id, show_as, board_name, month_score, month_streak, month_at, crew_profiles!inner(display_name, banned)")
+      .eq("month", month).gt("month_score", 0).eq("crew_profiles.banned", false)
+      .order("month_score", { ascending: false }).order("month_streak", { ascending: false }).order("month_at", { ascending: true }).limit(20),
+  ]);
+  if (all.error) throw new Error(all.error.message);
+  if (mon.error) throw new Error(mon.error.message);
+  // deno-lint-ignore no-explicit-any
+  const row = (r: any, score: number, streak: number) => ({ name: gpName(r, r.crew_profiles?.display_name ?? GP_HIDDEN), score, streak, me: Boolean(me && r.user_id === me) });
+  return {
+    month,
+    // deno-lint-ignore no-explicit-any
+    all_time: (all.data ?? []).map((r: any) => row(r, r.best_score, r.best_streak)),
+    // deno-lint-ignore no-explicit-any
+    this_month: (mon.data ?? []).map((r: any) => row(r, r.month_score, r.month_streak)),
+  };
+}
+async function gpMe(u: { id: string; name: string }) {
+  const { data } = await db.from("genre_police_scores").select("*").eq("user_id", u.id).maybeSingle();
+  const r = data as GpRow | null;
+  const month = gpMonth();
+  return {
+    crew_name: u.name,
+    show_as: r?.show_as ?? "crew",
+    board_name: r?.board_name ?? null,
+    shown_as: r ? gpName(r, u.name) : u.name,
+    best_score: r?.best_score ?? 0, best_streak: r?.best_streak ?? 0,
+    month_score: r && r.month === month ? r.month_score : 0, plays: r?.plays ?? 0,
+  };
+}
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 const https = (u: unknown) => (typeof u === "string" && /^https:\/\/[^\s"<>]+$/.test(u) ? u : null);
 const clip = (s: unknown, n: number) => (s == null ? null : String(s).replace(/\s+/g, " ").trim().slice(0, n) || null);
@@ -532,9 +590,57 @@ Deno.serve(async (req) => {
       return json({ ok: true, genres }, 200, { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
     }
 
+    if (action === "gp_board" && req.method === "GET") {
+      return json({ ok: true, ...(await gpBoard()) }, 200, { "Cache-Control": "public, max-age=30" });
+    }
+
     if (req.method !== "POST") return json({ ok: false, error: "unknown action" }, 404);
     const body = await req.json().catch(() => ({}));
     await subgenres(); // fills the known subgenre slugs used to check saved picks
+
+    // Genre Police: my leaderboard entry (and how I show), my score after a game, the board with me marked.
+    if (action === "gp_me" || action === "gp_score" || action === "gp_board_me") {
+      const u = await gpUser(req);
+      if ("error" in u) return json({ ok: false, error: u.error }, u.status);
+      if (action === "gp_board_me") return json({ ok: true, ...(await gpBoard(u.id)), mine: await gpMe(u) });
+      if (action === "gp_me") {
+        const show = String(body?.show_as ?? "");
+        if (show) {
+          if (!["crew", "custom", "hidden"].includes(show)) return json({ ok: false, error: "bad_show" }, 400);
+          let name: string | null = null;
+          if (show === "custom") {
+            name = String(body?.board_name ?? "").trim().replace(/\s+/g, " ");
+            if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,23}$/u.test(name) || GP_RESERVED.test(name)) return json({ ok: false, error: "bad_name" }, 400);
+            const { data: clash } = await db.from("crew_profiles").select("user_id").ilike("display_name", name.replace(/[%_\\]/g, "\\$&")).neq("user_id", u.id).limit(1);
+            if (clash?.length) return json({ ok: false, error: "name_taken" }, 409);
+          }
+          const { error } = await db.from("genre_police_scores").upsert({ user_id: u.id, show_as: show, board_name: name }, { onConflict: "user_id" });
+          if (error) return json({ ok: false, error: error.code === "23505" ? "name_taken" : "save_failed" }, error.code === "23505" ? 409 : 500);
+        }
+        return json({ ok: true, mine: await gpMe(u) });
+      }
+      // gp_score
+      const int = (x: unknown) => (Number.isInteger(x) ? x as number : -1);
+      const score = int(body?.score), rounds = int(body?.rounds), streak = int(body?.streak);
+      if (rounds < 1 || rounds > 10 || score < 0 || score > rounds || streak < 0 || streak > score) return json({ ok: false, error: "bad_score" }, 400);
+      const { data: old } = await db.from("genre_police_scores").select("*").eq("user_id", u.id).maybeSingle();
+      const r = old as GpRow | null;
+      if (r?.last_play_at && Date.now() - Date.parse(r.last_play_at) < 60_000) return json({ ok: false, error: "slow_down" }, 429);
+      const now = new Date().toISOString(), month = gpMonth();
+      const full = rounds === 10; // only full games go on the board
+      const up: Record<string, unknown> = { user_id: u.id, plays: (r?.plays ?? 0) + 1, last_play_at: now };
+      let newBest = false;
+      if (full && (!r || score > r.best_score || (score === r.best_score && streak > r.best_streak))) {
+        Object.assign(up, { best_score: score, best_streak: streak, best_at: now }); newBest = true;
+      }
+      const sameMonth = r?.month === month;
+      if (full && (!sameMonth || score > (r?.month_score ?? 0) || (score === r?.month_score && streak > (r?.month_streak ?? 0)))) {
+        Object.assign(up, { month, month_score: score, month_streak: streak, month_at: now });
+      }
+      const { error } = await db.from("genre_police_scores").upsert(up, { onConflict: "user_id" });
+      if (error) return json({ ok: false, error: "save_failed" }, 500);
+      return json({ ok: true, counted: full, new_best: newBest, mine: await gpMe(u) });
+    }
 
     if (action === "subscribe") {
       const s = body?.subscription;

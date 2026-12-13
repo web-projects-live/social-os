@@ -128,6 +128,13 @@
   // One-tap link from the email: /crew/?signin=<token hash>
   (async () => {
     const p = new URLSearchParams(location.search);
+    if (p.has('account')) { // from Genre Police: "Sign in with your crew name"
+      p.delete('account');
+      history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '') + location.hash);
+      await refresh().catch(() => {});
+      open();
+      return;
+    }
     const th = p.get('signin');
     if (th) {
       p.delete('signin');

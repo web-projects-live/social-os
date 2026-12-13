@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="crew.css?v=14">
-<link rel="stylesheet" href="genre-police.css?v=1">
+<link rel="stylesheet" href="genre-police.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -42,6 +42,10 @@
     <button class="mode hot" data-go="challenge">
       <b>Challenge mode</b>
       <span>Think you know ball? Name the subgenre from a blind clip. 10 rounds, streaks count.</span>
+    </button>
+    <button class="mode" data-go="board">
+      <b>Crew leaderboard</b>
+      <span>Top challenge scores this month and all time. You pick how your name shows.</span>
     </button>
     <p id="best" class="muted small center"></p>
     <p class="muted small center">Clips are 30-second previews from Apple Music, played on tap. Nothing loads until you start.</p>
@@ -85,6 +89,16 @@
     <div id="chReveal" class="card reveal" hidden></div>
   </section>
 
+  <!-- leaderboard -->
+  <section id="vBoard" hidden>
+    <div class="chips tabs" id="boardTabs">
+      <button data-b="this_month" class="on">This month</button>
+      <button data-b="all_time">All time</button>
+    </div>
+    <div class="card"><ol id="boardList" class="board"></ol><p id="boardEmpty" class="muted small" hidden></p></div>
+    <div class="card" id="boardMe"></div>
+  </section>
+
   <!-- results -->
   <section id="vDone" hidden>
     <div class="card" id="doneCard"></div>
@@ -92,6 +106,7 @@
 </main>
 
 <audio id="aud" preload="none"></audio>
-<script src="genre-police.js?v=1"></script>
+<script src="supabase-2.49.4.js"></script>
+<script src="genre-police.js?v=2"></script>
 </body>
 </html>

@@ -13,6 +13,20 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* private mode */ } },
   };
   const API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/crew';
+  // The crew sign-in session (same browser storage as the crew app), only to put scores on the board.
+  const sb = window.supabase && window.supabase.createClient
+    ? window.supabase.createClient('https://zskqjwwcyczezouglzmi.supabase.co', 'sb_publishable_PHSU2XfYkdnbAR1mZ8IC8A_TWKIXChx',
+      { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+    : null;
+  async function token() { if (!sb) return null; try { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; } catch (_) { return null; } }
+  async function gp(action, body) {
+    const t = await token();
+    if (!t) return { ok: false, error: 'signed_out' };
+    try {
+      const r = await fetch(`${API}?action=${action}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify(body || {}) });
+      return await r.json();
+    } catch (_) { return { ok: false, error: 'offline' }; }
+  }
   const aud = $('aud');
 
   let DATA = [];          // [{slug,label,subs:[{slug,label,bpm,vibe,listen_for,tracks,spotify}]}]
@@ -92,7 +106,7 @@
   }
 
   // ---------- views ----------
-  const views = ['vHome', 'vVibe', 'vMap', 'vSub', 'vChal', 'vDone'];
+  const views = ['vHome', 'vVibe', 'vMap', 'vSub', 'vChal', 'vDone', 'vBoard'];
   let back = 'vHome';
   function show(v) {
     stop();
@@ -110,6 +124,7 @@
     const go = m.dataset.go;
     if (go === 'vibe') startVibe();
     else if (go === 'map') showMap();
+    else if (go === 'board') showBoard();
     else startChallenge();
   }));
 
@@ -279,7 +294,21 @@
     const rank = rankOf(ch.score, ch.round);
     const old = JSON.parse(store.get('gp_best') || 'null');
     if (!old || ch.score > old.score) store.set('gp_best', JSON.stringify({ score: ch.score, rank }));
+    ch.posted = null;
     results('challenge');
+    gp('gp_score', { score: ch.score, rounds: ch.round, streak: ch.best }).then((r) => {
+      ch.posted = r;
+      const el = $('boardNote');
+      if (el) el.innerHTML = boardNote(r);
+    });
+  }
+  function boardNote(r) {
+    if (!r) return 'Saving your score…';
+    if (r.ok && !r.counted) return 'Only full 10-round games go on the leaderboard.';
+    if (r.ok) return `${r.new_best ? 'New personal best! ' : ''}Saved to the crew leaderboard as ${esc(r.mine.shown_as)}. <button class="linkbtn" data-go="board">See the board</button>`;
+    if (r.error === 'signed_out' || r.error === 'no_profile') return '<a href="./?account=1">Sign in with your crew name</a> to put your scores on the crew leaderboard.';
+    if (r.error === 'slow_down') return 'That one was too quick to count. Play a full game to get on the board.';
+    return "Couldn't save your score to the leaderboard just now.";
   }
 
   // ---------- results + suggested alerts ----------
@@ -292,6 +321,7 @@
       const rank = rankOf(ch.score, ch.round);
       head = `<p class="muted small" style="margin:0">Your rank</p><p class="rank">${esc(rank)}</p>
         <p style="margin:0 0 6px">${ch.score}/${ch.round} right, best streak ${ch.best}.</p>`
+        + `<p class="small" id="boardNote">${boardNote(ch.posted)}</p>`
         + (ch.missed.length ? `<p class="small muted">Worth another listen: ${ch.missed.map((s) => `<button class="linkbtn" data-s="${esc(s)}">${esc(bySlug[s].label)}</button>`).join(' ')}</p>` : '');
     } else if (mode === 'vibe') {
       head = `<h2>${vibe && vibe.liked.length ? 'Here’s your sound' : 'Nothing clicked this time'}</h2>`;
@@ -313,7 +343,7 @@
     const s = e.target.closest('[data-s]');
     if (s) { back = 'vDone'; showSub(bySlug[s.dataset.s]); return; }
     const g = e.target.closest('[data-go]');
-    if (g) { g.dataset.go === 'map' ? showMap() : startChallenge(); return; }
+    if (g) { g.dataset.go === 'map' ? showMap() : g.dataset.go === 'board' ? showBoard() : startChallenge(); return; }
     if (e.target.id === 'toAlerts') {
       const subs = [...$('doneCard').querySelectorAll('.pick input:checked')].map((i) => i.value);
       if (!subs.length) return;
@@ -321,6 +351,58 @@
       location.href = './?alerts=1';
     }
   });
+
+  // ---------- leaderboard ----------
+  let board = null, boardTab = 'this_month';
+  async function showBoard() {
+    show('vBoard');
+    $('boardList').innerHTML = '<li class="muted">Loading…</li>';
+    $('boardMe').innerHTML = '';
+    let r = await gp('gp_board_me');
+    if (!r.ok) {
+      try { r = await (await fetch(`${API}?action=gp_board`, { cache: 'no-cache' })).json(); } catch (_) { r = { ok: false }; }
+    }
+    board = r.ok ? r : { all_time: [], this_month: [] };
+    paintBoard();
+    paintMe(r.mine || null, r.ok ? '' : "Couldn't load the leaderboard. Check your connection.");
+  }
+  function paintBoard() {
+    for (const b of $('boardTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.b === boardTab);
+    const rows = board[boardTab] || [];
+    $('boardList').innerHTML = rows.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="nm">${esc(x.name)}${x.me ? ' (you)' : ''}</span><span class="sc">${x.score}/10</span><span class="st">🔥${x.streak}</span></li>`).join('');
+    $('boardEmpty').hidden = rows.length > 0;
+    $('boardEmpty').textContent = boardTab === 'this_month' ? 'No scores yet this month. Play challenge mode and take the top spot.' : 'No scores yet. Be the first.';
+  }
+  $('boardTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (b && board) { boardTab = b.dataset.b; paintBoard(); } });
+  function paintMe(mine, err) {
+    if (!mine) {
+      $('boardMe').innerHTML = (err ? `<p class="small">${esc(err)}</p>` : '')
+        + '<p class="small" style="margin:0"><a href="./?account=1">Sign in with your crew name</a> to put your challenge scores on the board. Playing without signing in works too.</p>';
+      return;
+    }
+    $('boardMe').innerHTML = `<h3 style="margin:0 0 4px;font-size:1rem">How you show on the board</h3>
+      <form class="showas" id="showas">
+        <label><input type="radio" name="sa" value="crew"${mine.show_as === 'crew' ? ' checked' : ''}> My crew name (${esc(mine.crew_name)})</label>
+        <label><input type="radio" name="sa" value="custom"${mine.show_as === 'custom' ? ' checked' : ''}> A different name</label>
+        <input type="text" id="saname" maxlength="24" placeholder="Leaderboard name" value="${esc(mine.board_name || '')}"${mine.show_as === 'custom' ? '' : ' hidden'}>
+        <label><input type="radio" name="sa" value="hidden"${mine.show_as === 'hidden' ? ' checked' : ''}> Hide my name (shows as Anonymous raver)</label>
+        <button class="btn" type="submit">Save</button>
+        <p id="samsg" class="msg small" hidden></p>
+      </form>
+      <p class="muted small" style="margin:8px 0 0">Your best: ${mine.best_score}/10 all time, ${mine.month_score}/10 this month.</p>`;
+    const f = $('showas');
+    f.addEventListener('change', () => { $('saname').hidden = f.sa.value !== 'custom'; });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ERR = { bad_name: 'Names are 2 to 24 letters or numbers (spaces, dots, dashes and underscores are fine).', name_taken: 'Someone already uses that name. Try another.' };
+      const r = await gp('gp_me', { show_as: f.sa.value, board_name: $('saname').value });
+      const m = $('samsg');
+      m.hidden = false;
+      m.classList.toggle('bad', !r.ok);
+      m.textContent = r.ok ? `Saved. You show as ${r.mine.shown_as}.` : (ERR[r.error] || "Couldn't save that. Try again.");
+      if (r.ok) { const t = await gp('gp_board_me'); if (t.ok) { board = t; paintBoard(); } }
+    });
+  }
 
   // ---------- start ----------
   (async () => {
@@ -334,6 +416,7 @@
     const deep = new URLSearchParams(location.search).get('mode');
     if (deep === 'challenge' && SUBS.length) startChallenge();
     else if (deep === 'map' && SUBS.length) showMap();
+    else if (deep === 'board') showBoard();
     else home();
   })();
 })();
