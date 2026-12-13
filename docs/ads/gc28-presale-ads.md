@@ -75,10 +75,9 @@ Headlines (30 characters max):
 9. Book Before Public On-Sale
 10. 96 Hours of Nonstop Music
 11. Miami to Taino Bay
-12. Join the everydrop Crew
-13. Groove Cruise Promo Code
-14. Sail With the everydrop Crew
-15. Get Your Early Access Token
+12. Groove Cruise Promo Code
+13. Sail With the everydrop Crew
+14. Get Your Early Access Token
 
 Descriptions (90 characters max):
 
@@ -88,7 +87,7 @@ Descriptions (90 characters max):
 4. Independent ambassador page: cabin prices, payment plans and the code in one place.
 5. Wonder of the Seas, Jan 20-24, 2028. 96 hours of nonstop music. 21+.
 
-After Tue Dec 15, 3 PM ET: pause headlines 8, 9 and 15 and description 3 (the early access window is over), and add "Public Sale Is Open" as a headline.
+After Tue Dec 15, 3 PM ET: pause headlines 8, 9 and 14 and description 3 (the early access window is over), and add "Public Sale Is Open" as a headline.
 
 Sitelinks: Early access token (`/go/gads-gc28`), Cabin prices (`/groovecruise#pricing`), Florida pre-party (`/groovecruise#preparty`).
 
