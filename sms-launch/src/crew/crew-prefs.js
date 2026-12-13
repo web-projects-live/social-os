@@ -108,13 +108,39 @@
   const emailUsable = () => Boolean(st.email && st.email_ok);
   function fromServer(p, live) {
     st = p
-      ? { email: p.email, email_ok: p.email_ok, sms_ok: p.sms_ok, roundup: new Set(p.roundup), deals: new Set(p.deals), regions: p.regions, genres: p.genres, kinds: p.kinds, live: p.live, saved: true }
-      : { email: null, email_ok: false, sms_ok: false, roundup: new Set(), deals: new Set(), regions: JSON.parse(store.get('crew_regions') || '[]'), genres: [], kinds: [], live: live || { push: true, email: false, sms: false }, saved: false };
+      ? { email: p.email, email_ok: p.email_ok, sms_ok: p.sms_ok, roundup: new Set(p.roundup), deals: new Set(p.deals), regions: p.regions, genres: p.genres, subs: p.subs || [], kinds: p.kinds, live: p.live, saved: true }
+      : { email: null, email_ok: false, sms_ok: false, roundup: new Set(), deals: new Set(), regions: JSON.parse(store.get('crew_regions') || '[]'), genres: [], subs: [], kinds: [], live: live || { push: true, email: false, sms: false }, saved: false };
     if (!p) { // nothing saved yet: suggest everything, by push where this phone can do it
       const c = pushable ? ['push'] : [];
       st.roundup = new Set(c); st.deals = new Set(c);
     }
     chans = new Set([...st.roundup, ...st.deals]);
+    // Niches that Genre Police suggested and the player chose to follow: tick them, then Save keeps them.
+    const gp = JSON.parse(store.get('crew_gp_subs') || 'null');
+    if (gp && Array.isArray(gp.subs) && gp.subs.length) {
+      st.subs = [...new Set([...st.subs, ...gp.subs])];
+      store.del('crew_gp_subs');
+      gpNote = true;
+    }
+  }
+  let gpNote = false;
+
+  // The niche list comes from the show list the app already loaded (or Genre Police's lesson file).
+  async function subMeta() {
+    try { const c = JSON.parse(store.get('crew_cache') || 'null'); if (c && c.meta && c.meta.length) return c.meta; } catch (_) { /* fall through */ }
+    try { const r = await fetch('genre-police.json', { cache: 'no-cache' }); return (await r.json()).genres || []; } catch (_) { return []; }
+  }
+  const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function paintSubs() {
+    const meta = await subMeta();
+    let h = '';
+    for (const g of meta) {
+      if (!g.subs || !g.subs.length) continue;
+      h += `<h4>${escH(g.label)}</h4><div class="row">` + g.subs.map((x) =>
+        `<label><input type="checkbox" value="${escH(x.slug)}"${st.subs.includes(x.slug) ? ' checked' : ''}>${escH(x.label)}</label>`).join('') + '</div>';
+    }
+    $('psublist').innerHTML = h || '<p class="muted small">Niches load with the show list.</p>';
+    if (st.subs.length) $('psubs').closest('details').open = true;
   }
 
   async function paint() {
@@ -128,6 +154,7 @@
     for (const [id, key] of [['pregions', 'regions'], ['pgenres', 'genres'], ['pkinds', 'kinds']]) {
       for (const i of all(`#${id} input`)) i.checked = st[key].includes(i.value);
     }
+    await paintSubs();
     // Push on this phone
     const pushBox = $('pchan').querySelector('input[value="push"]');
     let pn = '';
@@ -184,13 +211,13 @@
       if (i.checked) st[i.dataset.t].add(i.value); else st[i.dataset.t].delete(i.value);
       chans = new Set([...st.roundup, ...st.deals]);
     } else {
-      const key = { pregions: 'regions', pgenres: 'genres', pkinds: 'kinds' }[i.closest('fieldset').id];
+      const key = { pregions: 'regions', pgenres: 'genres', psubs: 'subs', pkinds: 'kinds' }[i.closest('fieldset').id];
       if (key) st[key] = all(`#${i.closest('fieldset').id} input:checked`).map((x) => x.value);
     }
     say(''); paint();
   });
 
-  const body = () => ({ roundup: [...st.roundup], deals: [...st.deals], regions: st.regions, genres: st.genres, kinds: st.kinds });
+  const body = () => ({ roundup: [...st.roundup], deals: [...st.deals], regions: st.regions, genres: st.genres, subs: st.subs, kinds: st.kinds });
   $('psave').addEventListener('click', async () => {
     $('psave').disabled = true; say('');
     try {
@@ -293,11 +320,16 @@
       say(e.message, true);
     }
     await paint();
+    if (gpNote) { gpNote = false; say('Your Genre Police niches are ticked below. Tap Save to keep them.'); }
   }
   window.crewPrefs = { open };
   $('bell').addEventListener('click', open);
 
   // The bell's dot: this phone gets push alerts.
   if (pushable) currentSub().then((s) => { $('belldot').hidden = !(s && Notification.permission === 'granted'); }).catch(() => {});
+  if (q.has('alerts')) { // from Genre Police: open the alert settings with its niches ticked
+    openNow = true; q.delete('alerts');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
   if (openNow) open();
 })();

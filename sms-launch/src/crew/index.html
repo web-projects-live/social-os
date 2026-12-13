@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="everydrop">
-<link rel="stylesheet" href="crew.css?v=13">
+<link rel="stylesheet" href="crew.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -68,6 +68,7 @@
     <button class="btn" id="crewbtn" type="button">Sign in</button>
   </section>
   <p id="iostip" class="tip" hidden>On iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b> to install the app and get alerts.</p>
+  <a class="card gpcard" href="genre-police.html"><span aria-hidden="true">🚨</span><span><b>Genre Police</b><small>Riddim or tearout? Learn EDM subgenres by ear and get alerts for just your niche.</small></span></a>
   <section id="deals" class="deals" aria-label="Crew deals" hidden></section>
   <div id="status" class="muted center">Loading shows…</div>
   <div id="list"></div>
@@ -135,6 +136,11 @@
         <label><input type="checkbox" value="rock"> Rock / metal</label>
         <label><input type="checkbox" value="indiepop"> Indie / pop</label>
         <label><input type="checkbox" value="funk"> Funk / soul</label>
+      </fieldset>
+      <fieldset id="psubs">
+        <legend>Niches (optional): alerts for just these, even outside your sounds</legend>
+        <div id="psublist" class="sublist"></div>
+        <p class="muted small">Not sure what you like? <a href="genre-police.html">Play Genre Police</a> and it'll suggest your niches.</p>
       </fieldset>
       <fieldset id="pkinds">
         <legend>Show types in the roundup (none = all)</legend>
@@ -217,7 +223,7 @@
 <script src="supabase-2.49.4.js"></script>
 <script src="crew-auth.js?v=4"></script>
 <script src="crew-join.js?v=2"></script>
-<script src="crew-prefs.js?v=1"></script>
+<script src="crew-prefs.js?v=2"></script>
 <script src="../t.js?v=1" defer></script>
 </body>
 </html>

@@ -1,0 +1,886 @@
+{
+ "ok": true,
+ "note": "Copy of the genre_police table (supabase/migrations/069). The crew function serves the same shape at ?action=genre_police.",
+ "genres": [
+  {
+   "slug": "house",
+   "label": "House",
+   "subs": [
+    {
+     "slug": "tech-house",
+     "label": "Tech house",
+     "bpm": "124-128",
+     "vibe": "Groovy, rolling and made for dancing all night. Chunky bass, punchy drums, playful vocal hooks.",
+     "listen_for": [
+      "A rolling, bouncy bassline under every bar",
+      "Short chopped vocal hooks",
+      "Tight drums that never stop moving"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "FISHER",
+       "title": "Losing It"
+      },
+      {
+       "artist": "Dom Dolla",
+       "title": "San Frandisco"
+      },
+      {
+       "artist": "John Summit",
+       "title": "Deep End"
+      }
+     ]
+    },
+    {
+     "slug": "prog-house",
+     "label": "Progressive house",
+     "bpm": "124-128",
+     "vibe": "Long builds that slowly lift you up, then open into big melodic moments.",
+     "listen_for": [
+      "Layers added little by little",
+      "Long, patient build-ups",
+      "Big melodic payoff instead of a hard drop"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Eric Prydz",
+       "title": "Opus"
+      },
+      {
+       "artist": "deadmau5",
+       "title": "Strobe"
+      },
+      {
+       "artist": "Lane 8",
+       "title": "Brightest Lights"
+      }
+     ]
+    },
+    {
+     "slug": "deep-house",
+     "label": "Deep house",
+     "bpm": "118-124",
+     "vibe": "Warm, soulful and smooth. Lush chords and a laid-back groove.",
+     "listen_for": [
+      "Jazzy, warm keyboard chords",
+      "Soft, soulful vocals",
+      "A relaxed groove, never aggressive"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Mr. Fingers",
+       "title": "Can You Feel It"
+      },
+      {
+       "artist": "Kerri Chandler",
+       "title": "Rain"
+      },
+      {
+       "artist": "Kerri Chandler",
+       "title": "Bar A Thym"
+      }
+     ]
+    },
+    {
+     "slug": "melodic-house",
+     "label": "Melodic & organic house",
+     "bpm": "118-124",
+     "vibe": "Emotional and dreamy. Sunset-set energy with soaring melodies.",
+     "listen_for": [
+      "Moody, emotional synth melodies",
+      "Atmospheric pads",
+      "Builds that feel like a sunrise"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "RÜFÜS DU SOL",
+       "title": "Innerbloom"
+      },
+      {
+       "artist": "Ben Böhmer",
+       "title": "Breathing"
+      },
+      {
+       "artist": "Monolink",
+       "title": "Return to Oz"
+      }
+     ]
+    },
+    {
+     "slug": "afro-house",
+     "label": "Afro house",
+     "bpm": "118-124",
+     "vibe": "Hypnotic tribal percussion with deep, spiritual grooves.",
+     "listen_for": [
+      "Layered hand drums and shakers",
+      "Chanted or call-and-response vocals",
+      "A hypnotic, rolling rhythm"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Black Coffee",
+       "title": "Drive"
+      },
+      {
+       "artist": "&ME",
+       "title": "The Rapture Pt.III"
+      },
+      {
+       "artist": "Adam Port",
+       "title": "Move"
+      }
+     ]
+    },
+    {
+     "slug": "disco",
+     "label": "Disco & nu disco",
+     "bpm": "115-125",
+     "vibe": "Feel-good dance floor joy. Funky guitars, strings and big vocals.",
+     "listen_for": [
+      "Funky guitar licks and slap bass",
+      "Strings and horns",
+      "Sing-along vocals"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Purple Disco Machine",
+       "title": "Hypnotized"
+      },
+      {
+       "artist": "Breakbot",
+       "title": "Baby I'm Yours"
+      },
+      {
+       "artist": "Kungs",
+       "title": "This Girl"
+      }
+     ]
+    },
+    {
+     "slug": "bass-house",
+     "label": "Bass house",
+     "bpm": "124-128",
+     "vibe": "House tempo with dubstep-style grit. Bouncy and dirty.",
+     "listen_for": [
+      "Growly, wobbly bass in place of a clean bassline",
+      "House drums with heavy drops",
+      "Gritty, distorted synths"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Jauz",
+       "title": "Feel The Volume"
+      },
+      {
+       "artist": "JOYRYDE",
+       "title": "Hot Drum"
+      },
+      {
+       "artist": "Knock2",
+       "title": "dashstar*"
+      }
+     ]
+    },
+    {
+     "slug": "ukg",
+     "label": "UK garage",
+     "bpm": "130-135",
+     "vibe": "Skippy, swung rhythms with R&B vocals. London club energy.",
+     "listen_for": [
+      "Shuffled, skipping drums",
+      "Chopped, pitched R&B vocals",
+      "Bouncy sub bass"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Artful Dodger",
+       "title": "Re-Rewind"
+      },
+      {
+       "artist": "MJ Cole",
+       "title": "Sincere"
+      },
+      {
+       "artist": "Sammy Virji",
+       "title": "If U Need It"
+      }
+     ]
+    },
+    {
+     "slug": "acid-house",
+     "label": "Acid & Chicago house",
+     "bpm": "118-125",
+     "vibe": "Where house started. Raw drum machines and squelchy acid lines.",
+     "listen_for": [
+      "The squelchy, rubbery TB-303 sound",
+      "Old-school drum machine beats",
+      "Raw and simple, made in Chicago"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Phuture",
+       "title": "Acid Tracks"
+      },
+      {
+       "artist": "Frankie Knuckles",
+       "title": "Your Love"
+      },
+      {
+       "artist": "Marshall Jefferson",
+       "title": "Move Your Body"
+      }
+     ]
+    },
+    {
+     "slug": "future-house",
+     "label": "Future & slap house",
+     "bpm": "124-128",
+     "vibe": "Bright and bouncy, with metallic, wobbly bass stabs.",
+     "listen_for": [
+      "Springy, metallic bass sounds",
+      "Clean, catchy melodies",
+      "Big but happy drops"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Tchami",
+       "title": "Promesses"
+      },
+      {
+       "artist": "Oliver Heldens",
+       "title": "Gecko"
+      },
+      {
+       "artist": "Don Diablo",
+       "title": "Cutting Shapes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "techno",
+   "label": "Techno",
+   "subs": [
+    {
+     "slug": "melodic-techno",
+     "label": "Melodic techno",
+     "bpm": "120-126",
+     "vibe": "Dark and epic. Cinematic melodies over driving techno.",
+     "listen_for": [
+      "Big, emotional arpeggios",
+      "Dark, cinematic atmosphere",
+      "Steady, driving kick drum"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Tale Of Us",
+       "title": "Monument"
+      },
+      {
+       "artist": "ARTBAT",
+       "title": "Upperground"
+      },
+      {
+       "artist": "Stephan Bodzin",
+       "title": "Powers of Ten"
+      }
+     ]
+    },
+    {
+     "slug": "hard-techno",
+     "label": "Hard techno",
+     "bpm": "140-155",
+     "vibe": "Fast, relentless and loud. Warehouse energy at full speed.",
+     "listen_for": [
+      "Pounding, distorted kick drums",
+      "Fast tempo that never lets up",
+      "Raw, industrial textures"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Charlotte de Witte",
+       "title": "Doppler"
+      },
+      {
+       "artist": "Amelie Lens",
+       "title": "Feel It"
+      }
+     ]
+    },
+    {
+     "slug": "minimal",
+     "label": "Minimal & deep tech",
+     "bpm": "122-128",
+     "vibe": "Stripped back and hypnotic. Tiny details, deep groove.",
+     "listen_for": [
+      "Very few sounds at once",
+      "Small clicks and shifting textures",
+      "Hypnotic loops"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Plastikman",
+       "title": "Spastik"
+      },
+      {
+       "artist": "Ricardo Villalobos",
+       "title": "Dexter"
+      }
+     ]
+    },
+    {
+     "slug": "electro",
+     "label": "Electro",
+     "bpm": "125-135",
+     "vibe": "Robotic, funky and futuristic. Breakbeats and drum machines.",
+     "listen_for": [
+      "Robotic drum machine beats",
+      "Funky, broken rhythms",
+      "Sci-fi synth sounds"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Cybotron",
+       "title": "Clear"
+      },
+      {
+       "artist": "Boys Noize",
+       "title": "& Down"
+      },
+      {
+       "artist": "Drexciya",
+       "title": "Aquabahn"
+      }
+     ]
+    },
+    {
+     "slug": "industrial",
+     "label": "Industrial & EBM",
+     "bpm": "120-140",
+     "vibe": "Dark, mechanical and heavy. Where techno meets metal and punk.",
+     "listen_for": [
+      "Clanging, metallic sounds",
+      "Shouted or distorted vocals",
+      "Machine-like, marching rhythms"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Front 242",
+       "title": "Headhunter"
+      },
+      {
+       "artist": "Nitzer Ebb",
+       "title": "Join In The Chant"
+      },
+      {
+       "artist": "Perc",
+       "title": "Look What Your Love Has Done To Me"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "bass",
+   "label": "Dubstep / bass",
+   "subs": [
+    {
+     "slug": "dubstep",
+     "label": "Dubstep",
+     "bpm": "140 (feels like 70)",
+     "vibe": "Half-time heavyweight. Massive bass drops with room to breathe.",
+     "listen_for": [
+      "Half-time drums that feel slow and heavy",
+      "Wobbles and growls on the drop",
+      "Big tension builds before each drop"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Skrillex",
+       "title": "Scary Monsters and Nice Sprites"
+      },
+      {
+       "artist": "Rusko",
+       "title": "Woo Boost"
+      },
+      {
+       "artist": "Benga",
+       "title": "Night"
+      }
+     ]
+    },
+    {
+     "slug": "riddim",
+     "label": "Riddim",
+     "bpm": "140-150",
+     "vibe": "Minimal, repetitive and hypnotic heavy bass. Head-banging loops.",
+     "listen_for": [
+      "One gritty bass sound repeated with small changes",
+      "Lots of space and minimal melody",
+      "Steady, stompy half-time drums"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Subtronics",
+       "title": "Griztronics"
+      },
+      {
+       "artist": "Infekt",
+       "title": "Neo Tokyo"
+      }
+     ]
+    },
+    {
+     "slug": "trap",
+     "label": "Trap",
+     "bpm": "140-150 (half-time)",
+     "vibe": "Hip-hop drums meet festival bass. Rattling hi-hats and huge 808s.",
+     "listen_for": [
+      "Fast, rattling hi-hats",
+      "Booming 808 bass",
+      "Horn stabs and hard drops"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "RL Grime",
+       "title": "Core"
+      },
+      {
+       "artist": "Baauer",
+       "title": "Harlem Shake"
+      },
+      {
+       "artist": "TNGHT",
+       "title": "Higher Ground"
+      }
+     ]
+    },
+    {
+     "slug": "future-bass",
+     "label": "Future bass",
+     "bpm": "130-160",
+     "vibe": "Bright, bubbly and emotional. Big wavy chords that pump.",
+     "listen_for": [
+      "Wide, wobbling supersaw chords",
+      "Pitched, chopped vocals",
+      "Happy, colorful drops"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Flume",
+       "title": "Never Be Like You"
+      },
+      {
+       "artist": "Louis The Child",
+       "title": "It's Strange"
+      },
+      {
+       "artist": "San Holo",
+       "title": "Light"
+      }
+     ]
+    },
+    {
+     "slug": "breaks",
+     "label": "Breaks",
+     "bpm": "125-140",
+     "vibe": "Big beat and breakbeats. Funky, punchy and rocking.",
+     "listen_for": [
+      "Chopped drum breaks instead of a steady four-on-the-floor",
+      "Rock-style energy",
+      "Funky samples"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "The Chemical Brothers",
+       "title": "Block Rockin' Beats"
+      },
+      {
+       "artist": "Fatboy Slim",
+       "title": "Right Here, Right Now"
+      },
+      {
+       "artist": "The Prodigy",
+       "title": "Firestarter"
+      }
+     ]
+    },
+    {
+     "slug": "glitch",
+     "label": "Glitch hop & beats",
+     "bpm": "90-110",
+     "vibe": "Funky, soulful and glitchy. Hip-hop grooves with electronic twists.",
+     "listen_for": [
+      "Soul and funk samples",
+      "Stuttering, glitchy edits",
+      "Laid-back hip-hop drums"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "GRiZ",
+       "title": "My Friends & I"
+      },
+      {
+       "artist": "Pretty Lights",
+       "title": "Finally Moving"
+      },
+      {
+       "artist": "Gramatik",
+       "title": "Muy Tranquilo"
+      }
+     ]
+    },
+    {
+     "slug": "melodic-bass",
+     "label": "Melodic bass",
+     "bpm": "140-150",
+     "vibe": "Big emotion meets big drops. Soaring vocals and euphoric synths.",
+     "listen_for": [
+      "Emotional vocals and piano",
+      "Euphoric, layered synths on the drop",
+      "Heavy bass that still feels uplifting"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "ILLENIUM",
+       "title": "Good Things Fall Apart"
+      },
+      {
+       "artist": "Seven Lions",
+       "title": "Strangers"
+      }
+     ]
+    },
+    {
+     "slug": "tearout",
+     "label": "Tearout & heavy dubstep",
+     "bpm": "140-150",
+     "vibe": "The heaviest end of dubstep. Chaotic, aggressive, metal-level energy.",
+     "listen_for": [
+      "Screeching, distorted bass that changes every beat",
+      "Chaotic, fast switches",
+      "Metal-style aggression"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Ray Volpe",
+       "title": "Laserbeam"
+      },
+      {
+       "artist": "Excision",
+       "title": "Throwin' Elbows"
+      }
+     ]
+    },
+    {
+     "slug": "midtempo",
+     "label": "Midtempo",
+     "bpm": "95-110",
+     "vibe": "Slow, dark and grinding. Cyberpunk menace.",
+     "listen_for": [
+      "Slower tempo than most EDM",
+      "Dark, gritty synths",
+      "Heavy, mechanical grooves"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "REZZ",
+       "title": "Edge"
+      },
+      {
+       "artist": "Gesaffelstein",
+       "title": "Pursuit"
+      }
+     ]
+    },
+    {
+     "slug": "experimental-bass",
+     "label": "Experimental & wonky bass",
+     "bpm": "70-110",
+     "vibe": "Weird, intricate and psychedelic. Bass music for deep listening.",
+     "listen_for": [
+      "Detailed, glitchy sound design",
+      "Unusual rhythms",
+      "Psychedelic textures"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Tipper",
+       "title": "Forward Escape"
+      },
+      {
+       "artist": "Shpongle",
+       "title": "Divine Moments of Truth"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "trance",
+   "label": "Trance",
+   "subs": [
+    {
+     "slug": "psytrance",
+     "label": "Psytrance",
+     "bpm": "138-148",
+     "vibe": "Fast, trippy and hypnotic. Twisting synths for forest raves.",
+     "listen_for": [
+      "A galloping, rolling bassline on every off-beat",
+      "Twisting, squelchy psychedelic leads",
+      "Long, trance-inducing builds"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Infected Mushroom",
+       "title": "Becoming Insane"
+      },
+      {
+       "artist": "Astrix",
+       "title": "Deep Jungle Walk"
+      },
+      {
+       "artist": "Vini Vici",
+       "title": "The Tribe"
+      }
+     ]
+    },
+    {
+     "slug": "uplifting",
+     "label": "Uplifting & progressive trance",
+     "bpm": "132-140",
+     "vibe": "Euphoric, hands-in-the-air trance. Huge breakdowns.",
+     "listen_for": [
+      "Long emotional breakdowns",
+      "Soaring lead melodies",
+      "Massive, euphoric climaxes"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Paul van Dyk",
+       "title": "For an Angel"
+      },
+      {
+       "artist": "ATB",
+       "title": "9 PM (Till I Come)"
+      },
+      {
+       "artist": "Armin van Buuren",
+       "title": "In and Out of Love"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "dnb",
+   "label": "Drum & bass",
+   "subs": [
+    {
+     "slug": "jungle",
+     "label": "Jungle",
+     "bpm": "160-175",
+     "vibe": "Rapid chopped breakbeats with reggae soul. The roots of DnB.",
+     "listen_for": [
+      "Super fast, chopped-up drum breaks",
+      "Reggae and dancehall vocals",
+      "Deep, rolling sub bass"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Goldie",
+       "title": "Inner City Life"
+      },
+      {
+       "artist": "Shy FX",
+       "title": "Original Nuttah"
+      },
+      {
+       "artist": "LTJ Bukem",
+       "title": "Horizons"
+      }
+     ]
+    },
+    {
+     "slug": "liquid",
+     "label": "Liquid",
+     "bpm": "170-175",
+     "vibe": "Smooth, soulful drum & bass. Fast drums, warm feelings.",
+     "listen_for": [
+      "Fast drums with smooth, soulful chords",
+      "Warm vocals",
+      "Lush, flowing basslines"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "High Contrast",
+       "title": "If We Ever"
+      },
+      {
+       "artist": "Netsky",
+       "title": "Memory Lane"
+      }
+     ]
+    },
+    {
+     "slug": "neurofunk",
+     "label": "Neurofunk",
+     "bpm": "170-175",
+     "vibe": "Dark, technical drum & bass. Precise, mechanical, aggressive.",
+     "listen_for": [
+      "Twisting, mechanical bass sounds",
+      "Tight, precise drums",
+      "Dark, sci-fi atmosphere"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Noisia",
+       "title": "Diplodocus"
+      },
+      {
+       "artist": "Noisia",
+       "title": "Stigma"
+      }
+     ]
+    },
+    {
+     "slug": "dancefloor-dnb",
+     "label": "Dancefloor & jump up",
+     "bpm": "172-176",
+     "vibe": "Big-room drum & bass made for festival crowds. Anthems and drops.",
+     "listen_for": [
+      "Fast drums with huge, catchy drops",
+      "MC-style vocals or big hooks",
+      "Crowd-pleasing energy"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Pendulum",
+       "title": "Tarantula"
+      },
+      {
+       "artist": "Chase & Status",
+       "title": "Baddadan"
+      },
+      {
+       "artist": "Wilkinson",
+       "title": "Afterglow"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "bigroom",
+   "label": "Big room EDM",
+   "subs": [
+    {
+     "slug": "hardstyle",
+     "label": "Hardstyle & hard dance",
+     "bpm": "150-160",
+     "vibe": "Hard, euphoric and loud. Distorted kicks with epic melodies.",
+     "listen_for": [
+      "A distorted, punchy kick you can hear the pitch of",
+      "Epic, cinematic melodies",
+      "Big, euphoric breakdowns"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Headhunterz",
+       "title": "Dragonborn"
+      },
+      {
+       "artist": "Brennan Heart",
+       "title": "Imaginary"
+      }
+     ]
+    },
+    {
+     "slug": "electro-house",
+     "label": "Electro & big room house",
+     "bpm": "126-130",
+     "vibe": "Festival main stage. Massive leads, huge drops, hands up.",
+     "listen_for": [
+      "Big, simple lead melody on the drop",
+      "Snare rolls in the build",
+      "Stadium-size energy"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "Martin Garrix",
+       "title": "Animals"
+      },
+      {
+       "artist": "Swedish House Mafia",
+       "title": "Greyhound"
+      },
+      {
+       "artist": "Swedish House Mafia",
+       "title": "One"
+      }
+     ]
+    },
+    {
+     "slug": "pop-edm",
+     "label": "Pop EDM",
+     "bpm": "100-128",
+     "vibe": "Radio hits with festival drops. Big vocals and sing-alongs.",
+     "listen_for": [
+      "Pop vocals and choruses",
+      "Catchy drops after the chorus",
+      "Clean, polished sound"
+     ],
+     "spotify": null,
+     "tracks": [
+      {
+       "artist": "The Chainsmokers",
+       "title": "Closer"
+      },
+      {
+       "artist": "Zedd",
+       "title": "Clarity"
+      },
+      {
+       "artist": "Calvin Harris",
+       "title": "Summer"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
