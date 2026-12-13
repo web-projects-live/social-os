@@ -242,7 +242,7 @@ const MAX_LIST = 12;
 function forPerson(p: DPrefs, shows: DShow[], deals: DDeal[]) {
   const mine = p.roundup.includes("email")
     ? shows.filter((x) => (!p.regions.length || p.regions.includes(x.region ?? "")) &&
-        // A genre OR a subgenre pick matches (migration 067); nothing picked = everything.
+        // A genre OR a subgenre pick matches (migration 070); nothing picked = everything.
         ((!p.genres.length && !(p.subs ?? []).length) || x.genres.some((g) => p.genres.includes(g)) ||
           (x.subs ?? []).some((v) => (p.subs ?? []).includes(v))) && (!p.kinds.length || p.kinds.includes(x.kind)))
     : [];

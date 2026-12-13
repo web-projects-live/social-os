@@ -4,7 +4,7 @@
 //                                               and everydrop crew deals (public.crew_deals: confirmed discounts only)
 //   GET  ?action=genre_police                -> Genre Police game: subgenres with teaching notes and example tracks
 //                                               (public.genre_police); previews are looked up in the player's browser
-// Saved picks carry genres and subs (crew_subgenres slugs); a show matches either (migration 067).
+// Saved picks carry genres and subs (crew_subgenres slugs); a show matches either (migration 070).
 //   POST ?action=subscribe   {subscription, regions, genres}  -> turn on weekend alerts for this device
 //   POST ?action=prefs       {endpoint, regions, genres}      -> change the regions/genres for this device
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
@@ -139,7 +139,7 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     .sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)) || String(a.title).localeCompare(String(b.title)));
   return data.filter((d) => d.title && d.event_date).map((d) => {
     const p = promo.get(String(d.id));
-    // Subgenres: the show's own tags here, plus drops.subgenres (tags, title words and artists; migration 067).
+    // Subgenres: the show's own tags here, plus drops.subgenres (tags, title words and artists; migration 070).
     const bySlug = new Map(subRows.map((x) => [x.slug, x]));
     const matched = [
       ...(d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []),

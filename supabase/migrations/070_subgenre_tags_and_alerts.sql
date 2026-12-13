@@ -1,4 +1,4 @@
--- 067: subgenres on every show, and alerts per subgenre (Dec 13, 2026).
+-- 070: subgenres on every show, and alerts per subgenre (Dec 13, 2026).
 --
 -- Until now a show's subgenres came only from the tags its listing site put on it (migration 030), so
 -- most EDM shows had none. Now a show's subgenres (drops.subgenres, crew_subgenres slugs) come from:

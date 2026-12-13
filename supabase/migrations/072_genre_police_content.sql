@@ -1,4 +1,4 @@
--- 069: Genre Police teaching notes and well-known example tracks per subgenre (Dec 13, 2026).
+-- 072: Genre Police teaching notes and well-known example tracks per subgenre (Dec 13, 2026).
 -- Tracks are only names; the game finds each one's official 30-second preview in the player's browser.
 insert into public.genre_police (slug,bpm,vibe,listen_for,tracks) values
 ('tech-house','124-128','Groovy, rolling and made for dancing all night. Chunky bass, punchy drums, playful vocal hooks.',array['A rolling, bouncy bassline under every bar','Short chopped vocal hooks','Tight drums that never stop moving'],'[{"artist": "FISHER", "title": "Losing It"}, {"artist": "Dom Dolla", "title": "San Frandisco"}, {"artist": "John Summit", "title": "Deep End"}]'::jsonb),

@@ -1,6 +1,6 @@
 {
  "ok": true,
- "note": "Copy of the genre_police table (supabase/migrations/069). The crew function serves the same shape at ?action=genre_police.",
+ "note": "Copy of the genre_police table (supabase/migrations/072). The crew function serves the same shape at ?action=genre_police.",
  "genres": [
   {
    "slug": "house",

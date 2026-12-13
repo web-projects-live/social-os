@@ -1,4 +1,4 @@
--- 068: artist subgenres (artist_genres.subs) for well-known touring artists on Florida bills, Dec 13, 2026.
+-- 071: artist subgenres (artist_genres.subs) for well-known touring artists on Florida bills, Dec 13, 2026.
 -- Source 'claude-knowledge': from general knowledge of each artist's best-known sound; correct a row by
 -- updating subs, then run select drops_retag(). Only subgenres whose parent the show already has are applied.
 with v(k, artist, subs) as (values
