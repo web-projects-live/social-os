@@ -41,6 +41,7 @@ img,video{display:block;max-width:100%}
 .socials a{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.06);box-shadow:0 0 0 1px var(--line) inset;transition:transform .2s,background .2s,box-shadow .2s}
 .socials a:hover{transform:translateY(-3px);background:rgba(255,255,255,.12);box-shadow:0 0 0 1px rgba(59,232,255,.5) inset,0 8px 24px -8px rgba(59,232,255,.6)}
 .socials svg{width:21px;height:21px;fill:currentColor}
+@media(max-width:420px){.socials{gap:6px}.socials a{width:40px;height:40px}.socials svg{width:19px;height:19px}}
 
 /* sections */
 .sec{margin-top:30px}
@@ -184,7 +185,9 @@ html.lb-open{overflow:hidden}
   .side .hero{padding-top:8px}
   .side .mark{width:136px;height:136px}
   .side .hero h1{font-size:2.6rem}
-  .side .socials{margin-top:20px}
+  .side .socials{margin-top:20px;gap:6px}
+  .side .socials a{width:40px;height:40px}
+  .side .socials svg{width:19px;height:19px}
   .side .sec{margin-top:24px}
   #sections>.sec:first-child{margin-top:0}
   .sec>h2{font-size:.82rem}
