@@ -79,3 +79,8 @@ insert into public.go_links (code, label, channel, event_key, target_url, active
 ('threads-gc28','Threads: GC 2028 early access','threads','groove-cruise-2028','https://everydroplive.com/groovecruise?utm_source=threads&utm_medium=social&utm_campaign=gc28_early_access',true),
 ('bsky-gc28','Bluesky: GC 2028 early access','bluesky','groove-cruise-2028','https://everydroplive.com/groovecruise?utm_source=bluesky&utm_medium=social&utm_campaign=gc28_early_access',true)
 on conflict (code) do nothing;
+
+-- Dec 14: ChatGPT ads link
+insert into public.go_links (code,label,channel,event_key,target_url,active) values
+  ('chatgpt-gc28','GC28 ChatGPT ads','chatgpt_ads','groovecruise-2028','https://everydroplive.com/groovecruise?utm_source=chatgpt_ads&utm_medium=cpc&utm_campaign=gc28_early_access',true)
+on conflict (code) do nothing;
