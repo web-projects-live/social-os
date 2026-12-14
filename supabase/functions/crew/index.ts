@@ -2,6 +2,9 @@
 //
 //   GET  ?action=shows                       -> upcoming Florida shows (public listing fields only), genre/subgenre list
 //                                               and everydrop crew deals (public.crew_deals: confirmed discounts only)
+//   GET  ?action=genre_police                -> Genre Police game: subgenres with teaching notes and example tracks
+//                                               (public.genre_police); previews are looked up in the player's browser
+// Saved picks carry genres and subs (crew_subgenres slugs); a show matches either (migration 070).
 //   POST ?action=subscribe   {subscription, regions, genres}  -> turn on weekend alerts for this device
 //   POST ?action=prefs       {endpoint, regions, genres}      -> change the regions/genres for this device
 //   POST ?action=unsubscribe {endpoint}               -> turn alerts off for this device
@@ -14,6 +17,9 @@
 //                                                          or drop this phone's push alerts)
 //   POST ?action=prefs_device  {subscription, prefs?}  -> a phone with no email: its own preferences row
 //   POST ?action=prefs_session header Authorization      -> a signed-in crew member's row (by verified email)
+//   GET  ?action=gp_board                                 -> Genre Police leaderboard (all-time and this month)
+//   POST ?action=gp_board_me | gp_me | gp_score  header Authorization -> the board with me marked;
+//        my entry (body {show_as: crew|custom|hidden, board_name} changes how I show); save a game {score, rounds, streak}
 //   POST ?action=prefs_stop    {pid, t}                  -> stop everything: no alerts, off the email list
 //   POST ?action=deal_alerts   header x-everydrop-token -> push new crew deals to phones that want them (cron)
 //
@@ -61,6 +67,61 @@ const PUSH_HOSTS = [/\.googleapis\.com$/, /\.mozilla\.com$/, /\.push\.apple\.com
 const MAX_SUBS = 20000;
 
 const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+
+// ---------- Genre Police leaderboard ----------
+// Scores come from the player's browser, so they're bounded and rate limited, and only full
+// 10-round games count. Names: crew name, a separate leaderboard name, or hidden.
+const GP_HIDDEN = "Anonymous raver";
+const GP_RESERVED = /^(everydrop|everydroplive|admin|mod|moderator|official|john ?carraway|support|anonymous raver)$/i;
+type GpRow = { user_id: string; show_as: string; board_name: string | null; best_score: number; best_streak: number;
+  best_at: string | null; month: string | null; month_score: number; month_streak: number; month_at: string | null; plays: number; last_play_at: string | null };
+const gpMonth = () => todayET().slice(0, 7);
+async function gpUser(req: Request): Promise<{ id: string; name: string } | { error: string; status: number }> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return { error: "signed_out", status: 401 };
+  const { data: u, error } = await db.auth.getUser(jwt);
+  if (error || !u?.user) return { error: "signed_out", status: 401 };
+  const { data: pr } = await db.from("crew_profiles").select("display_name, banned").eq("user_id", u.user.id).maybeSingle();
+  if (!pr) return { error: "no_profile", status: 403 };
+  if (pr.banned) return { error: "banned", status: 403 };
+  return { id: u.user.id, name: pr.display_name };
+}
+const gpName = (r: GpRow, crewName: string) => r.show_as === "hidden" ? GP_HIDDEN : r.show_as === "custom" && r.board_name ? r.board_name : crewName;
+async function gpBoard(me?: string) {
+  const month = gpMonth();
+  const [all, mon] = await Promise.all([
+    db.from("genre_police_scores").select("user_id, show_as, board_name, best_score, best_streak, best_at, crew_profiles!inner(display_name, banned)")
+      .gt("best_score", 0).eq("crew_profiles.banned", false)
+      .order("best_score", { ascending: false }).order("best_streak", { ascending: false }).order("best_at", { ascending: true }).limit(20),
+    db.from("genre_police_scores").select("user_id, show_as, board_name, month_score, month_streak, month_at, crew_profiles!inner(display_name, banned)")
+      .eq("month", month).gt("month_score", 0).eq("crew_profiles.banned", false)
+      .order("month_score", { ascending: false }).order("month_streak", { ascending: false }).order("month_at", { ascending: true }).limit(20),
+  ]);
+  if (all.error) throw new Error(all.error.message);
+  if (mon.error) throw new Error(mon.error.message);
+  // deno-lint-ignore no-explicit-any
+  const row = (r: any, score: number, streak: number) => ({ name: gpName(r, r.crew_profiles?.display_name ?? GP_HIDDEN), score, streak, me: Boolean(me && r.user_id === me) });
+  return {
+    month,
+    // deno-lint-ignore no-explicit-any
+    all_time: (all.data ?? []).map((r: any) => row(r, r.best_score, r.best_streak)),
+    // deno-lint-ignore no-explicit-any
+    this_month: (mon.data ?? []).map((r: any) => row(r, r.month_score, r.month_streak)),
+  };
+}
+async function gpMe(u: { id: string; name: string }) {
+  const { data } = await db.from("genre_police_scores").select("*").eq("user_id", u.id).maybeSingle();
+  const r = data as GpRow | null;
+  const month = gpMonth();
+  return {
+    crew_name: u.name,
+    show_as: r?.show_as ?? "crew",
+    board_name: r?.board_name ?? null,
+    shown_as: r ? gpName(r, u.name) : u.name,
+    best_score: r?.best_score ?? 0, best_streak: r?.best_streak ?? 0,
+    month_score: r && r.month === month ? r.month_score : 0, plays: r?.plays ?? 0,
+  };
+}
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 const https = (u: unknown) => (typeof u === "string" && /^https:\/\/[^\s"<>]+$/.test(u) ? u : null);
 const clip = (s: unknown, n: number) => (s == null ? null : String(s).replace(/\s+/g, " ").trim().slice(0, n) || null);
@@ -96,7 +157,13 @@ async function subgenres(): Promise<Sub_[]> {
   const { data, error } = await db.from("crew_subgenres").select("slug, label, parent, tags, sort").order("parent").order("sort");
   if (error) throw new Error(error.message);
   subCache = { at: Date.now(), rows: (data ?? []) as Sub_[] };
+  subSlugs = new Set(subCache.rows.map((x) => x.slug));
   return subCache.rows;
+}
+// Known subgenre slugs, filled by subgenres(). Requests that save picks load it first.
+let subSlugs = new Set<string>();
+function validSubs(x: unknown): string[] {
+  return Array.isArray(x) ? [...new Set(x.map(String).filter((v) => subSlugs.has(v)))].slice(0, 60) : [];
 }
 async function genreMeta() {
   const [{ data }, subs] = await Promise.all([db.from("crew_genres").select("slug, label, sort").order("sort"), subgenres()]);
@@ -106,7 +173,7 @@ async function genreMeta() {
   }));
 }
 
-const DROP_COLS = "id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, sources";
+const DROP_COLS = "id, title, artists, venue, city, region, event_date, end_date, start_label, kind, onsale_at, presale_at, ticket_url, event_url, image_url, price_text, age, tags, genres, subgenres, sources";
 async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
   const [cfg, subRows, promo] = await Promise.all([config(), subgenres(), promoted()]);
   const byTag = new Map<string, Sub_[]>();
@@ -130,7 +197,12 @@ async function shows(from: string, to: string, limit = 900): Promise<Show[]> {
     .sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)) || String(a.title).localeCompare(String(b.title)));
   return data.filter((d) => d.title && d.event_date).map((d) => {
     const p = promo.get(String(d.id));
-    const matched = (d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []) as Sub_[];
+    // Subgenres: the show's own tags here, plus drops.subgenres (tags, title words and artists; migration 070).
+    const bySlug = new Map(subRows.map((x) => [x.slug, x]));
+    const matched = [
+      ...(d.tags ?? []).flatMap((t: string) => byTag.get(String(t).toLowerCase().replace(/_/g, " ").trim()) ?? []),
+      ...(d.subgenres ?? []).map((x: string) => bySlug.get(x)).filter(Boolean),
+    ] as Sub_[];
     const genres = [...new Set([...(d.genres ?? []).map((g: string) => GENRE_FOLD[g] ?? g), ...matched.map((x) => x.parent)])].filter((g: string) => GENRES.includes(g));
     return {
     id: String(d.id),
@@ -183,7 +255,7 @@ async function setupVapid() {
   vapidReady = true;
 }
 
-type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[]; genres?: string[] };
+type Sub = { id: number; endpoint: string; p256dh: string; auth: string; regions: string[]; genres?: string[]; subs?: string[] };
 type Note = { title: string; body: string; url: string; tag: string };
 
 async function sendTo(s: Sub, note: Note): Promise<"sent" | "gone" | "failed"> {
@@ -208,10 +280,11 @@ function validGenres(x: unknown): string[] {
   const g = Array.isArray(x) ? [...new Set(x.map(String).filter((v) => GENRES.includes(v)))] : [];
   return g.includes("any") ? [] : g; // "any" = everything, stored as no filter
 }
-// A member who picked genres only hears about shows tagged with one of them; shows we
-// couldn't tag go only to members with no genre filter, so picks stay low-noise.
-const genreMatch = (picks: string[] | undefined, show: Show) =>
-  !picks?.length || show.genres.some((g) => picks.includes(g));
+// A member who picked genres or subgenres only hears about shows carrying one of them (a genre OR a
+// subgenre, so someone can follow just "riddim"); shows we couldn't tag go only to members with no
+// filter at all, so picks stay low-noise.
+const genreMatch = (picks: string[] | undefined, show: Show, subPicks: string[] = []) =>
+  (!picks?.length && !subPicks.length) || show.genres.some((g) => picks?.includes(g)) || show.subs.some((x) => subPicks.includes(x));
 function validEndpoint(x: unknown): string | null {
   const s = typeof x === "string" ? x : "";
   if (s.length > 800) return null;
@@ -232,7 +305,7 @@ async function weekly() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay(); // 4 = Thursday
   const fri = addDays(today, (5 - dow + 7) % 7), sun = addDays(fri, 2);
   const list = (await shows(fri, sun)).filter((s) => s.date >= fri && s.region !== "road_trip");
-  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, prefs_id").limit(MAX_SUBS);
+  const { data: subs } = await db.from("crew_push_subs").select("id, endpoint, p256dh, auth, regions, genres, subs, prefs_id").limit(MAX_SUBS);
   // Phones linked to preferences follow them; phones with no link keep their own areas and sounds.
   const { data: pfRows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["push"]).limit(MAX_SUBS);
   const pfs = new Map(((pfRows ?? []) as Prefs[]).map((p) => [p.id, p]));
@@ -243,7 +316,7 @@ async function weekly() {
     if (s.prefs_id && !pf) { out.off++; continue; } // linked, and the roundup isn't on for push
     const regions = pf ? pf.regions : s.regions, kinds = pf ? pf.kinds : [];
     const mine = (regions.length ? list.filter((x) => regions.includes(x.region ?? "")) : list)
-      .filter((x) => genreMatch(pf ? pf.genres : s.genres, x))
+      .filter((x) => genreMatch(pf ? pf.genres : s.genres, x, (pf ? pf.subs : s.subs) ?? []))
       .filter((x) => !kinds.length || kinds.includes(x.kind));
     if (!mine.length) { out.empty++; continue; }
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 3);
@@ -279,8 +352,8 @@ async function sha256hex(s: string) {
 // ---------- notification preferences (public.crew_prefs) ----------
 const CHANNELS = ["push", "email", "sms"];
 const KINDS = ["show", "festival", "afters"];
-type Prefs = { id: string; email: string | null; preset: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; kinds: string[] };
-const PREFS_COLS = "id, email, preset, roundup, deals, regions, genres, kinds";
+type Prefs = { id: string; email: string | null; preset: string; roundup: string[]; deals: string[]; regions: string[]; genres: string[]; subs: string[]; kinds: string[] };
+const PREFS_COLS = "id, email, preset, roundup, deals, regions, genres, subs, kinds";
 // A new email: the Thursday email and crew deals in it (the email only goes out once John switches it on).
 const NEW_EMAIL_PREFS = { preset: "everything", roundup: ["email"], deals: ["email"] };
 
@@ -359,7 +432,7 @@ async function smsRoundup(list: Show[], rank: (s: Show) => number) {
   const { data: rows } = await db.from("crew_prefs").select(PREFS_COLS).contains("roundup", ["sms"]).in("id", ids);
   const people = ((rows ?? []) as Prefs[]).map((pf) => {
     const mine = (pf.regions.length ? list.filter((x) => pf.regions.includes(x.region ?? "")) : list)
-      .filter((x) => genreMatch(pf.genres, x)).filter((x) => !pf.kinds.length || pf.kinds.includes(x.kind));
+      .filter((x) => genreMatch(pf.genres, x, pf.subs)).filter((x) => !pf.kinds.length || pf.kinds.includes(x.kind));
     const top = [...mine].sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date)).slice(0, 2)
       .map((x) => `${x.artists[0] ?? x.title} (${DOW(x.date)})`).join(" and ");
     const where = pf.regions.length === 1 ? ` around ${REGION_NAME[pf.regions[0]]}` : "";
@@ -381,7 +454,7 @@ function cleanPrefs(b: Record<string, unknown> | null, emailAllowed: boolean, sm
   const roundup = ch(b?.roundup), deals = ch(b?.deals);
   let kinds = pick(b?.kinds, KINDS);
   if (kinds.length === KINDS.length) kinds = [];
-  return { roundup, deals, kinds, regions: validRegions(b?.regions), genres: validGenres(b?.genres),
+  return { roundup, deals, kinds, regions: validRegions(b?.regions), genres: validGenres(b?.genres), subs: validSubs(b?.subs),
     preset: presetOf(roundup, deals, kinds), updated_at: new Date().toISOString() };
 }
 // Turn email on for whatever this person already gets; with nothing on yet, the new-email default.
@@ -397,7 +470,7 @@ const maskEmail = (e: string | null) => {
 };
 async function prefsView(p: Prefs) {
   return { email: maskEmail(p.email), email_ok: await emailOk(p.email), sms_ok: await smsOk(p.id), preset: p.preset, roundup: p.roundup,
-    deals: p.deals, regions: p.regions, genres: p.genres, kinds: p.kinds, live: await liveChannels() };
+    deals: p.deals, regions: p.regions, genres: p.genres, subs: p.subs ?? [], kinds: p.kinds, live: await liveChannels() };
 }
 function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined) {
   const endpoint = validEndpoint(s?.endpoint);
@@ -405,13 +478,13 @@ function parseSub(s: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unk
   const auth = typeof s?.keys?.auth === "string" ? s.keys.auth.slice(0, 100) : "";
   return endpoint && p256dh && auth ? { endpoint, p256dh, auth } : null;
 }
-async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, p: { id: string; regions: string[]; genres: string[] }) {
+async function linkSub(sub: { endpoint: string; p256dh: string; auth: string }, p: { id: string; regions: string[]; genres: string[]; subs?: string[] }) {
   const { data: had } = await db.from("crew_push_subs").select("id").eq("endpoint", sub.endpoint).maybeSingle();
   if (!had) {
     const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
     if ((count ?? 0) >= MAX_SUBS) return "Alerts are full right now. Try again later.";
   }
-  const { error } = await db.from("crew_push_subs").upsert({ ...sub, regions: p.regions, genres: p.genres, prefs_id: p.id }, { onConflict: "endpoint" });
+  const { error } = await db.from("crew_push_subs").upsert({ ...sub, regions: p.regions, genres: p.genres, subs: p.subs ?? [], prefs_id: p.id }, { onConflict: "endpoint" });
   if (error) throw new Error(error.message);
   return null;
 }
@@ -503,8 +576,71 @@ Deno.serve(async (req) => {
         { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
     }
 
+    // Genre Police (crew app game): subgenres to learn, with teaching notes and example tracks. The game
+    // finds each track's official preview in the player's own browser; no audio passes through here.
+    if (action === "genre_police" && req.method === "GET") {
+      const [meta, gp] = await Promise.all([genreMeta(), db.from("genre_police").select("slug, bpm, vibe, listen_for, tracks, spotify_playlist").eq("active", true)]);
+      if (gp.error) throw new Error(gp.error.message);
+      const notes = new Map((gp.data ?? []).map((r) => [r.slug, r]));
+      const genres = meta.map((g) => ({ ...g, subs: g.subs.filter((x) => notes.has(x.slug)).map((x) => {
+        const n = notes.get(x.slug)!;
+        return { ...x, bpm: n.bpm, vibe: n.vibe, listen_for: n.listen_for, spotify: https(n.spotify_playlist),
+          tracks: (Array.isArray(n.tracks) ? n.tracks : []).slice(0, 6).map((t: { artist?: unknown; title?: unknown }) => ({ artist: clip(t.artist, 60), title: clip(t.title, 80) })).filter((t: { artist: string | null; title: string | null }) => t.artist && t.title) };
+      }) })).filter((g) => g.subs.length);
+      return json({ ok: true, genres }, 200, { "Cache-Control": "public, max-age=600, stale-while-revalidate=3600" });
+    }
+
+    if (action === "gp_board" && req.method === "GET") {
+      return json({ ok: true, ...(await gpBoard()) }, 200, { "Cache-Control": "public, max-age=30" });
+    }
+
     if (req.method !== "POST") return json({ ok: false, error: "unknown action" }, 404);
     const body = await req.json().catch(() => ({}));
+    await subgenres(); // fills the known subgenre slugs used to check saved picks
+
+    // Genre Police: my leaderboard entry (and how I show), my score after a game, the board with me marked.
+    if (action === "gp_me" || action === "gp_score" || action === "gp_board_me") {
+      const u = await gpUser(req);
+      if ("error" in u) return json({ ok: false, error: u.error }, u.status);
+      if (action === "gp_board_me") return json({ ok: true, ...(await gpBoard(u.id)), mine: await gpMe(u) });
+      if (action === "gp_me") {
+        const show = String(body?.show_as ?? "");
+        if (show) {
+          if (!["crew", "custom", "hidden"].includes(show)) return json({ ok: false, error: "bad_show" }, 400);
+          let name: string | null = null;
+          if (show === "custom") {
+            name = String(body?.board_name ?? "").trim().replace(/\s+/g, " ");
+            if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,23}$/u.test(name) || GP_RESERVED.test(name)) return json({ ok: false, error: "bad_name" }, 400);
+            const { data: clash } = await db.from("crew_profiles").select("user_id").ilike("display_name", name.replace(/[%_\\]/g, "\\$&")).neq("user_id", u.id).limit(1);
+            if (clash?.length) return json({ ok: false, error: "name_taken" }, 409);
+          }
+          const { error } = await db.from("genre_police_scores").upsert({ user_id: u.id, show_as: show, board_name: name }, { onConflict: "user_id" });
+          if (error) return json({ ok: false, error: error.code === "23505" ? "name_taken" : "save_failed" }, error.code === "23505" ? 409 : 500);
+        }
+        return json({ ok: true, mine: await gpMe(u) });
+      }
+      // gp_score
+      const int = (x: unknown) => (Number.isInteger(x) ? x as number : -1);
+      const score = int(body?.score), rounds = int(body?.rounds), streak = int(body?.streak);
+      if (rounds < 1 || rounds > 10 || score < 0 || score > rounds || streak < 0 || streak > score) return json({ ok: false, error: "bad_score" }, 400);
+      const { data: old } = await db.from("genre_police_scores").select("*").eq("user_id", u.id).maybeSingle();
+      const r = old as GpRow | null;
+      if (r?.last_play_at && Date.now() - Date.parse(r.last_play_at) < 60_000) return json({ ok: false, error: "slow_down" }, 429);
+      const now = new Date().toISOString(), month = gpMonth();
+      const full = rounds === 10; // only full games go on the board
+      const up: Record<string, unknown> = { user_id: u.id, plays: (r?.plays ?? 0) + 1, last_play_at: now };
+      let newBest = false;
+      if (full && (!r || score > r.best_score || (score === r.best_score && streak > r.best_streak))) {
+        Object.assign(up, { best_score: score, best_streak: streak, best_at: now }); newBest = true;
+      }
+      const sameMonth = r?.month === month;
+      if (full && (!sameMonth || score > (r?.month_score ?? 0) || (score === r?.month_score && streak > (r?.month_streak ?? 0)))) {
+        Object.assign(up, { month, month_score: score, month_streak: streak, month_at: now });
+      }
+      const { error } = await db.from("genre_police_scores").upsert(up, { onConflict: "user_id" });
+      if (error) return json({ ok: false, error: "save_failed" }, 500);
+      return json({ ok: true, counted: full, new_best: newBest, mine: await gpMe(u) });
+    }
 
     if (action === "subscribe") {
       const s = body?.subscription;
@@ -514,7 +650,7 @@ Deno.serve(async (req) => {
       if (!endpoint || !p256dh || !auth) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
       const { count } = await db.from("crew_push_subs").select("id", { count: "exact", head: true });
       if ((count ?? 0) >= MAX_SUBS) return json({ ok: false, error: "Alerts are full right now. Try again later." }, 503);
-      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions), genres: validGenres(body?.genres) }, { onConflict: "endpoint" });
+      const { error } = await db.from("crew_push_subs").upsert({ endpoint, p256dh, auth, regions: validRegions(body?.regions), genres: validGenres(body?.genres), subs: validSubs(body?.subs) }, { onConflict: "endpoint" });
       if (error) throw new Error(error.message);
       return json({ ok: true });
     }
@@ -524,6 +660,7 @@ Deno.serve(async (req) => {
       if (!endpoint) return json({ ok: false, error: "bad endpoint" }, 400);
       const upd: Record<string, string[]> = { regions: validRegions(body?.regions) };
       if (Array.isArray(body?.genres)) upd.genres = validGenres(body.genres); // older app versions send no genres
+      if (Array.isArray(body?.subs)) upd.subs = validSubs(body.subs);
       await db.from("crew_push_subs").update(upd).eq("endpoint", endpoint);
       return json({ ok: true });
     }
@@ -616,11 +753,11 @@ Deno.serve(async (req) => {
     if (action === "prefs_device") {
       const sub = parseSub(body?.subscription);
       if (!sub) return json({ ok: false, error: "This browser's alert setup wasn't recognized." }, 400);
-      const { data: had } = await db.from("crew_push_subs").select("id, prefs_id, regions, genres").eq("endpoint", sub.endpoint).maybeSingle();
+      const { data: had } = await db.from("crew_push_subs").select("id, prefs_id, regions, genres, subs").eq("endpoint", sub.endpoint).maybeSingle();
       if (had?.prefs_id) return json({ ok: true, p: await creds(had.prefs_id) });
       // Older phones keep what they had (the Thursday roundup with their areas and sounds).
       const next = body?.prefs ? cleanPrefs(body.prefs, false)
-        : { preset: "weekend", roundup: ["push"], deals: [], kinds: [], regions: had?.regions ?? [], genres: had?.genres ?? [] };
+        : { preset: "weekend", roundup: ["push"], deals: [], kinds: [], regions: had?.regions ?? [], genres: had?.genres ?? [], subs: had?.subs ?? [] };
       const { data: row, error } = await db.from("crew_prefs").insert(next).select(PREFS_COLS).single();
       if (error || !row) throw new Error(error?.message ?? "prefs insert failed");
       const pushOn = next.roundup.includes("push") || next.deals.includes("push");
@@ -660,8 +797,8 @@ Deno.serve(async (req) => {
       const pushOn = next.roundup.includes("push") || next.deals.includes("push");
       const sub = parseSub(body?.subscription);
       if (pushOn) {
-        if (sub) { const full = await linkSub(sub, { id: p.id, regions: next.regions, genres: next.genres }); if (full) return json({ ok: false, error: full }, 503); }
-        await db.from("crew_push_subs").update({ regions: next.regions, genres: next.genres }).eq("prefs_id", p.id);
+        if (sub) { const full = await linkSub(sub, { id: p.id, regions: next.regions, genres: next.genres, subs: next.subs }); if (full) return json({ ok: false, error: full }, 503); }
+        await db.from("crew_push_subs").update({ regions: next.regions, genres: next.genres, subs: next.subs }).eq("prefs_id", p.id);
       } else {
         // Push is off for this person: drop every phone linked to them, and this one.
         await db.from("crew_push_subs").delete().eq("prefs_id", p.id);

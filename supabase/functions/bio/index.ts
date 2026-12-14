@@ -38,10 +38,10 @@ async function liveCodes(): Promise<Set<string>> {
 }
 const goUrl = (codes: Set<string>, c: unknown) => (typeof c === "string" && CODE.test(c) && codes.has(c) ? GO + c : null);
 
-async function shows(codes: Set<string>, limit: number) {
+async function shows(codes: Set<string>, limit: number, ig: any[]) {
   const today = todayET();
   const { data: promo, error } = await db.from("crew_promoted")
-    .select("drop_id, info_code, tickets_code, bio_blurb, bio_code, bio_code_note, bio_discount, bio_image, bio_position, bio_hide")
+    .select("drop_id, info_code, tickets_code, bio_blurb, bio_code, bio_code_note, bio_discount, bio_image, bio_position, bio_hide, bio_ig_match, bio_onsale_at")
     .eq("active", true).eq("bio_hide", false);
   if (error) throw new Error(error.message);
   if (!promo?.length) return [];
@@ -72,6 +72,8 @@ async function shows(codes: Set<string>, limit: number) {
       code: codeChip(p.bio_code), code_note: clip(p.bio_code_note, 120),
       discount: p.bio_discount === true,
       info: pick(p.info_code), tickets: pick(p.tickets_code),
+      onsale: p.bio_onsale_at && Date.parse(p.bio_onsale_at) > Date.now() ? new Date(p.bio_onsale_at).toISOString() : null,
+      ig: matchPosts(ig, p.bio_ig_match),
       pos: typeof p.bio_position === "number" ? p.bio_position : null,
     };
   }).filter(Boolean)
@@ -79,6 +81,24 @@ async function shows(codes: Set<string>, limit: number) {
     .slice(0, limit)
     .map(({ pos: _p, ...s }: any) => s);
 }
+
+// An Instagram post belongs to a show when one of its RobinReach labels equals, or its caption contains,
+// one of the show's bio_ig_match phrases. Newest first, at most 6, no repeats of the same caption.
+function matchPosts(ig: any[], match: unknown) {
+  const terms = (Array.isArray(match) ? match : []).map((t) => String(t).trim().toLowerCase()).filter((t) => t.length >= 3);
+  if (!terms.length) return [];
+  const seen = new Set<string>(); const out: any[] = [];
+  for (const p of ig) {
+    const labels = (p.labels ?? []).map((l: string) => l.toLowerCase());
+    const text = String(p.text ?? "").toLowerCase();
+    if (!terms.some((t) => labels.includes(t) || text.includes(t))) continue;
+    const k = p.caption ?? p.id; if (seen.has(k)) continue; seen.add(k);
+    out.push(pub(p)); if (out.length >= 6) break;
+  }
+  return out;
+}
+// What the page gets for a post: never the labels or the full caption text.
+const pub = (p: any) => ({ id: p.id, at: p.at, type: p.type, src: p.src, thumb: p.thumb, slides: p.slides, media: p.media, caption: p.caption });
 
 // ---------- Instagram via RobinReach (MCP posts_list), cached ----------
 const RR_MCP = "https://robinreach.com/mcp/v1/messages";
@@ -112,27 +132,31 @@ async function rrTool(name: string, args: Record<string, unknown>) {
 const RR_MEDIA = /^https:\/\/[a-z0-9.-]*(amazonaws\.com|cloudfront\.net|robinreach\.com)\/[^\s"<>]+$/;
 async function fetchInstagram(profileId: number) {
   const out: any[] = [];
-  for (let page = 1; page <= 3 && out.length < 9; page++) {
+  for (let page = 1; page <= 6 && out.length < 40; page++) {
     const r = await rrTool("posts_list", { status: "published", page });
     for (const p of r?.posts ?? []) {
       if (!(p.social_profiles ?? []).some((s: any) => Number(s.id) === profileId)) continue;
       const m = (p.media ?? []).find((x: any) => typeof x?.url === "string" && RR_MEDIA.test(x.url));
       if (!m) continue;
-      const cap = p.platform_options?.instagram?.content ?? p.content ?? "";
+      const cap = String(p.platform_options?.instagram?.content ?? p.content ?? "");
+      const media = (p.media ?? []).filter((x: any) => typeof x?.url === "string" && RR_MEDIA.test(x.url)).slice(0, 10)
+        .map((x: any) => ({ type: x.is_video ? "video" : "image", src: x.url }));
       out.push({
         id: String(p.id), at: p.publish_time,
         type: m.is_video ? "video" : "image",
         src: m.url, thumb: https(p.thumbnail_url),
-        slides: (p.media ?? []).length,
-        caption: clip(String(cap).split("\n")[0].replace(/#\S+/g, ""), 140),
+        slides: (p.media ?? []).length, media,
+        caption: clip(cap.split(/\r?\n/)[0].replace(/#\S+/g, ""), 220),
+        labels: (p.labels ?? []).map((l: unknown) => String(l)).slice(0, 10),
+        text: clip(cap, 2000),
       });
     }
     if ((r?.pagination?.total_pages ?? 1) <= page) break;
   }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
-async function instagram(profileId: number, count: number) {
-  const key = `ig-${profileId}`;
+async function instagram(profileId: number) {
+  const key = `ig2-${profileId}`;
   const { data: row } = await db.from("bio_cache").select("data, fetched_at").eq("key", key).maybeSingle();
   const age = row ? Date.now() - Date.parse(row.fetched_at) : Infinity;
   let posts: any[] = (row?.data as any)?.posts ?? [];
@@ -144,7 +168,7 @@ async function instagram(profileId: number, count: number) {
       if (fresh.length) { posts = fresh; await db.from("bio_cache").upsert({ key, data: { posts }, fetched_at: new Date().toISOString() }); }
     } catch (e) { console.error("instagram refresh", (e as Error).message); }
   }
-  return posts.slice(0, count);
+  return posts;
 }
 
 // ---------- sections ----------
@@ -164,6 +188,11 @@ async function page() {
   ]);
   if (error) throw new Error(error.message);
   const out: any[] = [];
+  // Instagram posts are read once (cached) and shared by the shows and the Instagram section.
+  const igRow = (rows ?? []).find((r) => r.kind === "instagram");
+  const igProfile = Number((igRow?.settings as any)?.profile_id) || 30385;
+  let ig: any[] = [];
+  try { ig = await instagram(igProfile); } catch (e) { console.error("instagram", (e as Error).message); }
   for (const r of rows ?? []) {
     const s: any = r.settings ?? {};
     const base = { key: r.key, kind: r.kind, title: clip(r.title, 80) };
@@ -181,7 +210,7 @@ async function page() {
           break;
         }
         case "shows": {
-          const list = await shows(codes, Math.min(Number(s.limit) || 12, 30));
+          const list = await shows(codes, Math.min(Number(s.limit) || 12, 30), ig);
           if (list.length) out.push({ ...base, items: list });
           break;
         }
@@ -191,7 +220,7 @@ async function page() {
           break;
         }
         case "instagram": {
-          const list = await instagram(Number(s.profile_id) || 30385, Math.min(Number(s.count) || 3, 9));
+          const list = ig.slice(0, Math.min(Number(s.count) || 3, 9)).map(pub);
           if (list.length) out.push({ ...base, url: goUrl(codes, s.code), items: list });
           break;
         }

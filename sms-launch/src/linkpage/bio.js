@@ -5,6 +5,8 @@
   'use strict';
   var API = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/bio?action=page';
   var root = document.getElementById('sections');
+  var sideEl = document.getElementById('side-sections');
+  var SIDE = { socials: 1, crew: 1, guestlist: 1 };
   var TZ = 'America/New_York';
 
   var I = {
@@ -40,6 +42,19 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { return /^https:\/\/[^\s"<>]+$/.test(u || '') ? u : ''; }
   function social(net) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (I[net] || '') + '</svg>'; }
+
+  // ---- Instagram posts: tiles open a viewer right here (no trip to Instagram, nothing loaded from Instagram) ----
+  var POSTS = {}, IG_URL = '';
+  function tile(p) {
+    var src = safeUrl(p.thumb || p.src); if (!src) return '';
+    POSTS[p.id] = p;
+    var media = (p.type === 'video' && !p.thumb)
+      ? '<video src="' + esc(src) + '#t=0.5" muted playsinline preload="metadata" aria-hidden="true"></video>'
+      : '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async">';
+    var badge = p.type === 'video' ? UI.reel : (p.slides > 1 ? UI.stack : '');
+    return '<button type="button" class="igt" data-post="' + esc(p.id) + '" aria-label="' + esc(p.caption || 'Instagram post') + '">' + media +
+      (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
+  }
 
   // ---- dates (shows are calendar dates in Florida time) ----
   function d(s) { var p = String(s).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12)); }
@@ -97,16 +112,8 @@
       }).join('') + '</div>';
     },
     instagram: function (s) {
-      var u = safeUrl(s.url);
-      return h2(s.title) + '<div class="ig">' + s.items.map(function (p) {
-        var src = safeUrl(p.thumb || p.src); if (!src) return '';
-        var media = (p.type === 'video' && !p.thumb)
-          ? '<video src="' + esc(src) + '#t=0.5" muted playsinline preload="metadata" aria-hidden="true"></video>'
-          : '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async">';
-        var badge = p.type === 'video' ? UI.reel : (p.slides > 1 ? UI.stack : '');
-        return '<a href="' + esc(u) + '" rel="noopener" aria-label="' + esc(p.caption || 'Instagram post') + '">' + media +
-          (badge ? '<span class="badge">' + badge + '</span>' : '') + '</a>';
-      }).join('') + '</div>' + (u ? '<div class="more"><a href="' + esc(u) + '" rel="noopener">' + '<svg viewBox="0 0 24 24" fill="currentColor">' + I.instagram + '</svg>Follow @everydroplive</a></div>' : '');
+      var u = safeUrl(s.url); if (u) IG_URL = u;
+      return h2(s.title) + '<div class="ig">' + s.items.map(tile).join('') + '</div>' + (u ? '<div class="more"><a href="' + esc(u) + '" rel="noopener">' + '<svg viewBox="0 0 24 24" fill="currentColor">' + I.instagram + '</svg>Follow @everydroplive</a></div>' : '');
     },
     embed: function (s) {
       var u = safeUrl(s.url); if (!u) return '';
@@ -127,8 +134,18 @@
     return '<div class="link">' + body + (it.code ? '<button class="copy" type="button" data-code="' + esc(it.code) + '">' + UI.copy + '<span>' + esc(it.code) + '</span></button>' : '') + '</div>';
   }
 
+  // On-sale countdown for shows that aren't on sale yet (time from the server, shown in Florida time).
+  var fmtSale = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ });
+  function saleLabel(iso) {
+    var t = Date.parse(iso); if (!t || t <= Date.now()) return null;
+    var hrs = (t - Date.now()) / 3600000;
+    var top = hrs < 1 ? 'On sale in ' + Math.max(1, Math.round(hrs * 60)) + ' min' : hrs < 24 ? 'On sale in ' + Math.round(hrs) + ' hr' : 'On sale in ' + Math.ceil(hrs / 24) + ' days';
+    return { top: top, full: 'Booking opens ' + fmtSale.format(new Date(t)).replace(':00', '') + ' ET' };
+  }
+
   function show(s) {
-    var A = d(s.date), soon = soonLabel(s), img = safeUrl(s.image);
+    var A = d(s.date), soon = soonLabel(s), img = safeUrl(s.image), sale = s.onsale ? saleLabel(s.onsale) : null;
+    if (sale && !soon) soon = { t: sale.top, hot: true };
     var place = [s.venue, s.city].filter(Boolean).join(', ');
     var art = img
       ? '<div class="art"><img src="' + esc(img) + '" alt="' + esc(s.title) + ' poster" loading="lazy" decoding="async"><span class="glow"></span></div>'
@@ -145,21 +162,30 @@
       (place ? '<span>' + UI.pin + esc(place) + '</span>' : '') + (s.age ? '<span>' + esc(s.age) + '</span>' : '') + '</div>' +
       (s.blurb ? '<p class="blurb">' + esc(s.blurb) + '</p>' : '') +
       (s.price ? '<div class="meta">' + esc(s.price) + '</div>' : '') +
+      (sale ? '<div class="onsale">' + UI.clock + esc(sale.full) + '</div>' : '') +
       (s.discount ? '<span class="disc">' + UI.tag + 'everydrop crew discount</span>' : '') +
       (s.code ? codeBox(s.code, s.code_note) : '') +
       (btns.length ? '<div class="btns' + (btns.length === 1 ? ' one' : '') + '">' + btns.join('') + '</div>' : '') +
-      '</div></article>';
+      '</div>' + (s.ig && s.ig.length ? '<div class="evig"><div class="evig-h">' + social('instagram') + 'On Instagram</div><div class="evig-row">' +
+      s.ig.map(tile).join('') + '</div></div>' : '') + '</article>';
   }
 
   // ---- draw ----
   function draw(data) {
-    var html = (data.sections || []).map(function (s) {
-      var f = R[s.kind]; if (!f) return '';
-      var inner = ''; try { inner = f(s); } catch (e) { return ''; }
-      if (!inner) return '';
-      return s.kind === 'socials' ? inner : '<section class="sec reveal" id="' + esc(s.key) + '">' + inner + '</section>';
-    }).join('');
-    root.innerHTML = html || fallback();
+    (data.sections || []).forEach(function (s) {
+      if (s.kind === 'socials') (s.items || []).forEach(function (it) { if (it.net === 'instagram' && safeUrl(it.url)) IG_URL = it.url; });
+    });
+    // Profile bits (socials, crew call) sit in the left column on desktop and right under the header on phones.
+    var side = '', main = '';
+    (data.sections || []).forEach(function (s) {
+      var f = R[s.kind]; if (!f) return;
+      var inner = ''; try { inner = f(s); } catch (e) { return; }
+      if (!inner) return;
+      var html = s.kind === 'socials' ? inner : '<section class="sec reveal" id="' + esc(s.key) + '">' + inner + '</section>';
+      if (SIDE[s.kind] && sideEl) side += html; else main += html;
+    });
+    if (sideEl) sideEl.innerHTML = side;
+    root.innerHTML = main || fallback();
     reveal();
   }
   function fallback() {
@@ -168,7 +194,7 @@
 
   // Scroll-in motion (skipped when the visitor prefers less motion).
   function reveal() {
-    var els = root.querySelectorAll('.reveal');
+    var els = document.querySelectorAll('.reveal');
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       els.forEach(function (e) { e.classList.add('in'); }); return;
     }
@@ -189,13 +215,51 @@
       try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(e); } document.body.removeChild(ta);
     });
   }
+  // ---- post viewer ----
+  var lb = document.createElement('div');
+  lb.className = 'lb'; lb.hidden = true; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Instagram post');
+  document.body.appendChild(lb);
+  var lastFocus = null;
+  function openPost(id) {
+    var p = POSTS[id]; if (!p) return;
+    var list = (p.media && p.media.length ? p.media : [{ type: p.type, src: p.src }]).filter(function (m) { return safeUrl(m.src); });
+    var slides = list.map(function (m, i) {
+      return '<div class="lb-s">' + (m.type === 'video'
+        ? '<video src="' + esc(m.src) + '" controls playsinline preload="metadata"' + (i === 0 ? ' autoplay muted' : '') + '></video>'
+        : '<img src="' + esc(m.src) + '" alt="" decoding="async">') + '</div>';
+    }).join('');
+    var follow = safeUrl(IG_URL);
+    lb.innerHTML = '<div class="lb-in"><button type="button" class="lb-x" aria-label="Close">&times;</button>' +
+      '<div class="lb-m">' + slides + '</div>' + (list.length > 1 ? '<div class="lb-dots">' + list.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
+      (p.caption ? '<p class="lb-c">' + esc(p.caption) + '</p>' : '') +
+      (follow ? '<a class="lb-f" href="' + esc(follow) + '" rel="noopener">' + social('instagram') + 'Follow @everydroplive</a>' : '') + '</div>';
+    lastFocus = document.activeElement; lb.hidden = false; document.documentElement.classList.add('lb-open');
+    var m = lb.querySelector('.lb-m'), dots = lb.querySelectorAll('.lb-dots i');
+    if (dots.length) m.addEventListener('scroll', function () {
+      var i = Math.round(m.scrollLeft / m.clientWidth);
+      dots.forEach(function (d0, k) { d0.classList.toggle('on', k === i); });
+      m.querySelectorAll('video').forEach(function (v, k) { if (k !== i) v.pause(); });
+    }, { passive: true });
+    lb.querySelector('.lb-x').focus();
+  }
+  function closePost() {
+    if (lb.hidden) return;
+    lb.querySelectorAll('video').forEach(function (v) { v.pause(); });
+    lb.hidden = true; lb.innerHTML = ''; document.documentElement.classList.remove('lb-open');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  lb.addEventListener('click', function (ev) { if (ev.target === lb || (ev.target.closest && ev.target.closest('.lb-x'))) closePost(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closePost(); });
+
   document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-post]');
+    if (t) { openPost(t.getAttribute('data-post')); return; }
     var b = ev.target.closest && ev.target.closest('.copy');
     if (b) {
       var code = b.getAttribute('data-code');
       copyText(code).then(function () {
         b.classList.add('ok'); var sp = b.querySelector('span'), old = sp.textContent; sp.textContent = 'Copied';
-        toast('Code ' + code + ' copied'); if (window.edt) window.edt('code_copy');
+        toast('Code ' + code + ' copied');
         setTimeout(function () { b.classList.remove('ok'); sp.textContent = old; }, 1600);
       }, function () { toast('Code: ' + code); });
       return;
@@ -211,5 +275,5 @@
   fetch(API, { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) throw new Error('bad');
     draw(j);
-  }).catch(function () { root.innerHTML = fallback(); });
+  }).catch(function () { if (sideEl) sideEl.innerHTML = ''; root.innerHTML = fallback(); });
 })();

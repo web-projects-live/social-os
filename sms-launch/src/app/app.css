@@ -106,3 +106,11 @@ textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--
 .cm .when{color:var(--muted);font-size:.8rem;white-space:nowrap}
 .cm .txt{font-size:.95rem;margin-top:2px;overflow-wrap:anywhere}
 .cm.mine{opacity:.55}
+
+/* leads */
+.lead.new{box-shadow:0 0 0 1.5px rgba(59,232,255,.55) inset}
+.lead-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:1.05rem}
+.lead-notes{margin:8px 0 0;white-space:pre-wrap}
+.lead-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.lead-st{display:flex;align-items:center;gap:8px;margin-top:12px}
+.lead-st select{width:auto;flex:none}

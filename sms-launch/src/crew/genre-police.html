@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05071C">
+<title>Genre Police · everydrop</title>
+<meta name="description" content="Learn the sounds of EDM by ear. Discover the subgenres you love, test yourself in challenge mode, and get alerts for just your niches.">
+<meta property="og:title" content="Genre Police · everydrop">
+<meta property="og:description" content="Can you tell riddim from tearout? Learn EDM subgenres by ear and find your niche.">
+<meta property="og:image" content="https://everydroplive.com/img/og-image.jpg">
+<meta property="og:url" content="https://everydroplive.com/crew/genre-police.html">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="crew.css?v=14">
+<link rel="stylesheet" href="genre-police.css?v=2">
+</head>
+<body>
+<header class="top">
+  <a href="./" class="home" aria-label="Back to shows"><img src="icon-192.png" alt="" class="logo"></a>
+  <div class="brand"><b>Genre Police</b><span>everydrop crew</span></div>
+  <button id="gpHome" class="icon-btn" aria-label="Genre Police home" title="Genre Police home" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3Z"/></svg></button>
+</header>
+
+<main id="gp">
+  <!-- home -->
+  <section id="vHome">
+    <div class="card gp-hero">
+      <div class="badge" aria-hidden="true">🚨</div>
+      <h1>Genre Police</h1>
+      <p>Riddim or tearout? Liquid or neurofunk? Learn the sounds of EDM by ear, find your niche, and get alerts for just the shows you'll love.</p>
+    </div>
+    <button class="mode" data-go="vibe">
+      <b>Discovery: vibe check</b>
+      <span>New to subgenres? Hear 12 short clips with no names, tap what you like, and we'll tell you your sound.</span>
+    </button>
+    <button class="mode" data-go="map">
+      <b>Discovery: the genre map</b>
+      <span>Browse every subgenre with what to listen for and sample tracks.</span>
+    </button>
+    <button class="mode hot" data-go="challenge">
+      <b>Challenge mode</b>
+      <span>Think you know ball? Name the subgenre from a blind clip. 10 rounds, streaks count.</span>
+    </button>
+    <button class="mode" data-go="board">
+      <b>Crew leaderboard</b>
+      <span>Top challenge scores this month and all time. You pick how your name shows.</span>
+    </button>
+    <p id="best" class="muted small center"></p>
+    <p class="muted small center">Clips are 30-second previews from Apple Music, played on tap. Nothing loads until you start.</p>
+  </section>
+
+  <!-- vibe check -->
+  <section id="vVibe" hidden>
+    <p class="muted small" id="vibeCount"></p>
+    <div class="card gp-play">
+      <button class="big-play" id="vibePlay" aria-label="Play clip">▶</button>
+      <div class="meter"><i id="vibeBar"></i></div>
+      <p class="muted small" id="vibeMsg">Tap play, then tell us how it hits.</p>
+    </div>
+    <div class="row2">
+      <button class="btn btn-ghost" id="vibeNo">Not for me</button>
+      <button class="btn" id="vibeYes">I like this</button>
+    </div>
+    <p class="center"><button class="linkbtn" id="vibeSkip">Clip won't play? Skip</button></p>
+  </section>
+
+  <!-- map -->
+  <section id="vMap" hidden>
+    <p class="muted small">Tap a sound to hear it. Like the ones that hit and we'll suggest alerts.</p>
+    <div id="mapList"></div>
+  </section>
+
+  <!-- one subgenre -->
+  <section id="vSub" hidden>
+    <div class="card" id="subCard"></div>
+  </section>
+
+  <!-- challenge -->
+  <section id="vChal" hidden>
+    <div class="hud"><span id="chRound"></span><span id="chScore"></span><span id="chStreak"></span></div>
+    <div class="card gp-play">
+      <button class="big-play" id="chPlay" aria-label="Play clip">▶</button>
+      <div class="meter"><i id="chBar"></i></div>
+      <p class="muted small" id="chMsg">Listen, then call it.</p>
+    </div>
+    <div id="chOpts" class="opts"></div>
+    <div id="chReveal" class="card reveal" hidden></div>
+  </section>
+
+  <!-- leaderboard -->
+  <section id="vBoard" hidden>
+    <div class="chips tabs" id="boardTabs">
+      <button data-b="this_month" class="on">This month</button>
+      <button data-b="all_time">All time</button>
+    </div>
+    <div class="card"><ol id="boardList" class="board"></ol><p id="boardEmpty" class="muted small" hidden></p></div>
+    <div class="card" id="boardMe"></div>
+  </section>
+
+  <!-- results -->
+  <section id="vDone" hidden>
+    <div class="card" id="doneCard"></div>
+  </section>
+</main>
+
+<audio id="aud" preload="none"></audio>
+<script src="supabase-2.49.4.js"></script>
+<script src="genre-police.js?v=2"></script>
+</body>
+</html>

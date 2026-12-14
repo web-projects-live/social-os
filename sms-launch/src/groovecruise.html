@@ -3,15 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Google tag (gtag.js / GTM-TMSFPT5X) -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TMSFPT5X"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
-<!-- Microsoft Advertising UET tag (343291768) -->
-<script>(function(w, d, t, u, o) {w[u] = w[u] || [], o.ts = (new Date).getTime();var n = d.createElement(t);n.src = "https://bat.bing.net/bat.js?ti=" + o.ti + ("uetq" != u ? "&q=" + u : ""),n.async = 1, n.onload = n.onreadystatechange = function() {var s = this.readyState;s && "loaded" !== s && "complete" !== s ||(o.q = w[u], w[u] = new UET(o), w[u].push("pageLoad"),n.onload = n.onreadystatechange = null)};var i = d.getElementsByTagName(t)[0];i.parentNode.insertBefore(n, i);})(window, document, "script", "uetq", {ti: "343291768",enableAutoSpaTracking: true});</script>
 <title>{{T_GC_META_TITLE}}</title>
 <meta name="description" content="{{T_GC_META_DESC}}">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
@@ -191,6 +182,10 @@ section{scroll-margin-top:76px}
 @media(min-width:860px){.pp-form{margin-top:0}}
 .pp-form label{margin-top:12px}
 .pp-form label:first-child{margin-top:0}
+.pp-form textarea{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(3,5,20,.7);color:var(--text);font:16px/1.45 inherit;resize:vertical;min-height:84px}
+.pp-form textarea:focus{outline:0;border-color:var(--cyan);box-shadow:0 0 0 4px rgba(59,232,255,.15)}
+.ea-box{background:linear-gradient(135deg,rgba(59,232,255,.16),rgba(122,162,255,.12) 55%,rgba(14,18,52,.9));box-shadow:0 0 0 1.5px rgba(59,232,255,.5) inset,0 28px 70px -30px rgba(59,232,255,.5)}
+#early-access{padding-top:28px}
 .pp-form button[type=submit]{margin-top:16px;width:100%;padding:15px;border:0;border-radius:999px;background:var(--grad);color:#06071A;font-family:"Montserrat",sans-serif;font-weight:850;font-size:1rem;cursor:pointer}
 .filter-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .ftab{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#D3D9F5;font-family:"Montserrat",sans-serif;font-weight:700;font-size:.84rem;cursor:pointer;transition:all .2s}
@@ -246,7 +241,8 @@ section{scroll-margin-top:76px}
   <a href="{{LOCALE_HOME_HREF}}" class="nav-logo" aria-label="{{BRAND_NAME}} home"><img src="{{ASSET_PREFIX}}img/logo-wide-900.webp" alt="{{BRAND_NAME}} live" width="150" height="40"></a>
   <div class="nav-links">
     <a href="#pricing" class="nav-link hide-sm">{{T_NAV_PRICES}}</a>
-    <a href="#preparty" class="nav-link">{{T_NAV_PREPARTY}}</a>
+    <a href="#early-access" class="nav-link">{{T_EA_NAV}}</a>
+    <a href="#preparty" class="nav-link hide-sm">{{T_NAV_PREPARTY}}</a>
     <a href="#faq" class="nav-link hide-sm">{{T_NAV_FAQ}}</a>
     {{H_LANG_SWITCHER}}
     <a href="{{GC28_BOOKING_URL}}" class="btn btn-sm" target="_blank" rel="noopener">{{T_NAV_BOOK}}</a>
@@ -316,6 +312,62 @@ section{scroll-margin-top:76px}
     </div>
   </div>
 </header>
+
+<section class="gc-sec" id="early-access" aria-labelledby="ea-h">
+  <div class="wrap">
+    <div class="preparty-box ea-box reveal">
+      <div>
+        <span class="pp-pill">{{T_EA_PILL}}</span>
+        <h2 id="ea-h">{{T_EA_H2}}</h2>
+        <p class="lede">{{H_EA_LEDE}}</p>
+        <ul class="pp-perks">
+          <li>{{H_EA_PERK_1}}</li>
+          <li>{{H_EA_PERK_2}}</li>
+          <li>{{H_EA_PERK_3}}</li>
+        </ul>
+      </div>
+
+      <div class="pp-form">
+        <form id="gc-ea-form" novalidate data-url="{{SUPABASE_URL}}">
+          <label for="ea-name">{{T_EA_NAME}}</label>
+          <input type="text" id="ea-name" name="name" maxlength="80" autocomplete="name" required>
+
+          <label for="ea-email">{{T_EA_EMAIL}}</label>
+          <input type="email" id="ea-email" name="email" maxlength="254" autocomplete="email" required>
+
+          <label for="ea-phone">{{T_EA_PHONE}} <span class="small">{{T_EA_PHONE_OPT}}</span></label>
+          <input type="tel" id="ea-phone" name="phone" maxlength="40" autocomplete="tel" placeholder="+1 555 123 4567">
+
+          <label for="ea-ig">{{T_EA_IG}} <span class="small">{{T_EA_IG_OPT}}</span></label>
+          <input type="text" id="ea-ig" name="instagram" maxlength="31" placeholder="@yourhandle" autocapitalize="off">
+
+          <fieldset>
+            <legend>{{T_EA_CABIN}}</legend>
+            <div class="chips">
+              <label><input type="radio" name="cabin" value="1"> 1</label>
+              <label><input type="radio" name="cabin" value="2"> 2</label>
+              <label><input type="radio" name="cabin" value="3"> 3</label>
+              <label><input type="radio" name="cabin" value="4"> 4</label>
+              <label><input type="radio" name="cabin" value="5"> 5</label>
+              <label><input type="radio" name="cabin" value="6"> 6</label>
+              <label><input type="radio" name="cabin" value="unsure"> {{T_EA_CABIN_UNSURE}}</label>
+            </div>
+          </fieldset>
+
+          <label for="ea-notes">{{T_EA_NOTES}} <span class="small">{{T_EA_NOTES_OPT}}</span></label>
+          <textarea id="ea-notes" name="notes" maxlength="600" rows="3" placeholder="{{T_EA_NOTES_PH}}"></textarea>
+
+          <div class="hp" aria-hidden="true"><label for="ea-web">Leave empty</label><input type="text" id="ea-web" name="website" tabindex="-1" autocomplete="off"></div>
+
+          <label class="consent"><input type="checkbox" id="ea-ok" required> <span>{{T_EA_CONSENT}} (<a href="{{ASSET_PREFIX}}privacy.html">Privacy</a>)</span></label>
+
+          <button type="submit" id="ea-submit">{{T_EA_SUBMIT}}</button>
+          <p id="ea-msg" class="small" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section class="answer-strip" aria-labelledby="quick-answer-h">
   <div class="wrap">
@@ -499,7 +551,13 @@ section{scroll-margin-top:76px}
     errName: '{{J_FORM_ERR_NAME}}',
     errEmail: '{{J_FORM_ERR_EMAIL}}',
     errConsent: '{{J_FORM_ERR_CONSENT}}',
-    errNet: '{{J_FORM_ERR_NET}}'
+    errNet: '{{J_FORM_ERR_NET}}',
+    eaSending: '{{J_EA_SENDING}}',
+    eaOk: '{{J_EA_OK}}',
+    eaErrName: '{{J_EA_ERR_NAME}}',
+    eaErrEmail: '{{J_EA_ERR_EMAIL}}',
+    eaErrConsent: '{{J_EA_ERR_CONSENT}}',
+    eaErrNet: '{{J_EA_ERR_NET}}'
   };
 
   var box = document.getElementById('code-box');
@@ -654,6 +712,47 @@ section{scroll-margin-top:76px}
       }).catch(function () {
         say(TXT.errNet);
       }).then(function () { btn.disabled = false; });
+    });
+  }
+
+  // Early-access cabin request -> `leads` edge function (saves it, pushes John's phone and emails him right away)
+  var ea = document.getElementById('gc-ea-form');
+  if (ea) {
+    var eaMsg = document.getElementById('ea-msg'), eaBtn = document.getElementById('ea-submit');
+    function eaSay(txt, ok) { eaMsg.textContent = txt; eaMsg.className = 'small ' + (ok ? 'ok' : 'err'); }
+    ea.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = ea.elements['name'].value.trim(), email = ea.elements['email'].value.trim();
+      if (!name) return eaSay(TXT.eaErrName);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return eaSay(TXT.eaErrEmail);
+      if (!document.getElementById('ea-ok').checked) return eaSay(TXT.eaErrConsent);
+      if (ea.elements['website'].value) { ea.reset(); return eaSay(TXT.eaOk, true); }
+      var cab = ea.querySelector('input[name="cabin"]:checked');
+      var via = new URLSearchParams(location.search).get('via') || '';
+      eaBtn.disabled = true; eaSay(TXT.eaSending, true);
+      fetch(ea.dataset.url + '/functions/v1/leads?action=gc28', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name, email: email,
+          phone: ea.elements['phone'].value.trim() || null,
+          instagram: ea.elements['instagram'].value.trim().replace(/^@/, '') || null,
+          cabin: cab ? cab.value : null,
+          notes: ea.elements['notes'].value.trim() || null,
+          consent: true, locale: LOCALE, via: /^[a-z0-9-]{1,60}$/i.test(via) ? via : null,
+          page: location.pathname.slice(0, 120), website: ''
+        })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok || !j.ok) throw new Error(j.error || r.status);
+          if (window.edt) edt('signup');
+          ea.reset();
+          eaSay(TXT.eaOk, true);
+        });
+      }).catch(function (err) {
+        var m = String(err && err.message);
+        eaSay(m === 'email' ? TXT.eaErrEmail : m === 'name' ? TXT.eaErrName : TXT.eaErrNet);
+      }).then(function () { eaBtn.disabled = false; });
     });
   }
 

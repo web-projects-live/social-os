@@ -208,12 +208,14 @@
     $('view-comments').hidden = t !== 'comments';
     $('view-radiate').hidden = t !== 'radiate';
     $('view-traffic').hidden = t !== 'traffic';
+    $('view-leads').hidden = t !== 'leads';
     store.set('ed_tab', t);
     if (t === 'dms') loadDms();
     if (t === 'texts') loadTexts();
     if (t === 'comments') loadComments();
     if (t === 'radiate') loadRadiate();
     if (t === 'traffic') loadTraffic();
+    if (t === 'leads') loadLeads();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 
@@ -738,8 +740,66 @@
     refreshPushUI();
     if ($('view-comments').hidden) loadComments(); // fills the tab's count
     if ($('view-texts').hidden) loadTexts();
+    if ($('view-leads').hidden) loadLeads(); // fills the tab's count
   }
-  $('refresh').onclick = () => { load(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
+  // ---------- leads (Groove Cruise early-access cabin requests) ----------
+  const LEADS = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/leads';
+  let leads = [];
+  async function lapi(action, method = 'GET', body) {
+    const r = await fetch(`${LEADS}?action=${action}`, {
+      method, headers: { 'x-everydrop-token': key || '', ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw Object.assign(new Error('unauthorized'), { auth: true });
+    if (!r.ok || !j.ok) throw new Error(j.error || `error ${r.status}`);
+    return j;
+  }
+  const LD_STATUS = { new: 'New', contacted: 'Contacted', booked: 'Booked', closed: 'Closed' };
+  const ldAgo = (iso) => {
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60); if (h < 24) return `${h} hr ago`;
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  };
+  function renderLeads() {
+    const fresh = leads.filter((l) => l.status === 'new').length;
+    $('ldcount').textContent = fresh; $('ldcount').hidden = !fresh;
+    if (!leads.length) { $('ldlist').innerHTML = ''; $('ldstatus').textContent = 'No requests yet. They show here the moment someone fills in the form.'; return; }
+    $('ldstatus').textContent = '';
+    $('ldlist').innerHTML = leads.map((l) => {
+      const digits = String(l.phone || '').replace(/[^\d]/g, '');
+      const cabin = !l.cabin_size ? '' : l.cabin_size === 'unsure' ? 'cabin size not sure' : `${l.cabin_size} in cabin`;
+      const acts = [];
+      if (digits.length >= 7) acts.push(`<a class="btn btn-sm" href="https://wa.me/${digits}" target="_blank" rel="noopener">WhatsApp</a>`, `<a class="btn btn-sm btn-ghost" href="tel:+${digits}">Call</a>`, `<a class="btn btn-sm btn-ghost" href="sms:+${digits}">Text</a>`);
+      acts.push(`<a class="btn btn-sm ${digits.length >= 7 ? 'btn-ghost' : ''}" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Groove Cruise 2028 early access')}">Email</a>`);
+      if (l.instagram) acts.push(`<a class="btn btn-sm btn-ghost" href="https://ig.me/m/${esc(l.instagram)}" target="_blank" rel="noopener">IG DM</a>`);
+      const opts = Object.entries(LD_STATUS).map(([v, t]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${t}</option>`).join('');
+      return `<section class="card lead${l.status === 'new' ? ' new' : ''}">
+        <div class="lead-top"><b>${esc(l.name)}</b><span class="muted small">${esc(ldAgo(l.created_at))}</span></div>
+        <div class="muted small">${[esc(l.email), l.phone ? esc(l.phone) : '', l.instagram ? '@' + esc(l.instagram) : ''].filter(Boolean).join(' · ')}</div>
+        <div class="small">${[cabin, l.locale && l.locale !== 'en' ? 'Language: ' + esc(l.locale.toUpperCase()) : '', l.via ? 'via ' + esc(l.via) : ''].filter(Boolean).join(' · ')}</div>
+        ${l.notes ? `<p class="lead-notes">${esc(l.notes)}</p>` : ''}
+        <div class="lead-acts">${acts.join('')}</div>
+        <label class="small muted lead-st">Status <select data-lead="${esc(l.id)}">${opts}</select></label>
+      </section>`;
+    }).join('');
+    $('ldlist').querySelectorAll('select[data-lead]').forEach((sel) => sel.onchange = async () => {
+      const id = sel.dataset.lead, status = sel.value;
+      sel.disabled = true;
+      try { await lapi('update', 'POST', { id, status }); const l = leads.find((x) => x.id === id); if (l) l.status = status; renderLeads(); }
+      catch (e) { $('ldstatus').textContent = 'Couldn\'t save that: ' + e.message; sel.disabled = false; }
+    });
+  }
+  async function loadLeads() {
+    try { const j = await lapi('list'); leads = j.leads || []; renderLeads(); }
+    catch (e) {
+      if (e.auth) { lock('That key didn\'t work. Paste it again.'); return; }
+      $('ldstatus').textContent = 'Couldn\'t load requests: ' + e.message;
+    }
+  }
+
+  $('refresh').onclick = () => { load(); if (!$('view-leads').hidden) loadLeads(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); if (!$('view-traffic').hidden) loadTraffic(); };
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
 

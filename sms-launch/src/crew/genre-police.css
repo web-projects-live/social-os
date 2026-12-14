@@ -1,0 +1,69 @@
+/* Genre Police: EDM subgenre game inside the crew app. Builds on crew.css. */
+#gp{max-width:620px}
+.gp-hero{text-align:center;padding:22px 18px}
+.gp-hero h1{margin:.2em 0 .3em;font-size:1.6rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gp-hero p{margin:0;color:var(--muted)}
+.badge{font-size:2.2rem;line-height:1}
+.mode{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 10px;color:var(--text);cursor:pointer}
+.mode b{display:block;font-size:1.02rem;margin-bottom:3px}
+.mode span{color:var(--muted);font-size:.9rem}
+.mode.hot{border-color:var(--pink);box-shadow:0 0 18px rgba(240,66,214,.18)}
+.mode:focus-visible,.opt:focus-visible,.big-play:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.gp-play{text-align:center;padding:22px 16px}
+.big-play{width:86px;height:86px;border-radius:50%;border:0;background:var(--grad);color:#06071A;font-size:2rem;cursor:pointer;box-shadow:0 0 28px rgba(59,232,255,.3)}
+.big-play.on{animation:pulse 1s ease-in-out infinite}
+.big-play[disabled]{opacity:.5;cursor:default}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.meter{height:6px;border-radius:6px;background:rgba(255,255,255,.08);margin:16px auto 8px;max-width:320px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--grad);transition:width .25s linear}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2 .btn{width:100%}
+.hud{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin:2px 2px 8px}
+.hud b{color:var(--text)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{padding:14px 10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);font-weight:600;cursor:pointer;min-height:58px}
+.opt.right{background:rgba(92,255,176,.16);border-color:var(--green);color:var(--green)}
+.opt.wrong{background:rgba(255,77,109,.14);border-color:var(--red);color:#ff9aac}
+.opt[disabled]{cursor:default}
+.reveal{margin-top:12px}
+.reveal h3{margin:0 0 4px;font-size:1.05rem}
+.reveal ul,.sub ul{margin:.4em 0 .6em;padding-left:1.2em;color:var(--muted);font-size:.92rem}
+.gp-genre{margin:14px 0 6px;font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-weight:600;font-size:.93rem}
+.tile small{display:block;font-weight:400;color:var(--muted);font-size:.78rem;margin-top:2px}
+.tile.liked{border-color:var(--pink)}
+.tile.liked::after{content:"♥";position:absolute;top:8px;right:10px;color:var(--pink)}
+.sub h2{margin:0 0 2px}
+.sub .bpm{color:var(--cyan);font-size:.85rem;margin:0 0 8px}
+.track{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.track:first-of-type{border-top:0}
+.track button.tp{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);cursor:pointer}
+.track button.tp.on{background:var(--grad);color:#06071A;border-color:transparent}
+.track .tt{flex:1;min-width:0;font-size:.92rem}
+.track .tt span{display:block;color:var(--muted);font-size:.8rem}
+.track .ln{font-size:.8rem;white-space:nowrap}
+.likebar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.likebar .btn{flex:1}
+.btn.liked{background:rgba(240,66,214,.18);color:#ff8bec;border:1px solid var(--pink)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.pick label{display:flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font-size:.88rem;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick label:has(input:checked){background:rgba(122,162,255,.18);color:var(--blue);border-color:var(--blue);font-weight:600}
+.rank{font-size:1.3rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;margin:.2em 0}
+.linkbtn{background:none;border:0;color:var(--cyan);text-decoration:underline;cursor:pointer;padding:4px}
+.credit{font-size:.75rem;color:var(--muted);margin-top:10px}
+.tabs{margin:0 0 10px}
+.board{margin:0;padding:0;list-style:none;counter-reset:r}
+.board li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);counter-increment:r}
+.board li:first-child{border-top:0}
+.board li::before{content:counter(r);width:28px;text-align:center;font-weight:800;color:var(--muted)}
+.board li:nth-child(1)::before{content:"🥇"}.board li:nth-child(2)::before{content:"🥈"}.board li:nth-child(3)::before{content:"🥉"}
+.board .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .sc{font-weight:800}
+.board .st{color:var(--muted);font-size:.8rem;width:52px;text-align:right}
+.board li.me{color:var(--cyan)}
+.showas label{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
+.showas input[type=radio]{width:20px;height:20px;accent-color:var(--cyan)}
+.showas input[type=text]{width:100%;margin:2px 0 6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:16px}
+.msg.bad{color:#ff9aac}
