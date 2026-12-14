@@ -73,3 +73,9 @@ insert into public.go_links (code, label, channel, event_key, target_url, notes,
    'https://everydroplive.com/ja/groovecruise?utm_source=yahoo_line_x&utm_medium=local_social&utm_campaign=gc28_ja_japan',
    'Japanese X (Twitter) Ads, Yahoo! JAPAN Search & LINE', false)
 on conflict (code) do nothing;
+
+-- Dec 14, 2026: early-access carousel links for Threads and Bluesky (applied live the same day).
+insert into public.go_links (code, label, channel, event_key, target_url, active) values
+('threads-gc28','Threads: GC 2028 early access','threads','groove-cruise-2028','https://everydroplive.com/groovecruise?utm_source=threads&utm_medium=social&utm_campaign=gc28_early_access',true),
+('bsky-gc28','Bluesky: GC 2028 early access','bluesky','groove-cruise-2028','https://everydroplive.com/groovecruise?utm_source=bluesky&utm_medium=social&utm_campaign=gc28_early_access',true)
+on conflict (code) do nothing;
