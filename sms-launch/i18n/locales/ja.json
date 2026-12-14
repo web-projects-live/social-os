@@ -149,6 +149,8 @@
   "FAQ_A5": "はい、John Carraway（@everydroplive）率いるフロリダの everydrop クルーがマイアミ出航前のプレパーティーを企画中です。詳細は決まり次第、上の登録フォームからお知らせします。",
   "FAQ_Q6": "毎日どのようにコードの有効性を確認していますか？",
   "FAQ_A6": "毎朝自動検証システムが Whet Travel アンバサダー資格の有効性と Groove Cruise 2028 予約ページの稼働状況をチェックし、everydroplive.com/gc28-status.json に公開しています。",
+  "FAQ_Q7": "Groove Cruise 2028のアーリーアクセスを一般販売前に予約するには？",
+  "FAQ_A7": "アーリーアクセスは一般販売（12月15日火曜 午後3時 ET）の前、12月14日月曜 午前10時 ETに開始します。booking.whettravel.com/Booking にアクセスし、Whet Travelアカウントでサインイン（または新規作成）、アーリーアクセストークン GCAMB5174 を入力し、チェックアウトでコード EVERYDROP を追加すると1人あたり$50（1客室最大$200）割引。分割払いは月$99から。",
 
   "DISCLOSURE": "当ページは Whet Travel 公認アンバサダー John Carraway（everydrop · @everydroplive）が運営する独立案内ページであり、Whet Travel の公式企業サイトではありません。コード <strong>EVERYDROP</strong> を使うと追加費用なしで公式の1名$50（1室最大$200）割引が適用されます。",
   "TBAR_SUB": "GC 2028 が1名$50（1室$200）オフ",

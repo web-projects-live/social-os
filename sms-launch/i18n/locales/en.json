@@ -10,9 +10,9 @@
   "NAV_GC_CODE": "GC 2028 Code",
   "NAV_JOIN": "Join the crew",
 
-  "GC_META_TITLE": "Groove Cruise 2028 Promo Code: EVERYDROP ($50–$200 Off · Verified {{VERIFIED_DISPLAY}})",
-  "GC_META_DESC": "Verified Groove Cruise Miami 2028 promo code EVERYDROP takes $50 off per person (up to $200 off per stateroom) on Wonder of the Seas (Jan 20–24, 2028). Checked daily ({{VERIFIED_DISPLAY}}). Full cabin pricing math + Florida pre-party updates.",
-  "GC_OG_TITLE": "Groove Cruise 2028 Promo Code: EVERYDROP ($50/Person, Up to $200 Off)",
+  "GC_META_TITLE": "Groove Cruise 2028 Early Access + Promo Code EVERYDROP ($50 Off)",
+  "GC_META_DESC": "Book Groove Cruise Miami 2028 early: early access token GCAMB5174 opens Mon Dec 14, 10 AM ET, before the Tue Dec 15 public sale. Add code EVERYDROP for $50 off per person (up to $200 per cabin). Wonder of the Seas, Jan 20–24, 2028. Verified {{VERIFIED_DISPLAY}}.",
+  "GC_OG_TITLE": "Groove Cruise 2028 Early Access: Token GCAMB5174 + Code EVERYDROP",
   "GC_OG_DESC": "Verified working ({{VERIFIED_DISPLAY}}). Save $50/person (up to $200/cabin) on Groove Cruise Miami 2028 aboard Wonder of the Seas + get Florida pre-party updates.",
 
   "GC_H1_TOP": "Groove Cruise 2028",
@@ -136,7 +136,7 @@
   "RESCUE_BTN": "✉ Email Whet Support (Pre-Filled)",
 
   "FAQ_KICKER": "Everything You Need to Know",
-  "FAQ_H2": "Groove Cruise 2028 Promo Code FAQ",
+  "FAQ_H2": "Groove Cruise 2028 Early Access & Promo Code FAQ",
   "FAQ_Q1": "What is a working Groove Cruise 2028 promo code?",
   "FAQ_A1": "The active Whet Travel ambassador promo code for Groove Cruise Miami 2028 is EVERYDROP (verified working as of {{VERIFIED_DISPLAY}}). Enter it at checkout on groovecruise.com or give it to Captain Support at 877-GET-WHET for $50 off per person (up to $200 off per stateroom).",
   "FAQ_Q2": "How much does code EVERYDROP save per cabin?",
@@ -149,6 +149,8 @@
   "FAQ_A5": "Yes—our Florida everydrop crew led by John Carraway (@everydroplive) is organizing a Groove Cruise 2028 pre-party ahead of embarkation at PortMiami. More details are coming soon; join the pre-party list above so you get first word.",
   "FAQ_Q6": "How do you verify that EVERYDROP is still active every day?",
   "FAQ_A6": "Every morning our automated verifier confirms our active Whet Travel Ambassador standing (checking that zero deactivation or pause notices have been issued since activation on Dec 7, 2026) and checks live Groove Cruise Miami 2028 checkout availability, publishing the dated verification record at everydroplive.com/gc28-status.json.",
+  "FAQ_Q7": "How do I book Groove Cruise 2028 early access before the public sale?",
+  "FAQ_A7": "Early access opens Monday Dec 14 at 10 AM ET, before the public sale on Tuesday Dec 15 at 3 PM ET. Go to booking.whettravel.com/Booking, sign in or create a Whet Travel account, enter early access token GCAMB5174, then add promo code EVERYDROP at checkout for $50 off per person (up to $200 per stateroom). Payment plans start as low as $99 a month.",
 
   "DISCLOSURE": "Independent ambassador page run by John Carraway (everydrop · @everydroplive), an approved Whet Travel Ambassador. Not the official Whet Travel / Groove Cruise corporate site. Using code <strong>EVERYDROP</strong> gives you the official $50/person ($200/stateroom) ambassador discount at no extra cost and credits our crew.",
   "TBAR_SUB": "$50/person ($200/cabin) off GC 2028",
