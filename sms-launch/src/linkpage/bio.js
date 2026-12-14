@@ -152,11 +152,15 @@
       : '<div class="art" style="aspect-ratio:16/9;background:linear-gradient(135deg,#123,#3a1b5c)"></div>';
     var whenBadge = '<div class="when f"><span class="m">' + esc(fmtMon.format(A)) + '</span><span class="d">' + A.getUTCDate() + '</span><span class="r">' +
       esc(s.end ? 'to ' + fmtMon.format(d(s.end)) + ' ' + d(s.end).getUTCDate() : fmtDay.format(A)) + '</span></div>';
+    // Tapping the poster opens the event's own page (Learn more), or tickets when there is no page.
+    var artHref = safeUrl(s.info) || safeUrl(s.tickets) || '';
     var btns = [];
     if (s.info) btns.push('<a class="btn sec2" href="' + esc(safeUrl(s.info)) + '" rel="noopener">' + UI.info + 'Learn more</a>');
     if (s.tickets) btns.push('<a class="btn pri" href="' + esc(safeUrl(s.tickets)) + '" rel="noopener">' + UI.ticket + (s.discount ? 'Get crew discount' : 'Get tickets') + '</a>');
     return '<article class="show" data-event="' + esc(s.id) + '" data-event-name="' + esc(s.title) + '">' +
-      '<div class="art-wrap" style="position:relative">' + art + whenBadge + (soon ? '<span class="soon' + (soon.hot ? ' pulse' : '') + '">' + esc(soon.t) + '</span>' : '') + '</div>' +
+      (artHref ? '<a class="art-wrap" href="' + esc(artHref) + '" rel="noopener" aria-label="' + esc((s.info ? 'Learn more about ' : 'Tickets for ') + s.title) + '" style="position:relative;display:block">'
+        : '<div class="art-wrap" style="position:relative">') +
+      art + whenBadge + (soon ? '<span class="soon' + (soon.hot ? ' pulse' : '') + '">' + esc(soon.t) + '</span>' : '') + (artHref ? '</a>' : '</div>') +
       '<div class="body"><h3 class="f">' + esc(s.title) + '</h3><div class="meta">' +
       '<span>' + UI.clock + esc(range(s.date, s.end) + (s.time && !s.end ? ' · ' + s.time : '')) + '</span>' +
       (place ? '<span>' + UI.pin + esc(place) + '</span>' : '') + (s.age ? '<span>' + esc(s.age) + '</span>' : '') + '</div>' +
