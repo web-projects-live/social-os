@@ -4,7 +4,7 @@
   "activated_date": "2026-12-07",
   "verified_date": "2026-12-16",
   "verified_display": "December 16, 2026",
-  "verified_iso": "2026-12-16T05:00:15.737Z",
+  "verified_iso": "2026-12-16T20:15:44.125Z",
   "booking_page_ok": true,
   "streak_days": 9,
   "total_verifications": 9,
@@ -12,7 +12,7 @@
   "history": [
     {
       "date": "2026-12-16",
-      "checked_at": "2026-12-16T05:00:15.737Z",
+      "checked_at": "2026-12-16T20:15:44.125Z",
       "status": "VERIFIED_WORKING",
       "ambassador_standing": "ACTIVE_NO_DEACTIVATION_NOTICES",
       "checkout_http": 200,
