@@ -20,7 +20,7 @@
   function bad() { $('loading').hidden = true; $('bad').hidden = false; }
 
   async function load() {
-    try { data = await K.call('open', { key, pass }); }
+    try { data = await K.call('open', { key, pass, tap: !owner }); }
     catch (e) { if (e.status === 404) return bad(); $('loading').textContent = 'Couldn\'t reach the journey. Check your signal and refresh.'; return; }
     if (!data.me && pass) { K.store.del(passKey); pass = null; }
     if (!data.me && !owner && data.bracelet.status === 'active') {

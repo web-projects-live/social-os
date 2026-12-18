@@ -1,7 +1,8 @@
 // kandi journeys API (pages: everydroplive.com/k/#<tag_key> and everydroplive.com/k/studio/).
 //
 // Holder side (no account; the tag key is the proof of holding the bracelet):
-//   POST ?action=open      {key, pass?}                         -> bracelet, journey, and "me" if the pass is theirs
+//   POST ?action=open      {key, pass?, tap?}                   -> bracelet, journey, and "me" if the pass is theirs
+//                          (tap: true on a fresh page load logs a tap; the page leaves it off for John's own opens)
 //   POST ?action=join      {key, name?, place?}                 -> becomes the next stop; returns a private pass
 //   POST ?action=me        {key, pass, name?, place?, contact?} -> updates their stop; contact goes to John only
 //   POST ?action=post      {key, pass, body, name?, song?, place?, photo?} -> adds a memory
@@ -167,6 +168,12 @@ async function journey(b: Bracelet, opts: { admin: boolean; myHolderId?: string 
   const signed = await signPaths([b.photo_path, ...ps.map((p) => p.photo_path)]);
   const stopOf = new Map((holders ?? []).map((h) => [h.id, h.stop_no]));
   const cfg = await config();
+  let tapsBy = new Map<string, number>(), tapCount = 0, lastTap: string | null = null;
+  if (opts.admin) {
+    const { data: taps } = await db.from("kandi_taps").select("holder_id, created_at").eq("bracelet_id", b.id).order("created_at", { ascending: false }).limit(5000);
+    tapCount = taps?.length ?? 0; lastTap = taps?.[0]?.created_at ?? null;
+    for (const t of taps ?? []) if (t.holder_id) tapsBy.set(t.holder_id, (tapsBy.get(t.holder_id) ?? 0) + 1);
+  }
   return {
     bracelet: {
       code: b.code, name: b.name, colors: b.colors, status: b.status,
@@ -174,11 +181,11 @@ async function journey(b: Bracelet, opts: { admin: boolean; myHolderId?: string 
       song_title: b.song_title, song_url: b.song_url,
       photo: b.photo_path ? signed.get(b.photo_path) ?? null : null,
       made_at: b.created_at,
-      ...(opts.admin ? { id: b.id, tag_key: b.tag_key, url: `${SITE}/k/#${b.tag_key}`, tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, photo_path: b.photo_path, own_welcome: b.welcome } : {}),
+      ...(opts.admin ? { id: b.id, tag_key: b.tag_key, url: `${SITE}/k/#${b.tag_key}`, tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, photo_path: b.photo_path, own_welcome: b.welcome, taps: tapCount, last_tap_at: lastTap } : {}),
     },
     stops: hs.map((h) => ({
       stop: h.stop_no, name: h.display_name, place: h.place, at: h.created_at,
-      ...(opts.admin ? { id: h.id, hidden: h.hidden, contact: h.contact_private, last_seen_at: h.last_seen_at } : {}),
+      ...(opts.admin ? { id: h.id, hidden: h.hidden, contact: h.contact_private, last_seen_at: h.last_seen_at, taps: tapsBy.get(h.id) ?? 0 } : {}),
     })),
     posts: ps.map((p) => ({
       id: p.id,
@@ -205,6 +212,8 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
   if (action === "open") {
     const me = await holderByPass(b.id, body.pass);
     if (me) await db.from("kandi_holders").update({ last_seen_at: new Date().toISOString() }).eq("id", me.id);
+    // A returning holder's tap is logged here; a new person's first tap is logged by join.
+    if (body.tap === true && (me || b.status !== "active")) await db.from("kandi_taps").insert({ bracelet_id: b.id, holder_id: me?.id ?? null });
     const j = await journey(b, { admin: false, myHolderId: me?.id ?? null });
     return { ...j, me: me ? { stop: me.stop_no, name: me.display_name, place: me.place, has_contact: Boolean(me.contact_private) } : null };
   }
@@ -221,8 +230,9 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
       const { data, error } = await db.from("kandi_holders").insert({
         bracelet_id: b.id, stop_no: stop, pass_hash: await sha256(pass),
         display_name: clip(body.name, 40), place: clip(body.place, 60),
-      }).select("stop_no").single();
+      }).select("id, stop_no").single();
       if (!error && data) {
+        await db.from("kandi_taps").insert({ bracelet_id: b.id, holder_id: data.id, new_stop: true });
         pushJohn(`Kandi ${b.code} found stop #${data.stop_no}`, `${b.name || "A bracelet"} just reached a new person.`, `${SITE}/k/studio/#${b.code}`);
         // Unusual: several new people in a short time usually means the link is being passed around.
         const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -300,10 +310,11 @@ async function braceletById(id: unknown): Promise<Bracelet> {
 
 async function handleAdmin(action: string, url: URL, body: Record<string, unknown>) {
   if (action === "admin_list") {
-    const [{ data: bs }, { data: hs }, { data: ps }] = await Promise.all([
+    const [{ data: bs }, { data: hs }, { data: ps }, { data: ts }] = await Promise.all([
       db.from("kandi_bracelets").select("id, code, name, colors, status, tag_written_at, tag_locked, created_at, photo_path").order("created_at", { ascending: false }),
       db.from("kandi_holders").select("bracelet_id, stop_no, created_at, contact_private"),
       db.from("kandi_posts").select("bracelet_id, created_at"),
+      db.from("kandi_taps").select("bracelet_id, created_at").order("created_at", { ascending: false }).limit(20000),
     ]);
     const signed = await signPaths((bs ?? []).map((b) => b.photo_path));
     return {
@@ -311,12 +322,14 @@ async function handleAdmin(action: string, url: URL, body: Record<string, unknow
       bracelets: (bs ?? []).map((b) => {
         const h = (hs ?? []).filter((x) => x.bracelet_id === b.id);
         const p = (ps ?? []).filter((x) => x.bracelet_id === b.id);
-        const times = [...h.map((x) => x.created_at), ...p.map((x) => x.created_at)].sort();
+        const t = (ts ?? []).filter((x) => x.bracelet_id === b.id);
+        const times = [...h.map((x) => x.created_at), ...p.map((x) => x.created_at), ...t.map((x) => x.created_at)].sort();
         return {
           id: b.id, code: b.code, name: b.name, colors: b.colors, status: b.status,
           tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, created_at: b.created_at,
           photo: b.photo_path ? signed.get(b.photo_path) ?? null : null,
           stops: h.length, posts: p.length, contacts: h.filter((x) => x.contact_private).length,
+          taps: t.length, last_tap_at: t[0]?.created_at ?? null,
           last_activity: times.at(-1) ?? null,
         };
       }),

@@ -5,6 +5,14 @@
   const $ = (id) => document.getElementById(id);
   let key = K.store.get('ed_key');
   let list = [], cur = null, picked = [], editingMem = null;
+  // "5 min ago", "3 hr ago", then a date.
+  function ago(iso) {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    if (m < 24 * 60) return Math.round(m / 60) + ' hr ago';
+    return K.when(iso);
+  }
   const auth = () => ({ 'x-everydrop-token': key });
   const api = (action, body) => K.call(action, body, auth());
 
@@ -33,7 +41,8 @@
     $('blist').innerHTML = list.map((b) => {
       const tag = b.tag_locked ? '<span class="tag good">tag locked</span>' : b.tag_written_at ? '<span class="tag good">tag written</span>' : '<span class="tag warn">tag not written</span>';
       const rest = b.status === 'retired' ? ' <span class="tag">resting</span>' : '';
-      const bits = [`${b.stops} ${b.stops === 1 ? 'stop' : 'stops'}`, `${b.posts} ${b.posts === 1 ? 'memory' : 'memories'}`];
+      const bits = [`${b.taps ?? 0} ${b.taps === 1 ? 'tap' : 'taps'}`, `${b.stops} ${b.stops === 1 ? 'stop' : 'stops'}`, `${b.posts} ${b.posts === 1 ? 'memory' : 'memories'}`];
+      if (b.last_tap_at) bits.push(`last tap ${ago(b.last_tap_at)}`);
       if (b.contacts) bits.push(`${b.contacts} @${b.contacts === 1 ? '' : 's'} for you`);
       return `<button class="bitem" data-code="${K.esc(b.code)}">${K.ringSvg(K.colorsOf(b), { n: 12, charm: false })}` +
         `<span><span class="t">${K.esc(b.name || 'Untitled')}</span> <span class="muted small">${K.esc(b.code)}</span><br>` +
@@ -84,7 +93,7 @@
     $('oTitle').textContent = b.name || 'Untitled';
     $('oCode').textContent = b.code;
     const contacts = j.stops.filter((s) => s.contact).length;
-    $('oChips').innerHTML = `<span class="chip"><b>${j.stops.length}</b> stops</span><span class="chip"><b>${j.posts.length}</b> memories</span>` +
+    $('oChips').innerHTML = `<span class="chip"><b>${b.taps ?? 0}</b> taps</span>` + (b.last_tap_at ? `<span class="chip">last tap <b>${ago(b.last_tap_at)}</b></span>` : '') + `<span class="chip"><b>${j.stops.length}</b> stops</span><span class="chip"><b>${j.posts.length}</b> memories</span>` +
       (contacts ? `<span class="chip"><b>${contacts}</b> left you their @</span>` : '');
     $('tagCard').hidden = false; $('memCard').hidden = false;
     $('oUrl').textContent = b.url;
@@ -111,7 +120,7 @@
     let h = `<div class="stop john"><div class="head">You made it</div><div class="meta">${K.when(j.bracelet.made_at)}</div>${(byStop.get(0) || []).map(post).join('')}</div>`;
     for (const s of j.stops) {
       h += `<div class="stop${s.hidden ? ' hidden-item' : ''}"><div class="head">Stop #${s.stop}${s.name ? ' · ' + K.esc(s.name) : ''}</div>` +
-        `<div class="meta">${K.when(s.at)}${s.place ? ' · ' + K.esc(s.place) : ''} · last seen ${K.when(s.last_seen_at)}</div>` +
+        `<div class="meta">${K.when(s.at)}${s.place ? ' · ' + K.esc(s.place) : ''} · ${s.taps ?? 0} ${s.taps === 1 ? 'tap' : 'taps'} · last seen ${ago(s.last_seen_at)}</div>` +
         (s.contact ? `<div class="post" style="border-color:var(--pink)"><b>Their @ for you:</b> ${K.esc(s.contact)}</div>` : '') +
         (byStop.get(s.stop) || []).map(post).join('') +
         `<div class="by small" style="margin-top:6px"><button class="linkbtn" data-reissue="${s.id}">New link for them</button> · ` +
