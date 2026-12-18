@@ -198,7 +198,7 @@
         `<div class="meta">${K.when(s.at)}${s.place ? ' · ' + K.esc(s.place) : ''}</div>` +
         ((byStop.get(s.stop) || []).map(postHtml).join('') || (mine ? '<div class="meta">Your memory goes here.</div>' : '')) + '</div>';
     }
-    if (resting) { $('timeline').innerHTML = ''; return; }
+    if (data.resting) { $('timeline').innerHTML = ''; return; }
     if (!data.stops.length) h += `<div class="stop"><div class="head">Stop #1</div><div class="meta">Waiting for the first friend.</div></div>`;
     $('timeline').innerHTML = h;
   }
