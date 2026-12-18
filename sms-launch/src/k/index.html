@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://zskqjwwcyczezouglzmi.supabase.co; connect-src 'self' https://zskqjwwcyczezouglzmi.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#020312">
 <title>You found something special · everydrop</title>
 <meta name="description" content="A hand-made kandi bracelet on a journey.">
@@ -39,6 +40,17 @@
 
     <div id="ownerBar" class="card small" hidden>You're looking at this as John, so you won't count as a stop. <a href="/k/studio/" id="studioLink">Open your studio</a></div>
 
+    <div id="claim" class="card center" hidden>
+      <button class="btn" id="claimBtn" type="button">This one's mine now</button>
+      <p class="muted small" id="claimSub"></p>
+      <button class="linkbtn" id="haveLink" type="button">Been here before? Open your saved link.</button>
+      <form id="linkForm" hidden>
+        <input id="savedLink" placeholder="Paste your saved link" autocomplete="off">
+        <div class="row" style="justify-content:center"><button class="btn btn-small" type="submit">Open my stop</button></div>
+      </form>
+      <p id="claimMsg" class="small" hidden></p>
+    </div>
+
     <div id="later" class="card" hidden><p id="laterText" style="margin:0;font-size:1.05rem"></p></div>
 
     <div id="letter" class="card letter" hidden>
@@ -59,7 +71,7 @@
       <p id="touchDone" class="ok small" hidden>Sent. John will see it.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="journeyCard">
       <h2>Its journey</h2>
       <div class="timeline" id="timeline"></div>
     </div>
@@ -84,8 +96,8 @@
     </div>
 
     <div id="save" class="card" hidden>
-      <h2>Keep this bracelet's page</h2>
-      <p class="muted small">Your link brings you back to your stop on any phone, even after you pass the bracelet on. Keep it private.</p>
+      <h2 id="saveTitle">Keep this bracelet's page</h2>
+      <p class="muted small" id="saveText">Your link brings you back to your stop on any phone, even after you pass the bracelet on. Keep it private.</p>
       <div class="row"><button class="btn btn-small" id="saveBtn" type="button">Save my link</button></div>
     </div>
 

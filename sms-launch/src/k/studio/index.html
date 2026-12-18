@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://zskqjwwcyczezouglzmi.supabase.co; connect-src 'self' https://zskqjwwcyczezouglzmi.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#05071C">
 <title>Kandi studio · everydrop</title>
 <link rel="icon" href="/favicon-32.png">
@@ -50,7 +51,7 @@
         <a class="btn btn-ghost btn-small" id="previewBtn" target="_blank" rel="noopener">Preview</a>
         <button class="btn btn-ghost btn-small" id="copyBtn" type="button">Copy link</button>
       </div>
-      <label class="check"><input type="checkbox" id="lockChk"> <span>Lock the tag after writing so nobody can overwrite it. This is permanent, and the link can never change after.</span></label>
+      <label class="check"><input type="checkbox" id="lockChk"> <span>Lock the tag after writing so nobody can overwrite it. I check that it reads back right first. Locking is permanent, and the link can never change after.</span></label>
       <div class="nfcstate" id="nfcState" hidden></div>
       <p class="muted small" id="noNfc" hidden>Writing tags works in Chrome on your Android phone with NFC turned on. On anything else, copy the link and write it with an NFC app.</p>
       <div class="row"><button class="linkbtn" id="rekeyBtn" type="button">Give it a new link</button></div>

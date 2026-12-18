@@ -3,8 +3,12 @@
 // Holder side (no account; the tag key is the proof of holding the bracelet):
 //   POST ?action=open      {key, pass?, tap?}                   -> bracelet, journey, and "me" if the pass is theirs
 //                          (tap: true on a fresh page load logs a tap; the page leaves it off for John's own opens)
-//   POST ?action=join      {key, name?, place?}                 -> becomes the next stop; returns a private pass
+//   POST ?action=join      {key, pass?, name?, place?}          -> becomes the next stop (the page makes the 28-char pass
+//                          itself so a retry can't make a second stop); paused after 8 new stops in 30 minutes
 //   POST ?action=me        {key, pass, name?, place?, contact?} -> updates their stop; contact goes to John only
+//                          also {lat, lng} (phone location, rounded to 0.1 degree), {city_text} (typed city) or {loc_skip: true}
+//   POST ?action=watch     {key, pass, endpoint, p256dh, auth}  -> tell this browser when the bracelet moves on (web push)
+//   POST ?action=unwatch   {key, pass, endpoint}
 //   POST ?action=post      {key, pass, body, name?, song?, place?, photo?} -> adds a memory
 //   POST ?action=edit      {key, pass, id, body?, song?, place?, name?}    -> edits their own memory
 //   POST ?action=remove    {key, pass, id}                      -> removes their own memory
@@ -86,15 +90,21 @@ function pushJohn(title: string, body: string, url: string, tag = "kandi") {
   const p = sendPush(title, body, url, tag);
   try { (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); } catch (_) { /* best-effort */ }
 }
-let vapidReady = false;
+let vapidPublic = "";
+async function vapid(): Promise<boolean> {
+  if (vapidPublic) return true;
+  const { data } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).single();
+  if (!data) return false;
+  webpush.setVapidDetails(data.subject, data.vapid_public, data.vapid_private);
+  vapidPublic = data.vapid_public;
+  return true;
+}
+function later(p: Promise<unknown>) {
+  try { (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); } catch (_) { /* best-effort */ }
+}
 async function sendPush(title: string, body: string, url: string, tag: string) {
   try {
-    if (!vapidReady) {
-      const { data } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).single();
-      if (!data) return;
-      webpush.setVapidDetails(data.subject, data.vapid_public, data.vapid_private);
-      vapidReady = true;
-    }
+    if (!(await vapid())) return;
     const { data: subs } = await db.from("app_push_subs").select("id, endpoint, p256dh, auth");
     for (const s of subs ?? []) {
       try {
@@ -111,13 +121,108 @@ async function sendPush(title: string, body: string, url: string, tag: string) {
   } catch (_) { /* alerts are best-effort */ }
 }
 
+
+// ---------- places and miles ----------
+// Coordinates are rounded to 0.1 degree (about 11 km) before they're stored or sent anywhere.
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const UA = { "User-Agent": "everydrop-kandi/1.0 (+https://everydroplive.com/k/)", "Accept-Language": "en" };
+function placeName(a: Record<string, string> | undefined): string {
+  if (!a) return "";
+  const town = a.city || a.town || a.village || a.municipality || a.hamlet || a.suburb || a.county || "";
+  const iso = a["ISO3166-2-lvl4"] || "";
+  const region = a.country_code === "us" && iso.startsWith("US-") ? iso.slice(3) : (a.state || a.country || "");
+  return clip([town, region].filter(Boolean).join(", "), 60);
+}
+// Photon (komoot, OpenStreetMap data) first; Nominatim as a fallback. Nominatim turns away many cloud IPs.
+const US: Record<string, string> = { Alabama: "AL", Alaska: "AK", Arizona: "AZ", Arkansas: "AR", California: "CA", Colorado: "CO", Connecticut: "CT", Delaware: "DE", "District of Columbia": "DC", Florida: "FL", Georgia: "GA", Hawaii: "HI", Idaho: "ID", Illinois: "IL", Indiana: "IN", Iowa: "IA", Kansas: "KS", Kentucky: "KY", Louisiana: "LA", Maine: "ME", Maryland: "MD", Massachusetts: "MA", Michigan: "MI", Minnesota: "MN", Mississippi: "MS", Missouri: "MO", Montana: "MT", Nebraska: "NE", Nevada: "NV", "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND", Ohio: "OH", Oklahoma: "OK", Oregon: "OR", Pennsylvania: "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD", Tennessee: "TN", Texas: "TX", Utah: "UT", Vermont: "VT", Virginia: "VA", Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY", "Puerto Rico": "PR" };
+function photonName(p: Record<string, string> | undefined): string {
+  if (!p) return "";
+  const isTown = ["city", "town", "village", "locality"].includes(p.type) || ["city", "town", "village", "hamlet"].includes(p.osm_value);
+  const town = (isTown ? p.name : p.city) || p.city || p.county || p.name || "";
+  const region = p.countrycode === "US" ? (US[p.state] ?? p.state ?? "") : (p.state || p.country || "");
+  return clip([town, region].filter(Boolean).join(", "), 60);
+}
+async function getJson(url: string): Promise<any> {
+  try {
+    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(6000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+async function reverseCity(lat: number, lng: number): Promise<string> {
+  const ph = await getJson(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`);
+  const a = photonName(ph?.features?.[0]?.properties);
+  if (a) return a;
+  const nm = await getJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=${lat}&lon=${lng}`);
+  return placeName(nm?.address);
+}
+async function findCity(q: string): Promise<{ lat: number; lng: number; city: string } | null> {
+  const ph = await getJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lang=en&limit=1`);
+  const f = ph?.features?.[0];
+  if (f?.geometry?.coordinates) {
+    const [lon, lat] = f.geometry.coordinates;
+    return { lat: round1(Number(lat)), lng: round1(Number(lon)), city: photonName(f.properties) || clip(q, 60) };
+  }
+  const hit = (await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(q)}`))?.[0];
+  if (!hit) return null;
+  return { lat: round1(Number(hit.lat)), lng: round1(Number(hit.lon)), city: placeName(hit.address) || clip(q, 60) };
+}
+type Spot = { lat: number | null; lng: number | null };
+function miles(a: Spot, b: Spot): number | null {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null;
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// ---------- move alerts to past holders ----------
+// A new stop is announced once its location is settled (shared, typed or skipped), or after 20 minutes
+// if they never answer. alerted_at is claimed first so an alert can't go out twice.
+async function announceStop(holderId: string) {
+  const { data: claimed } = await db.from("kandi_holders").update({ alerted_at: new Date().toISOString() })
+    .eq("id", holderId).is("alerted_at", null).select("id, bracelet_id, stop_no, city, lat, lng, hidden");
+  const h = claimed?.[0];
+  if (!h || h.hidden) return;
+  // Older stops still waiting are covered by this newer one.
+  await db.from("kandi_holders").update({ alerted_at: new Date().toISOString() }).eq("bracelet_id", h.bracelet_id).lt("stop_no", h.stop_no).is("alerted_at", null);
+  const [{ data: b }, { data: watches }] = await Promise.all([
+    db.from("kandi_bracelets").select("tag_key, code").eq("id", h.bracelet_id).single(),
+    db.from("kandi_watch").select("id, holder_id, endpoint, p256dh, auth").eq("bracelet_id", h.bracelet_id),
+  ]);
+  if (!b || !watches?.length || !(await vapid())) return;
+  const { data: past } = await db.from("kandi_holders").select("id, stop_no, lat, lng").eq("bracelet_id", h.bracelet_id).lt("stop_no", h.stop_no);
+  const byId = new Map((past ?? []).map((x) => [x.id, x]));
+  for (const w of watches) {
+    const mine = byId.get(w.holder_id);
+    if (!mine) continue; // only people who held it before this stop
+    const m = miles(mine, h);
+    let body = `It's with stop #${h.stop_no}${h.city ? ` in ${h.city.split(",")[0]}` : ""} now`;
+    if (m != null && m >= 1) body += `, ${Math.round(m).toLocaleString("en-US")} ${Math.round(m) === 1 ? "mile" : "miles"} from where you met`;
+    body += ".";
+    try {
+      await webpush.sendNotification(
+        { endpoint: w.endpoint, keys: { p256dh: w.p256dh, auth: w.auth } },
+        JSON.stringify({ title: "Your bracelet found someone new", body, url: `${SITE}/k/#${b.tag_key}`, tag: `kandi-${b.code}` }),
+        { TTL: 24 * 3600, urgency: "normal" },
+      );
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await db.from("kandi_watch").delete().eq("id", w.id);
+    }
+  }
+}
+async function sweepPending() {
+  const old = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+  const { data } = await db.from("kandi_holders").select("id").is("alerted_at", null).lt("created_at", old).order("created_at").limit(5);
+  for (const r of data ?? []) await announceStop(r.id).catch(() => {});
+}
+
 // ---------- photos ----------
 async function savePhoto(braceletId: string, dataUrl: unknown): Promise<string | null> {
   const s = String(dataUrl ?? "");
   const m = s.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return null;
   const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-  if (bytes.length > 2 * 1024 * 1024) throw new HttpError(413, "That photo is too big.");
+  if (bytes.length > 1024 * 1024) throw new HttpError(413, "That photo is too big.");
   const ext = m[1] === "image/png" ? "png" : m[1] === "image/webp" ? "webp" : "jpg";
   const path = `${braceletId}/${crypto.randomUUID()}.${ext}`;
   const { error } = await db.storage.from("kandi").upload(path, bytes, { contentType: m[1], upsert: false });
@@ -131,6 +236,10 @@ async function signPaths(paths: (string | null | undefined)[]): Promise<Map<stri
   const { data } = await db.storage.from("kandi").createSignedUrls(list, 3600);
   for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
   return out;
+}
+
+async function dropPhoto(path: string | null | undefined) {
+  if (path) await db.storage.from("kandi").remove([path]).catch(() => {});
 }
 
 // ---------- reading a bracelet ----------
@@ -160,7 +269,7 @@ async function config() {
 
 async function journey(b: Bracelet, opts: { admin: boolean; myHolderId?: string | null }) {
   const [{ data: holders }, { data: posts }] = await Promise.all([
-    db.from("kandi_holders").select("id, stop_no, display_name, place, created_at, hidden, contact_private, last_seen_at").eq("bracelet_id", b.id).order("stop_no"),
+    db.from("kandi_holders").select("id, stop_no, display_name, place, city, lat, lng, created_at, hidden, contact_private, last_seen_at").eq("bracelet_id", b.id).order("stop_no"),
     db.from("kandi_posts").select("id, holder_id, author_name, body, song, photo_path, place, hidden, created_at, edited_at").eq("bracelet_id", b.id).order("created_at"),
   ]);
   const hs = (holders ?? []).filter((h) => opts.admin || !h.hidden);
@@ -183,8 +292,15 @@ async function journey(b: Bracelet, opts: { admin: boolean; myHolderId?: string 
       made_at: b.created_at,
       ...(opts.admin ? { id: b.id, tag_key: b.tag_key, url: `${SITE}/k/#${b.tag_key}`, tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, photo_path: b.photo_path, own_welcome: b.welcome, taps: tapCount, last_tap_at: lastTap } : {}),
     },
+    trip: (() => {
+      const located = hs.filter((h) => h.lat != null && h.lng != null);
+      let total = 0;
+      for (let i = 1; i < located.length; i++) total += miles(located[i - 1], located[i]) ?? 0;
+      return { miles: Math.round(total), located: located.length };
+    })(),
     stops: hs.map((h) => ({
       stop: h.stop_no, name: h.display_name, place: h.place, at: h.created_at,
+      city: h.city, lat: h.lat, lng: h.lng,
       ...(opts.admin ? { id: h.id, hidden: h.hidden, contact: h.contact_private, last_seen_at: h.last_seen_at, taps: tapsBy.get(h.id) ?? 0 } : {}),
     })),
     posts: ps.map((p) => ({
@@ -212,10 +328,17 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
   if (action === "open") {
     const me = await holderByPass(b.id, body.pass);
     if (me) await db.from("kandi_holders").update({ last_seen_at: new Date().toISOString() }).eq("id", me.id);
-    // A returning holder's tap is logged here; a new person's first tap is logged by join.
-    if (body.tap === true && (me || b.status !== "active")) await db.from("kandi_taps").insert({ bracelet_id: b.id, holder_id: me?.id ?? null });
+    // Every tap is logged here, holder or not; claiming a stop is a separate tap on the page.
+    if (body.tap === true) await db.from("kandi_taps").insert({ bracelet_id: b.id, holder_id: me?.id ?? null });
+    later(sweepPending().catch(() => {}));
+    // A resting (retired) bracelet shows its journey only to people who held it.
+    if (!me && b.status !== "active") {
+      return { bracelet: { code: b.code, name: b.name, colors: b.colors, status: b.status, made_at: b.created_at }, resting: true, trip: { miles: 0, located: 0 }, stops: [], posts: [], me: null, next_stop: null };
+    }
     const j = await journey(b, { admin: false, myHolderId: me?.id ?? null });
-    return { ...j, me: me ? { stop: me.stop_no, name: me.display_name, place: me.place, has_contact: Boolean(me.contact_private) } : null };
+    const { data: top } = await db.from("kandi_holders").select("stop_no").eq("bracelet_id", b.id).order("stop_no", { ascending: false }).limit(1).maybeSingle();
+    if (me) await vapid().catch(() => false);
+    return { ...j, next_stop: (top?.stop_no ?? 0) + 1, me: me ? { stop: me.stop_no, name: me.display_name, place: me.place, has_contact: Boolean(me.contact_private), city: me.city, loc: me.loc_state, push_key: vapidPublic || null } : null };
   }
   if (b.status !== "active" && action === "join") throw new HttpError(409, "This bracelet is resting for now.");
 
@@ -224,7 +347,13 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
     if (existing) return { pass: String(body.pass), stop: existing.stop_no };
     const { data: last } = await db.from("kandi_holders").select("stop_no, created_at").eq("bracelet_id", b.id).order("stop_no", { ascending: false }).limit(1).maybeSingle();
     if ((last?.stop_no ?? 0) >= 500) throw new HttpError(409, "This bracelet's journey is full.");
-    const pass = randomCode(28);
+    // A burst of new stops usually means the link is being passed around: pause joining for a while.
+    const burstSince = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { count: burst } = await db.from("kandi_holders").select("id", { count: "exact", head: true }).eq("bracelet_id", b.id).gte("created_at", burstSince);
+    if ((burst ?? 0) >= 8) throw new HttpError(429, "Lots of new people on this bracelet right now. Try again in a little while.");
+    // The phone makes its own pass before asking, so a retry after a dropped reply finds the same stop.
+    const given = String(body.pass ?? "").toUpperCase();
+    const pass = /^[0-9A-Z]{28}$/.test(given) ? given : randomCode(28);
     for (let attempt = 0; attempt < 3; attempt++) {
       const stop = (last?.stop_no ?? 0) + 1 + attempt;
       const { data, error } = await db.from("kandi_holders").insert({
@@ -232,13 +361,16 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
         display_name: clip(body.name, 40), place: clip(body.place, 60),
       }).select("id, stop_no").single();
       if (!error && data) {
-        await db.from("kandi_taps").insert({ bracelet_id: b.id, holder_id: data.id, new_stop: true });
+        // An older stop that never settled its location is covered by this newer one.
+        await db.from("kandi_holders").update({ alerted_at: new Date().toISOString() }).eq("bracelet_id", b.id).lt("stop_no", data.stop_no).is("alerted_at", null);
         pushJohn(`Kandi ${b.code} found stop #${data.stop_no}`, `${b.name || "A bracelet"} just reached a new person.`, `${SITE}/k/studio/#${b.code}`);
         // Unusual: several new people in a short time usually means the link is being passed around.
         const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
         const { count } = await db.from("kandi_holders").select("id", { count: "exact", head: true }).eq("bracelet_id", b.id).gte("created_at", since);
-        if ((count ?? 0) === 3 || ((count ?? 0) > 3 && (count ?? 0) % 5 === 0)) {
+        if ((count ?? 0) === 3) {
           pushJohn(`Unusual activity on kandi ${b.code}`, `${count} new people joined in the last 30 minutes. The link may be getting shared. You can hide stops in the studio.`, `${SITE}/k/studio/#${b.code}`, "kandi-alert");
+        } else if ((count ?? 0) === 8) {
+          pushJohn(`Kandi ${b.code} paused new stops`, `8 new people joined in 30 minutes, so joining is paused until that slows down. You can hide stops or retire it in the studio.`, `${SITE}/k/studio/#${b.code}`, "kandi-alert");
         }
         return { pass, stop: data.stop_no };
       }
@@ -255,10 +387,40 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
     if ("place" in body) patch.place = clip(body.place, 60);
     const newContact = "contact" in body ? clip(body.contact, 120) : null;
     if (newContact !== null) patch.contact_private = newContact;
+    let settled = false;
+    const lat = Number(body.lat), lng = Number(body.lng);
+    if ("lat" in body && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      patch.lat = round1(lat); patch.lng = round1(lng); patch.loc_state = "shared";
+      patch.city = await reverseCity(round1(lat), round1(lng));
+      settled = true;
+    } else if ("city_text" in body && clip(body.city_text, 80)) {
+      const hit = await findCity(clip(body.city_text, 80));
+      if (!hit) throw new HttpError(404, "Couldn't find that place. Try a nearby city.");
+      Object.assign(patch, { lat: hit.lat, lng: hit.lng, city: hit.city, loc_state: "shared" });
+      settled = true;
+    } else if (body.loc_skip === true) {
+      patch.loc_state = "skipped"; settled = true;
+    }
+    if (settled && !me.place && patch.city && !("place" in body)) patch.place = patch.city;
     await db.from("kandi_holders").update(patch).eq("id", me.id);
+    if (settled) later(announceStop(me.id).catch(() => {}));
     if (newContact && newContact !== me.contact_private) {
       pushJohn(`Kandi ${b.code}: stop #${me.stop_no} wants to keep in touch`, newContact, `${SITE}/k/studio/#${b.code}`);
     }
+    return { ok: true, ...(settled ? { city: patch.city ?? "" } : {}) };
+  }
+
+  if (action === "watch") {
+    const endpoint = httpsUrl(body.endpoint), p256dh = clip(body.p256dh, 200), auth = clip(body.auth, 100);
+    if (!endpoint || !p256dh || !auth) throw new HttpError(400, "That browser can't take alerts.");
+    await db.from("kandi_watch").upsert({ bracelet_id: b.id, holder_id: me.id, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+    const { data: mine } = await db.from("kandi_watch").select("id").eq("holder_id", me.id).order("created_at", { ascending: false });
+    const extra = (mine ?? []).slice(5).map((x) => x.id);
+    if (extra.length) await db.from("kandi_watch").delete().in("id", extra);
+    return { ok: true };
+  }
+  if (action === "unwatch") {
+    await db.from("kandi_watch").delete().eq("holder_id", me.id).eq("endpoint", String(body.endpoint ?? ""));
     return { ok: true };
   }
 
@@ -281,9 +443,9 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
 
   if (action === "edit" || action === "remove") {
     const id = String(body.id ?? "");
-    const { data: p } = await db.from("kandi_posts").select("id, holder_id").eq("id", id).eq("bracelet_id", b.id).maybeSingle();
+    const { data: p } = await db.from("kandi_posts").select("id, holder_id, photo_path").eq("id", id).eq("bracelet_id", b.id).maybeSingle();
     if (!p || p.holder_id !== me.id) throw new HttpError(403, "That memory isn't yours to change.");
-    if (action === "remove") { await db.from("kandi_posts").delete().eq("id", id); return { ok: true }; }
+    if (action === "remove") { await db.from("kandi_posts").delete().eq("id", id); await dropPhoto(p.photo_path); return { ok: true }; }
     const patch: Record<string, unknown> = { edited_at: new Date().toISOString() };
     if ("body" in body) patch.body = clip(body.body, 1000);
     if ("song" in body) patch.song = clip(body.song, 200);
@@ -376,6 +538,7 @@ async function handleAdmin(action: string, url: URL, body: Record<string, unknow
     if (body.photo) patch.photo_path = await savePhoto(b.id, body.photo);
     else if (body.photo_clear) patch.photo_path = null;
     await db.from("kandi_bracelets").update(patch).eq("id", b.id);
+    if ("photo_path" in patch && b.photo_path && patch.photo_path !== b.photo_path) await dropPhoto(b.photo_path);
     return journey(await braceletById(b.id), { admin: true });
   }
   if (action === "admin_tag") {
@@ -434,7 +597,7 @@ Deno.serve(async (req) => {
     if (action.startsWith("admin_")) {
       if (!(await isJohn(req))) throw new HttpError(401, "unauthorized");
       out = await handleAdmin(action, url, body);
-    } else if (req.method === "POST" && ["open", "join", "me", "post", "edit", "remove"].includes(action)) {
+    } else if (req.method === "POST" && ["open", "join", "me", "post", "edit", "remove", "watch", "unwatch"].includes(action)) {
       out = await handleHolder(action, body);
     } else throw new HttpError(400, "unknown action");
     return new Response(JSON.stringify(out), { headers });

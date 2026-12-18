@@ -205,32 +205,52 @@
     $('nfcState').innerHTML = (busy ? '<span class="pulse"></span>' : '') + html + (busy ? '<div class="row" style="justify-content:center"><button class="btn btn-ghost btn-small" type="button" id="nfcCancel">Cancel</button></div>' : '');
     const c = $('nfcCancel'); if (c) c.onclick = () => { if (nfcAbort) nfcAbort.abort(); nfcState(''); };
   }
+  // Waits for the tag to be tapped again and says whether it reads back the expected link.
+  function readBack(nd, url, signal) {
+    return new Promise((resolve, reject) => {
+      const scan = new AbortController();
+      signal.addEventListener('abort', () => { scan.abort(); reject(new DOMException('Stopped', 'AbortError')); }, { once: true });
+      nd.onreadingerror = () => {}; // keep waiting for a clean read
+      nd.onreading = (ev) => {
+        scan.abort();
+        const dec = new TextDecoder();
+        const urls = ev.message.records.filter((r) => r.recordType === 'url' || r.recordType === 'absolute-url').map((r) => dec.decode(r.data));
+        resolve(urls.includes(url));
+      };
+      nd.scan({ signal: scan.signal }).catch((e) => { if (e.name !== 'AbortError') reject(e); });
+    });
+  }
   $('writeBtn').onclick = async () => {
     if (!cur) return;
     if (!('NDEFReader' in window)) { $('noNfc').hidden = false; return; }
     const url = cur.bracelet.url;
     const lock = $('lockChk').checked;
-    if (lock && !confirm('Lock this tag for good after writing? It can never be changed again.')) return;
+    if (lock && !confirm('Lock this tag for good? I\'ll write it, check that it reads back right, and only then lock it. It can never be changed after.')) return;
     const nd = new NDEFReader();
     nfcAbort = new AbortController();
-    const timer = setTimeout(() => nfcAbort && nfcAbort.abort(), 60000);
+    const timer = setTimeout(() => nfcAbort && nfcAbort.abort(), 90000);
     try {
       nfcState('Hold the tag flat against the back of your phone, near the camera.', true);
       await nd.write({ records: [{ recordType: 'url', data: url }] }, { signal: nfcAbort.signal });
       try { navigator.vibrate && navigator.vibrate([40, 50, 40]); } catch (_) {}
+      await api('admin_tag', { id: cur.bracelet.id, locked: false });
       let locked = false;
       if (lock && 'makeReadOnly' in nd) {
-        nfcState('Written! Keep holding it there to lock it…', true);
+        nfcState('Written. Lift the tag away, then tap it again so I can check it before locking.', true);
+        const ok = await readBack(nd, url, nfcAbort.signal);
+        if (!ok) throw Object.assign(new Error('mismatch'), { name: 'Mismatch' });
+        nfcState('It reads back right. Keep holding it there to lock it…', true);
         await nd.makeReadOnly({ signal: nfcAbort.signal });
         locked = true;
         try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (_) {}
+        await api('admin_tag', { id: cur.bracelet.id, locked: true });
       }
-      await api('admin_tag', { id: cur.bracelet.id, locked });
-      nfcState(locked ? '<b class="ok">Written and locked.</b> Tap it with your phone to try it.' :
+      nfcState(locked ? '<b class="ok">Checked and locked.</b> Tap it with your phone to try it.' :
         (lock ? '<b class="ok">Written.</b> This phone can\'t lock tags, so it stays unlocked.' : '<b class="ok">Written.</b> Tap it with your phone to try it.'));
       renderOne(await api('admin_get', { id: cur.bracelet.id }));
     } catch (err) {
       if (err.name === 'AbortError') nfcState('Stopped. Tap Write tag to try again.');
+      else if (err.name === 'Mismatch') nfcState('<span class="err">That tag didn\'t read back this bracelet\'s link, so I didn\'t lock it. Tap Write tag to try again.</span>');
       else if (err.name === 'NotAllowedError') nfcState('<span class="err">Chrome needs permission to use NFC. Allow it and try again.</span>');
       else if (err.name === 'NotSupportedError') nfcState('<span class="err">NFC is off or this phone can\'t write tags. Turn NFC on in settings.</span>');
       else nfcState(`<span class="err">That didn't work (${K.esc(err.message || err.name)}). Hold the tag still and try again. Tags on metal often won't read.</span>`);

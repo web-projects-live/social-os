@@ -8,6 +8,11 @@
   const key = (rawKey || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
   const passKey = 'kandi_pass_' + key;
   const seenKey = 'kandi_seen_' + key;
+  const claimKey = 'kandi_claim_' + key; // the pass this phone made for a claim that hasn't come back yet
+  const draftKey = 'kandi_draft_' + key; // a memory being written, kept if the signal drops
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const newPass = () => Array.from(crypto.getRandomValues(new Uint8Array(28)), (x) => B32[x & 31]).join('');
+  let justClaimed = false;
   const owner = Boolean(K.store.get('ed_key'));
   let pass = null, data = null, editingId = null;
 
@@ -23,15 +28,48 @@
     try { data = await K.call('open', { key, pass, tap: !owner }); }
     catch (e) { if (e.status === 404) return bad(); $('loading').textContent = 'Couldn\'t reach the journey. Check your signal and refresh.'; return; }
     if (!data.me && pass) { K.store.del(passKey); pass = null; }
-    if (!data.me && !owner && data.bracelet.status === 'active') {
-      try {
-        const j = await K.call('join', { key });
-        pass = j.pass; K.store.set(passKey, pass);
-        data = await K.call('open', { key, pass });
-      } catch (_) { /* still show the journey */ }
-    }
+    // A claim that never heard back: try it again with the same pass, so it can't make a second stop.
+    if (!data.me && !owner && K.store.get(claimKey) && !data.resting) await claim(true).catch(() => {});
     return true;
   }
+
+  // ---------- claiming a stop (an explicit tap, so showing a friend never adds them) ----------
+  async function claim(quiet) {
+    const p = K.store.get(claimKey) || newPass();
+    K.store.set(claimKey, p);
+    const j = await K.call('join', { key, pass: p });
+    pass = j.pass; K.store.set(passKey, pass); K.store.del(claimKey);
+    data = await K.call('open', { key, pass });
+    justClaimed = !quiet;
+  }
+  $('claimBtn').onclick = async () => {
+    const btn = $('claimBtn'), msg = $('claimMsg');
+    btn.disabled = true; msg.hidden = true;
+    try {
+      await claim(false);
+      render();
+      try { navigator.vibrate && navigator.vibrate([35, 60, 35]); } catch (_) {}
+      K.toast(`You're stop #${data.me ? data.me.stop : ''}`);
+      $('save').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      msg.textContent = err.status ? err.message : 'No signal? Tap again. You won\'t be added twice.';
+      msg.className = 'small err'; msg.hidden = false;
+    }
+    btn.disabled = false;
+  };
+  $('haveLink').onclick = () => { $('linkForm').hidden = false; $('savedLink').focus(); };
+  $('linkForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const m = $('savedLink').value.trim().match(/#([0-9A-Za-z]+)\.([0-9A-Za-z]{16,40})/);
+    const msg = $('claimMsg');
+    if (!m || m[1].toUpperCase() !== key) { msg.textContent = 'That link is for a different bracelet, or it got cut off. Paste the whole link.'; msg.className = 'small err'; msg.hidden = false; return; }
+    pass = m[2].toUpperCase(); K.store.set(passKey, pass);
+    try {
+      data = await K.call('open', { key, pass });
+      if (!data.me) { K.store.del(passKey); pass = null; msg.textContent = 'That link didn\'t match a stop. Ask John and he can send you a new one.'; msg.className = 'small err'; msg.hidden = false; return; }
+      K.store.del(claimKey); $('linkForm').hidden = true; render(); K.toast('Welcome back');
+    } catch (err) { K.toast(err.message); }
+  };
 
   // ---------- reveal ----------
   function sparkles(colors) {
@@ -89,9 +127,10 @@
     $('bname').textContent = b.name || 'everydrop kandi';
     $('bcode').textContent = b.code;
     const stops = data.stops.length;
+    const resting = Boolean(data.resting);
     const days = Math.max(1, Math.round((Date.now() - new Date(b.made_at)) / 86400000));
     const places = new Set([...data.stops.map((s) => s.place), ...data.posts.map((p) => p.place)].filter(Boolean).map((x) => x.toLowerCase())).size;
-    $('chips').innerHTML = [
+    $('chips').innerHTML = resting ? '' : [
       `<span class="chip"><b>${stops}</b> ${stops === 1 ? 'stop' : 'stops'}</span>`,
       `<span class="chip"><b>${days}</b> ${days === 1 ? 'day' : 'days'} on the road</span>`,
       places ? `<span class="chip"><b>${places}</b> ${places === 1 ? 'place' : 'places'}</span>` : '',
@@ -100,7 +139,13 @@
     $('ownerBar').hidden = !owner;
     if (owner) $('studioLink').href = '/k/studio/#' + encodeURIComponent(b.code);
 
-    const first = owner || (me && me.stop === 1) || (!me && stops === 0);
+    const first = !resting && (owner || (me && me.stop === 1) || (!me && stops === 0));
+    const canClaim = !me && !owner && !resting && b.status === 'active';
+    $('claim').hidden = !(canClaim || resting);
+    $('claimBtn').hidden = !canClaim;
+    $('claimSub').textContent = canClaim ? `Add me as stop #${data.next_stop || stops + 1} on its journey.` :
+      'This bracelet is resting for now, so its journey is private. If you held it before, open your saved link.';
+    $('journeyCard').hidden = resting;
     $('letter').hidden = !first || !b.welcome;
     $('welcome').textContent = b.welcome;
     const sl = K.songLink(b.song_url || b.song_title);
@@ -117,6 +162,9 @@
     $('touchDone').hidden = !(me && me.has_contact);
     $('add').hidden = !me;
     $('save').hidden = !me;
+    $('save').classList.toggle('fresh', justClaimed);
+    if (justClaimed) { $('page').insertBefore($('save'), $('letter')); $('saveTitle').textContent = 'Save your link'; $('saveText').textContent = 'Text it to yourself or put it in your notes. It brings you back to your stop on any phone, even a new one. Keep it private.'; }
+    if (me && !editingId && !$('pBody').value && K.store.get(draftKey)) $('pBody').value = K.store.get(draftKey);
     if (me && !$('pName').value) $('pName').value = me.name || '';
     $('addTitle').textContent = data.posts.some((p) => p.mine) ? 'Add another memory' : 'Add your memory';
     renderTimeline(first);
@@ -150,6 +198,7 @@
         `<div class="meta">${K.when(s.at)}${s.place ? ' · ' + K.esc(s.place) : ''}</div>` +
         ((byStop.get(s.stop) || []).map(postHtml).join('') || (mine ? '<div class="meta">Your memory goes here.</div>' : '')) + '</div>';
     }
+    if (resting) { $('timeline').innerHTML = ''; return; }
     if (!data.stops.length) h += `<div class="stop"><div class="head">Stop #1</div><div class="meta">Waiting for the first friend.</div></div>`;
     $('timeline').innerHTML = h;
   }
@@ -176,6 +225,7 @@
     $('pPhoto').value = ''; $('pPhoto').hidden = false; $('pSend').textContent = 'Add to the journey'; $('pCancel').hidden = true;
   }
   $('pCancel').onclick = () => { resetForm(); render(); };
+  $('pBody').addEventListener('input', () => { if (!editingId) K.store.set(draftKey, $('pBody').value); });
 
   $('postForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -195,6 +245,7 @@
           if (Object.keys(patch).length) await K.call('me', { key, pass, ...patch }).catch(() => {});
         }
       }
+      if (!editingId) K.store.del(draftKey);
       K.toast(editingId ? 'Saved' : 'Added to the journey');
       resetForm(); await refresh();
     } catch (err) { msg.textContent = err.message; msg.className = 'small err'; msg.hidden = false; }
@@ -210,7 +261,7 @@
   $('saveBtn').onclick = async () => {
     const url = `${location.origin}/k/#${key}.${pass}`;
     try {
-      if (navigator.share) { await navigator.share({ title: 'My kandi journey', text: 'My stop on this kandi\'s journey', url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'My kandi journey', text: 'My stop on this kandi\'s journey', url }); $('save').classList.remove('fresh'); return; }
     } catch (_) { return; }
     try { await navigator.clipboard.writeText(url); K.toast('Link copied. Keep it somewhere safe.'); }
     catch (_) { prompt('Copy your link:', url); }
@@ -225,11 +276,11 @@
     if (!ok || !data) return;
     $('loading').hidden = true;
     render();
-    const n = data.me ? data.me.stop : data.stops.length + 1;
+    const n = data.me ? data.me.stop : (data.next_stop || data.stops.length + 1);
     const showPage = () => { $('page').hidden = false; };
     if (owner || !K.store.get(seenKey)) {
       K.store.set(seenKey, '1');
-      reveal(`This kandi is on a journey, and you're stop #${n}.`, showPage);
+      reveal(data.resting ? 'This kandi is resting for now.' : `This kandi is on a journey, and you're stop #${n}.`, showPage);
     } else showPage();
     if (location.search.includes('add')) $('add').scrollIntoView();
   })();
