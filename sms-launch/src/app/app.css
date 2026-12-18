@@ -114,3 +114,15 @@ textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--
 .lead-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .lead-st{display:flex;align-items:center;gap:8px;margin-top:12px}
 .lead-st select{width:auto;flex:none}
+/* Tasks tab */
+.tsk-new{display:flex;flex-direction:column;gap:8px;padding:14px}
+.tsk-new input,.tsk-add input{width:100%;padding:9px 12px;font-size:.9rem;border-radius:10px;border:1px solid var(--line);background:#0b0f30;color:var(--text);box-sizing:border-box}
+.tsk{padding:14px;margin-bottom:12px}
+.tsk-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.tsk-body{min-width:0;flex:1}
+.tsk-title{margin:4px 0 6px;font-size:1.05rem;color:var(--text);overflow-wrap:anywhere}
+.tsk.done .tsk-title{color:var(--muted);text-decoration:line-through}
+.tsk-desc{margin:0 0 8px;overflow-wrap:anywhere}
+.tsk-cm{font-size:.8rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.tsk-add{margin-top:10px;display:flex;gap:6px}
+.tsk-add input{flex:1}

@@ -741,6 +741,7 @@
     if ($('view-comments').hidden) loadComments(); // fills the tab's count
     if ($('view-texts').hidden) loadTexts();
     if ($('view-leads').hidden) loadLeads(); // fills the tab's count
+    if ($('view-tasks').hidden) loadTasks(); // fills the tab's count
   }
   // ---------- leads (Groove Cruise early-access cabin requests) ----------
   const LEADS = 'https://zskqjwwcyczezouglzmi.supabase.co/functions/v1/leads';
@@ -803,6 +804,96 @@
   $('menu').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) $('settings').scrollIntoView({ behavior: 'smooth' }); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && key) { load(); if (!$('view-tasks').hidden) loadTasks(); if (!$('view-dms').hidden) loadDms(); if (!$('view-texts').hidden) loadTexts(); if (!$('view-comments').hidden) loadComments(); if (!$('view-radiate').hidden) loadRadiate(); } });
 
+  // ---------- tasks tab (public.user_tasks via everydrop-app) ----------
+  let tasks = [];
+  function renderTasks() {
+    const pending = tasks.filter((t) => t.status === 'pending').length;
+    $('tskcount').textContent = pending || '';
+    $('tskcount').hidden = !pending;
+    if (!tasks.length) { $('tasklist').innerHTML = '<p class="muted center">No tasks right now. Add one above.</p>'; return; }
+    const order = (t) => (t.status === 'pending' ? 0 : 1);
+    $('tasklist').innerHTML = [...tasks].sort((a, b) => order(a) - order(b)).map((t) => {
+      const done = t.status !== 'pending';
+      const comments = (t.metadata?.comments || []).map((c) => `<div class="tsk-cm">&bull; ${linkify(c.text)}</div>`).join('');
+      const due = t.due_at ? `<span class="muted small"> · due ${esc(new Date(t.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span>` : '';
+      return `<div class="card tsk${done ? ' done' : ''}">
+        <div class="tsk-row">
+          <div class="tsk-body">
+            ${t.category ? `<span class="tag">${esc(t.category)}</span>` : ''}${due}
+            <h3 class="tsk-title">${esc(t.title)}</h3>
+            ${t.description ? `<p class="muted small tsk-desc">${linkify(t.description)}</p>` : ''}
+            ${comments}
+          </div>
+          <button class="btn btn-ghost btn-sm" data-tsk="${t.id}" data-st="${done ? 'pending' : 'done'}">${done ? 'Reopen' : 'Done'}</button>
+        </div>
+        <div class="tsk-add">
+          <input type="text" placeholder="Add a comment or update" id="tcm-${t.id}" maxlength="1000">
+          <button class="btn btn-sm" data-tcm="${t.id}">Comment</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  async function loadTasks() {
+    $('tskstatus').textContent = tasks.length ? '' : 'Loading tasks…';
+    try {
+      const j = await api('tasks');
+      tasks = j.tasks || [];
+      $('tskstatus').textContent = '';
+      renderTasks();
+    } catch (e) {
+      if (e.auth) return lock('That key didn\'t work. Paste it again.');
+      $('tskstatus').textContent = 'Couldn\'t load tasks: ' + e.message;
+    }
+  }
+  $('tasklist').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-tsk]');
+    const cbtn = e.target.closest('button[data-tcm]');
+    if (!btn && !cbtn) return;
+    const b = btn || cbtn;
+    const id = btn ? btn.dataset.tsk : cbtn.dataset.tcm;
+    const body = { id };
+    if (btn) body.status = btn.dataset.st;
+    else {
+      const input = $('tcm-' + id);
+      body.comment = input ? input.value.trim() : '';
+      if (!body.comment) return;
+    }
+    b.disabled = true;
+    try {
+      const j = await api('task_update', 'POST', body);
+      tasks = j.tasks || tasks;
+      $('tskstatus').textContent = '';
+      renderTasks();
+    } catch (err) {
+      b.disabled = false;
+      if (err.auth) return lock('That key didn\'t work. Paste it again.');
+      $('tskstatus').textContent = 'Couldn\'t save: ' + err.message;
+    }
+  });
+  $('tasklist').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.id || !e.target.id.startsWith('tcm-')) return;
+    e.preventDefault();
+    const b = document.querySelector(`button[data-tcm="${e.target.id.slice(4)}"]`);
+    if (b) b.click();
+  });
+  $('tskform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = $('tsktitle').value.trim();
+    if (!title) return;
+    const sub = $('tskform').querySelector('button');
+    sub.disabled = true;
+    try {
+      const j = await api('task_create', 'POST', { title, description: $('tskdesc').value.trim() || undefined });
+      tasks = j.tasks || tasks;
+      $('tsktitle').value = ''; $('tskdesc').value = '';
+      $('tskstatus').textContent = '';
+      renderTasks();
+    } catch (err) {
+      if (err.auth) return lock('That key didn\'t work. Paste it again.');
+      $('tskstatus').textContent = 'Couldn\'t add the task: ' + err.message;
+    } finally { sub.disabled = false; }
+  });
+
   (async () => {
     if ('serviceWorker' in navigator) {
       try { swReg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready; } catch (_) {}
@@ -820,62 +911,3 @@
     if (key) unlocked(); else lock();
   })();
 })();
-
-  // ---------- tasks tab ----------
-  async function loadTasks() {
-    try {
-      const j = await api('tasks');
-      const tasks = j.tasks || [];
-      $('tskcount').textContent = tasks.filter(t => t.status === 'pending').length || '';
-      $('tskcount').hidden = !tasks.filter(t => t.status === 'pending').length;
-      if (tasks.length) {
-        $('tasklist').innerHTML = tasks.map(t => {
-          const comments = (t.metadata?.comments || []).map(c => `<div style="font-size:0.8rem;color:var(--muted);margin-top:4px">&bull; ${esc(c.text)}</div>`).join('');
-          return `<div class="card" style="margin-bottom:12px;padding:14px">
-            <div style="display:flex;align-items:flex-start;justify-content:between;gap:10px">
-              <div>
-                <span class="tag" style="text-transform:uppercase;font-size:0.7rem">${esc(t.category)}</span>
-                <h3 style="margin:4px 0 6px;font-size:1.05rem;color:${t.status==='done'?'var(--muted)':'var(--text)'};text-decoration:${t.status==='done'?'line-through':'none'}">${esc(t.title)}</h3>
-                ${t.description ? `<p class="muted small" style="margin:0 0 8px">${esc(t.description)}</p>` : ''}
-                ${comments}
-              </div>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-ghost btn-sm" data-tsk="${t.id}" data-st="${t.status==='done'?'pending':'done'}">${t.status==='done'?'Reopen':'Done'}</button>
-              </div>
-            </div>
-            <div style="margin-top:10px;display:flex;gap:6px">
-              <input type="text" placeholder="Add a comment / update..." id="tcm-${t.id}" style="flex:1;padding:6px 10px;font-size:0.85rem;border-radius:8px;border:1px solid var(--line);background:#0b0f30;color:var(--text)">
-              <button class="btn btn-sm" data-tcm="${t.id}">Comment</button>
-            </div>
-          </div>`;
-        }).join('');
-      } else {
-        $('tasklist').innerHTML = '<p class="muted center">No active tasks right now.</p>';
-      }
-    } catch (_) {
-      $('tasklist').innerHTML = '<p class="err center">Could not load tasks.</p>';
-    }
-  }
-
-  document.addEventListener('click', async e => {
-    const btn = e.target.closest('button[data-tsk]');
-    if (btn) {
-      const id = btn.dataset.tsk, status = btn.dataset.st;
-      try {
-        await api('task_update', 'POST', { id, status });
-        loadTasks();
-      } catch (err) { alert('Failed: ' + err.message); }
-    }
-    const cbtn = e.target.closest('button[data-tcm]');
-    if (cbtn) {
-      const id = cbtn.dataset.tcm;
-      const input = document.getElementById('tcm-' + id);
-      const comment = input ? input.value.trim() : '';
-      if (!comment) return;
-      try {
-        await api('task_update', 'POST', { id, comment });
-        input.value = '';
-        loadTasks();
-      } catch (err) { alert('Failed: ' + err.message); }
-    }
-  });
