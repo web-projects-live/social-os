@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#05071C">
 <title>Kandi studio · everydrop</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/k/k.css?v=8">
+<link rel="stylesheet" href="/k/k.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -82,8 +82,19 @@
       <h2>Details</h2>
       <label for="fName">Name</label>
       <input id="fName" maxlength="60" placeholder="Naughty List">
+      <label>Photo of the bracelet</label>
+      <p class="muted small" style="margin-top:0">Everyone who opens it sees this at the top. I'll pick the bead colors from it too.</p>
+      <div class="row photobtns">
+        <label class="btn btn-small" for="fCam">Take photo</label>
+        <label class="btn btn-ghost btn-small" for="fPhoto">Choose from gallery</label>
+      </div>
+      <input id="fCam" class="vh" type="file" accept="image/*" capture="environment">
+      <input id="fPhoto" class="vh" type="file" accept="image/*">
+      <img id="fPhotoPrev" class="photoprev" alt="" hidden>
+      <div id="fPhotoNow" class="small muted"></div>
       <label>Bead colors (tap in order)</label>
       <div class="swatches" id="swatches"></div>
+      <p class="small muted" id="colorNote" hidden></p>
       <label for="fWelcome">Your note to the first person</label>
       <textarea id="fWelcome" maxlength="1000"></textarea>
       <p class="muted small" style="margin-top:4px">Leave blank to use your default note.</p>
@@ -91,9 +102,6 @@
       <input id="fSongTitle" maxlength="200" placeholder="Artist – Track">
       <label for="fSongUrl">Song link (optional)</label>
       <input id="fSongUrl" maxlength="500" placeholder="https://open.spotify.com/track/…" inputmode="url">
-      <label for="fPhoto">Photo</label>
-      <input id="fPhoto" type="file" accept="image/*">
-      <div id="fPhotoNow" class="small muted"></div>
       <label for="fStatus">Status</label>
       <select id="fStatus"><option value="active">On its journey</option><option value="retired">Resting (no new stops)</option></select>
       <div class="row"><button class="btn" id="saveBtn" type="submit">Save</button></div>
@@ -122,6 +130,6 @@
 <div id="printSheet" aria-hidden="true"></div>
 <script src="/k/kcommon.js?v=7"></script>
 <script src="/k/vendor/qrcode.js?v=8"></script>
-<script src="/k/studio/studio.js?v=8"></script>
+<script src="/k/studio/studio.js?v=9"></script>
 </body>
 </html>

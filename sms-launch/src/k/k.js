@@ -124,6 +124,10 @@
     const colors = K.colorsOf(b);
     document.title = (b.name || 'everydrop kandi') + ' · everydrop';
     $('heroRing').innerHTML = K.ringSvg(colors);
+    // The bracelet's own photo leads the page when John added one; the color ring stands in otherwise.
+    const ph = $('bphoto');
+    if (b.photo) { if (ph.getAttribute('src') !== b.photo) ph.src = b.photo; ph.hidden = false; $('heroRing').hidden = true; ph.onerror = () => { ph.hidden = true; $('heroRing').hidden = false; }; }
+    else { ph.hidden = true; $('heroRing').hidden = false; }
     $('bname').textContent = b.name || 'everydrop kandi';
     $('bcode').textContent = b.code;
     const stops = data.stops.length;
@@ -150,7 +154,6 @@
     $('welcome').textContent = b.welcome;
     const sl = K.songLink(b.song_url || b.song_title);
     $('johnSong').innerHTML = sl ? songHtml(b.song_title || sl.label, sl.href) : '';
-    if (b.photo) { $('johnPhoto').src = b.photo; $('johnPhoto').hidden = false; } else $('johnPhoto').hidden = true;
 
     if (!first && me && b.later_line) {
       const n = me.stop - 1;

@@ -4,7 +4,7 @@
   const K = window.KANDI;
   const $ = (id) => document.getElementById(id);
   let key = K.store.get('ed_key');
-  let list = [], cur = null, picked = [], editingMem = null;
+  let list = [], cur = null, picked = [], editingMem = null, photoFile = null, photoUrl = null;
   // "5 min ago", "3 hr ago", then a date.
   function ago(iso) {
     const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -84,7 +84,9 @@
     $('fSongTitle').value = b ? b.song_title : '';
     $('fSongUrl').value = b ? b.song_url : '';
     $('fStatus').value = b ? b.status : 'active';
-    $('fPhoto').value = '';
+    $('fPhoto').value = ''; $('fCam').value = '';
+    setPhoto(null);
+    $('colorNote').hidden = true;
     $('fPhotoNow').innerHTML = b && b.photo ? `Current photo: <a href="${K.esc(b.photo)}" target="_blank" rel="noopener">view</a> · <button type="button" class="linkbtn" id="photoClear">remove</button>` : '';
     picked = b ? [...b.colors] : [];
     swatches();
@@ -157,6 +159,63 @@
     try { await navigator.clipboard.writeText(url); K.toast(copied); } catch (_) { prompt('Copy this link:', url); }
   }
 
+  // ---------- bracelet photo + bead colors ----------
+  function setPhoto(f) {
+    photoFile = f;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = f ? URL.createObjectURL(f) : null;
+    $('fPhotoPrev').hidden = !f;
+    if (f) $('fPhotoPrev').src = photoUrl; else $('fPhotoPrev').removeAttribute('src');
+  }
+  // Each palette color's hue (white has none, so the photo never picks it).
+  const HUES = K.PALETTE.map((hex) => {
+    const [h, s] = hsv(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
+    return s < 0.2 ? null : h;
+  });
+  function hsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+  }
+  // Pony beads are bright and saturated; skin, tables and shadows mostly aren't. So keep only vivid
+  // pixels, give each one to the nearest palette hue, and keep the colors that cover a real share.
+  async function beadColors(f) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = photoUrl; });
+    const sc = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+    const px = cx.getImageData(0, 0, w, h).data;
+    const counts = new Array(K.PALETTE.length).fill(0);
+    let kept = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const [hu, sa, va] = hsv(px[i], px[i + 1], px[i + 2]);
+      if (sa < 0.5 || va < 0.4) continue;
+      let best = -1, bd = 999;
+      HUES.forEach((ph, j) => { if (ph === null) return; const d = Math.min(Math.abs(hu - ph), 360 - Math.abs(hu - ph)); if (d < bd) { bd = d; best = j; } });
+      if (best >= 0 && bd <= 30) { counts[best]++; kept++; }
+    }
+    if (kept < (w * h) * 0.005) return [];
+    return counts.map((n, j) => [n, K.PALETTE[j]]).filter(([n]) => n / kept >= 0.05).sort((a, b) => b[0] - a[0]).slice(0, 8).map(([, c]) => c);
+  }
+  async function onPhoto(input) {
+    const f = input.files[0]; if (!f) return;
+    setPhoto(f);
+    const note = $('colorNote');
+    try {
+      const found = await beadColors(f);
+      if (found.length) {
+        picked = found; swatches();
+        note.textContent = `I picked ${found.length} ${found.length === 1 ? 'color' : 'colors'} from your photo. Tap a swatch to add or remove one. White beads you add by hand.`;
+      } else note.textContent = "I couldn't spot the bead colors in that photo, so tap them in yourself.";
+    } catch (err) { note.textContent = "I couldn't read that photo's colors, so tap them in yourself."; }
+    note.hidden = false;
+  }
+  $('fCam').onchange = () => onPhoto($('fCam'));
+  $('fPhoto').onchange = () => onPhoto($('fPhoto'));
+
   $('fPhotoNow').onclick = async (e) => {
     if (e.target.id !== 'photoClear' || !cur) return;
     try { renderOne(await api('admin_update', { id: cur.bracelet.id, photo_clear: true })); K.toast('Photo removed'); } catch (err) { K.toast(err.message); }
@@ -166,7 +225,7 @@
     e.preventDefault();
     const btn = $('saveBtn'); btn.disabled = true; $('saveMsg').hidden = true;
     try {
-      const f = $('fPhoto').files[0];
+      const f = photoFile;
       const body = {
         name: $('fName').value, colors: picked, welcome: $('fWelcome').value,
         song_title: $('fSongTitle').value, song_url: $('fSongUrl').value, status: $('fStatus').value,
