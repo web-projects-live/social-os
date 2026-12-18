@@ -22,6 +22,7 @@
     $('oneView').hidden = view !== 'one';
     $('newBtn').hidden = view !== 'list';
     $('backBtn').hidden = view !== 'one';
+    $('appLink').hidden = view === 'one';
     window.scrollTo(0, 0);
   }
 
@@ -49,6 +50,8 @@
         `<span class="small muted">${bits.join(' · ')}</span><br>${tag}${rest}</span></button>`;
     }).join('');
     $('empty').hidden = list.length > 0;
+    $('qrSheetCard').hidden = !list.length;
+    $('qrPick').innerHTML = list.map((b) => `<label><input type="checkbox" value="${K.esc(b.code)}"${b.status === 'active' ? ' checked' : ''}> ${K.esc(b.name || 'Untitled')} <span class="muted small">${K.esc(b.code)}</span></label>`).join('');
   }
   $('blist').onclick = (e) => { const b = e.target.closest('[data-code]'); if (b) location.hash = b.dataset.code; };
   $('cfgSave').onclick = async () => {
@@ -97,6 +100,7 @@
       (contacts ? `<span class="chip"><b>${contacts}</b> left you their @</span>` : '');
     $('tagCard').hidden = false; $('memCard').hidden = false;
     $('oUrl').textContent = b.url;
+    $('oQr').innerHTML = qrSvg(b.tag_key);
     $('previewBtn').href = '/k/#' + b.tag_key;
     $('tagStatus').innerHTML = b.tag_locked ? '<span class="tag good">written and locked</span>' :
       b.tag_written_at ? `<span class="tag good">written ${K.when(b.tag_written_at)}</span>` : '<span class="tag warn">not written yet</span>';
@@ -194,8 +198,73 @@
 
   $('copyBtn').onclick = () => cur && shareOrCopy(cur.bracelet.url, 'Link copied');
   $('rekeyBtn').onclick = async () => {
-    if (!cur || !confirm('Give this bracelet a new link? The old tag link stops working until you write the tag again.')) return;
+    if (!cur || !confirm('Give this bracelet a new link? The old tag link and any printed QR code stop working until you write the tag or print the QR again.')) return;
     try { renderOne(await api('admin_rekey', { id: cur.bracelet.id })); K.toast('New link ready. Write the tag again.'); } catch (err) { K.toast(err.message); }
+  };
+
+  // ---------- QR codes ----------
+  // A short all-caps link (everydroplive.com/K/<key>, sent on to /k/#<key> by the 404 page) fits the
+  // compact alphanumeric QR mode. Tiny prints use the 25x25 code so each square is as big as possible;
+  // bigger prints use the sturdier 29x29 code that still reads when the sticker gets scuffed.
+  const QR_SIZES = [8, 10, 12, 15, 20, 25, 30];
+  const qrText = (tagKey) => 'HTTPS://EVERYDROPLIVE.COM/K/' + tagKey;
+  function qrMatrix(tagKey, mm) {
+    const q = window.qrcode(0, mm && mm <= 12 ? 'L' : 'Q');
+    q.addData(qrText(tagKey), 'Alphanumeric'); q.make();
+    return q;
+  }
+  function qrSvg(tagKey, mm) {
+    const q = qrMatrix(tagKey, mm), n = q.getModuleCount(), m = 2, t = n + 2 * m;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    const size = mm ? ` width="${mm}mm" height="${mm}mm"` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}"${size} shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  const qrMm = () => Number(K.store.get('kandi_qr_mm')) || 12;
+  function syncSize(v) { K.store.set('kandi_qr_mm', String(v)); document.querySelectorAll('.qrsize').forEach((s) => { s.value = String(v); }); }
+  document.querySelectorAll('.qrsize').forEach((s) => { s.onchange = () => syncSize(s.value); });
+  syncSize(qrMm());
+  const withLabel = (box) => Boolean($(box).querySelector('.qrLabel').checked);
+  function printQr(cells) {
+    $('printSheet').innerHTML = cells.map((c) =>
+      `<div class="qrcell">${qrSvg(c.key, c.mm)}${c.label ? `<div>${K.esc(c.label)}</div>` : ''}</div>`).join('');
+    setTimeout(() => window.print(), 60);
+  }
+  $('qrPrint').onclick = () => {
+    if (!cur) return;
+    const b = cur.bracelet;
+    printQr([{ key: b.tag_key, mm: qrMm(), label: withLabel('tagCard') ? b.code : '' }]);
+  };
+  $('qrTest').onclick = () => {
+    if (!cur) return;
+    const b = cur.bracelet;
+    printQr(QR_SIZES.map((mm) => ({ key: b.tag_key, mm, label: `${(mm / 10).toFixed(1)} cm` })));
+  };
+  $('qrSheetBtn').onclick = async () => {
+    const codes = [...$('qrPick').querySelectorAll('input:checked')].map((i) => i.value);
+    const pick = list.filter((b) => codes.includes(b.code));
+    if (!pick.length) { K.toast('Tick at least one bracelet'); return; }
+    const lab = withLabel('qrSheetCard'), btn = $('qrSheetBtn');
+    btn.disabled = true;
+    try {
+      // The list doesn't carry each bracelet's link, so read each ticked one first.
+      for (const b of pick) if (!b.tag_key) b.tag_key = (await api('admin_get', { id: b.id })).bracelet.tag_key;
+      printQr(pick.map((b) => ({ key: b.tag_key, mm: qrMm(), label: lab ? b.code : '' })));
+    } catch (err) { K.toast(err.message || 'Couldn\'t load the codes. Try again.'); }
+    btn.disabled = false;
+  };
+  $('qrSave').onclick = () => {
+    if (!cur) return;
+    const b = cur.bracelet, q = qrMatrix(b.tag_key), n = q.getModuleCount(), m = 2, px = 24;
+    const cv = document.createElement('canvas'); cv.width = cv.height = (n + 2 * m) * px;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + m) * px, (r + m) * px, px, px);
+    cv.toBlob(async (blob) => {
+      const file = new File([blob], `${b.code}-qr.png`, { type: 'image/png' });
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: b.code + ' QR' }); return; } } catch (_) { return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
   };
 
   // ---------- NFC ----------

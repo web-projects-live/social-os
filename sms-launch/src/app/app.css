@@ -41,6 +41,7 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--lin
 details.sec>summary{cursor:pointer;list-style:none}
 .tabs{position:sticky;top:61px;z-index:4;display:flex;gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;background:rgba(5,7,28,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .tabs button{flex:1 0 auto;padding:8px 10px;white-space:nowrap;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:.85rem;cursor:pointer}
+.tabs a.tablink{flex:1 0 auto;padding:8px 10px;white-space:nowrap;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:.85rem;text-decoration:none;text-align:center}
 .tabs button.on{background:var(--grad);color:#06071A;border-color:transparent}
 .count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--pink);color:#fff;font-size:.75rem;line-height:20px}
 .tabs button.on .count{background:#06071A;color:var(--text)}

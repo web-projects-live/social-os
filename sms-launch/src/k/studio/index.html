@@ -9,12 +9,13 @@
 <meta name="theme-color" content="#05071C">
 <title>Kandi studio · everydrop</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/k/k.css?v=7">
+<link rel="stylesheet" href="/k/k.css?v=8">
 </head>
 <body>
 <header class="top">
   <div class="brand">kandi studio</div>
   <button class="btn btn-ghost btn-small" id="backBtn" type="button" hidden>&larr; All</button>
+  <a class="btn btn-ghost btn-small" id="appLink" href="/app/">App</a>
   <button class="btn btn-small" id="newBtn" type="button" hidden>+ New</button>
 </header>
 <main>
@@ -29,6 +30,15 @@
   <section id="listView" hidden>
     <div class="blist" id="blist"></div>
     <p id="empty" class="muted center" hidden>No bracelets yet. Tap + New to make the first one.</p>
+    <details class="card" id="qrSheetCard" style="margin-top:18px"><summary>Print QR codes</summary>
+      <p class="muted small">No tags? Print these and stick one on each charm. Scanning one opens the same page as its tag.</p>
+      <div id="qrPick" class="qrpick"></div>
+      <label for="qrSize">Size</label>
+      <select id="qrSize" class="qrsize"><option value="8">0.8 cm (tiny, test first)</option><option value="10">1 cm</option><option value="12">1.2 cm</option><option value="15">1.5 cm</option><option value="20">2 cm</option><option value="25">2.5 cm</option><option value="30">3 cm</option></select>
+      <label class="check"><input type="checkbox" class="qrLabel" checked> <span>Print the bracelet code under each one</span></label>
+      <div class="row"><button class="btn btn-small" id="qrSheetBtn" type="button">Print the ones ticked</button></div>
+      <p class="muted small">Print at 100% scale (turn off "fit to page"), and cut outside the white border. The smallest sizes use a simpler code so the squares stay as big as possible.</p>
+    </details>
     <details class="card" style="margin-top:18px"><summary>Default wording</summary>
       <label for="cfgWelcome">Your note when a bracelet has no note of its own</label>
       <textarea id="cfgWelcome" maxlength="1000"></textarea>
@@ -50,6 +60,17 @@
         <button class="btn" id="writeBtn" type="button">Write tag</button>
         <a class="btn btn-ghost btn-small" id="previewBtn" target="_blank" rel="noopener">Preview</a>
         <button class="btn btn-ghost btn-small" id="copyBtn" type="button">Copy link</button>
+      </div>
+      <div class="qrbox">
+        <div id="oQr" class="qrimg"></div>
+        <div>
+          <p class="muted small" style="margin-top:0">No tag? Print this QR and stick it on the charm. It opens the same page. If you give the bracelet a new link, print it again.</p>
+          <label for="qrSize1">Size</label>
+          <select id="qrSize1" class="qrsize"><option value="8">0.8 cm (tiny, test first)</option><option value="10">1 cm</option><option value="12">1.2 cm</option><option value="15">1.5 cm</option><option value="20">2 cm</option><option value="25">2.5 cm</option><option value="30">3 cm</option></select>
+          <label class="check"><input type="checkbox" class="qrLabel" checked> <span>Print the code under it</span></label>
+          <div class="row"><button class="btn btn-small" id="qrPrint" type="button">Print QR</button><button class="btn btn-ghost btn-small" id="qrTest" type="button">Print size test</button><button class="btn btn-ghost btn-small" id="qrSave" type="button">Save image</button></div>
+          <p class="muted small">Size test prints this one at every size, so you can scan them and pick the smallest that works. Print at 100% scale.</p>
+        </div>
       </div>
       <label class="check"><input type="checkbox" id="lockChk"> <span>Lock the tag after writing so nobody can overwrite it. I check that it reads back right first. Locking is permanent, and the link can never change after.</span></label>
       <div class="nfcstate" id="nfcState" hidden></div>
@@ -98,7 +119,9 @@
     </div>
   </section>
 </main>
+<div id="printSheet" aria-hidden="true"></div>
 <script src="/k/kcommon.js?v=7"></script>
-<script src="/k/studio/studio.js?v=7"></script>
+<script src="/k/vendor/qrcode.js?v=8"></script>
+<script src="/k/studio/studio.js?v=8"></script>
 </body>
 </html>

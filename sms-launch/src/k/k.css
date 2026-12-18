@@ -112,3 +112,21 @@ textarea{min-height:96px;resize:vertical}
 #save.fresh{border-color:var(--pink);box-shadow:0 0 24px rgba(240,66,214,.35)}
 @keyframes claimGlow{50%{box-shadow:0 0 40px rgba(59,232,255,.55)}}
 @media (prefers-reduced-motion:reduce){#claim .btn{animation:none}}
+
+/* QR codes (studio) */
+.qrbox{display:flex;gap:14px;align-items:flex-start;margin-top:14px;flex-wrap:wrap}
+.qrimg{background:#fff;border-radius:10px;padding:6px;width:132px;height:132px;flex:0 0 auto}
+.qrimg svg{width:100%;height:100%;display:block}
+.qrbox>div:last-child{flex:1 1 180px}
+.qrpick{display:grid;gap:6px;margin:8px 0}
+.qrpick label{display:flex;gap:8px;align-items:center;margin:0;font-weight:500}
+#printSheet{display:none}
+@media print{
+  html,body{background:#fff!important;color:#000!important}
+  body::before,body::after{display:none!important}
+  body>*:not(#printSheet){display:none!important}
+  #printSheet{display:flex!important;flex-wrap:wrap;gap:3mm;align-content:flex-start}
+  .qrcell{border:.2mm dashed #aaa;padding:1.2mm;text-align:center;break-inside:avoid;page-break-inside:avoid;color:#000;font:6pt/1.15 Arial,sans-serif;letter-spacing:.04em}
+  .qrcell svg{display:block;margin:0 auto}
+  @page{margin:10mm}
+}
