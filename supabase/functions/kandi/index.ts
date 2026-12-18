@@ -80,8 +80,13 @@ async function isJohn(req: Request): Promise<boolean> {
   return Boolean(data?.token) && sameString(got, data!.token);
 }
 
+// Pushes run after the response goes out; waitUntil keeps the worker alive until they finish.
+function pushJohn(title: string, body: string, url: string, tag = "kandi") {
+  const p = sendPush(title, body, url, tag);
+  try { (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); } catch (_) { /* best-effort */ }
+}
 let vapidReady = false;
-async function pushJohn(title: string, body: string, url: string) {
+async function sendPush(title: string, body: string, url: string, tag: string) {
   try {
     if (!vapidReady) {
       const { data } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).single();
@@ -94,7 +99,7 @@ async function pushJohn(title: string, body: string, url: string) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title, body, url, tag: "kandi" }),
+          JSON.stringify({ title, body, url, tag }),
           { TTL: 6 * 3600, urgency: "normal" },
         );
       } catch (e) {
@@ -219,6 +224,12 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
       }).select("stop_no").single();
       if (!error && data) {
         pushJohn(`Kandi ${b.code} found stop #${data.stop_no}`, `${b.name || "A bracelet"} just reached a new person.`, `${SITE}/k/studio/#${b.code}`);
+        // Unusual: several new people in a short time usually means the link is being passed around.
+        const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+        const { count } = await db.from("kandi_holders").select("id", { count: "exact", head: true }).eq("bracelet_id", b.id).gte("created_at", since);
+        if ((count ?? 0) === 3 || ((count ?? 0) > 3 && (count ?? 0) % 5 === 0)) {
+          pushJohn(`Unusual activity on kandi ${b.code}`, `${count} new people joined in the last 30 minutes. The link may be getting shared. You can hide stops in the studio.`, `${SITE}/k/studio/#${b.code}`, "kandi-alert");
+        }
         return { pass, stop: data.stop_no };
       }
     }
@@ -244,7 +255,10 @@ async function handleHolder(action: string, body: Record<string, unknown>) {
   if (action === "post") {
     const text = clip(body.body, 1000);
     if (!text && !body.photo) throw new HttpError(400, "Write a few words first.");
-    if (await recentPosts(me.id) >= 5) throw new HttpError(429, "That's a lot of memories at once. Try again in a few minutes.");
+    if (await recentPosts(me.id) >= 5) {
+      pushJohn(`Unusual activity on kandi ${b.code}`, `Stop #${me.stop_no} hit the memory limit (5 in 10 minutes). Check the journey in the studio.`, `${SITE}/k/studio/#${b.code}`, "kandi-alert");
+      throw new HttpError(429, "That's a lot of memories at once. Try again in a few minutes.");
+    }
     const photo = body.photo ? await savePhoto(b.id, body.photo) : null;
     const { data, error } = await db.from("kandi_posts").insert({
       bracelet_id: b.id, holder_id: me.id, author_name: clip(body.name, 40), body: text,
