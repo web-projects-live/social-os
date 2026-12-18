@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#020312">
+<title>You found something special · everydrop</title>
+<meta name="description" content="A hand-made kandi bracelet on a journey.">
+<link rel="icon" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/k/k.css">
+</head>
+<body>
+<div id="reveal" hidden>
+  <button class="skip" id="skip" type="button">Skip</button>
+  <div id="revealRing"></div>
+  <div class="line1" id="line1">You found something special.</div>
+  <div class="line2" id="line2"></div>
+  <div class="cta" id="cta"><button class="btn" id="openBtn" type="button">See its journey</button></div>
+</div>
+
+<main id="app">
+  <div id="loading" class="center muted" style="padding:60px 0">Opening…</div>
+
+  <div id="bad" class="card center" hidden>
+    <h1>Hmm, this link looks off</h1>
+    <p class="muted">Tap the bracelet again, or open the link it gave you. If it still won't open, message <a href="https://www.instagram.com/everydroplive/" rel="noopener">@everydroplive</a>.</p>
+  </div>
+
+  <div id="page" hidden>
+    <div class="hero">
+      <div id="heroRing"></div>
+      <h1 id="bname"></h1>
+      <div class="code" id="bcode"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div id="ownerBar" class="card small" hidden>You're looking at this as John, so you won't count as a stop. <a href="/k/studio/" id="studioLink">Open your studio</a></div>
+
+    <div id="later" class="card" hidden><p id="laterText" style="margin:0;font-size:1.05rem"></p></div>
+
+    <div id="letter" class="card letter" hidden>
+      <div class="from">From John</div>
+      <div class="msg" id="welcome"></div>
+      <div id="johnSong"></div>
+      <img id="johnPhoto" alt="" hidden>
+    </div>
+
+    <div id="touch" class="card" hidden>
+      <h2>Keep in touch?</h2>
+      <p class="muted small">Totally optional. Leave your @ or number and only John sees it.</p>
+      <form id="touchForm">
+        <input id="contact" maxlength="120" placeholder="@yourhandle" autocomplete="off">
+        <div class="row"><button class="btn btn-small" type="submit">Send to John</button>
+          <a class="btn btn-ghost btn-small" href="https://www.instagram.com/everydroplive/" rel="noopener" target="_blank">Follow @everydroplive</a></div>
+      </form>
+      <p id="touchDone" class="ok small" hidden>Sent. John will see it.</p>
+    </div>
+
+    <div class="card">
+      <h2>Its journey</h2>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <div id="add" class="card" hidden>
+      <h2 id="addTitle">Add your memory</h2>
+      <p class="muted small">How did you meet? What song was playing? Only people who've held this bracelet can see it.</p>
+      <form id="postForm">
+        <textarea id="pBody" maxlength="1000" placeholder="We met during…"></textarea>
+        <label for="pName">Your name (leave blank to stay anonymous)</label>
+        <input id="pName" maxlength="40" autocomplete="nickname">
+        <label for="pSong">The song (optional)</label>
+        <input id="pSong" maxlength="200" placeholder="Artist – Track, or a link">
+        <label for="pPlace">Where (optional, a city or the show)</label>
+        <input id="pPlace" maxlength="60" placeholder="Project Wonderland, Sanford">
+        <label for="pPhoto">A photo (optional)</label>
+        <input id="pPhoto" type="file" accept="image/*">
+        <div class="row"><button class="btn" id="pSend" type="submit">Add to the journey</button>
+          <button class="btn btn-ghost btn-small" id="pCancel" type="button" hidden>Cancel edit</button></div>
+        <p id="pMsg" class="small" hidden></p>
+      </form>
+    </div>
+
+    <div id="save" class="card" hidden>
+      <h2>Keep this bracelet's page</h2>
+      <p class="muted small">Your link brings you back to your stop on any phone, even after you pass the bracelet on. Keep it private.</p>
+      <div class="row"><button class="btn btn-small" id="saveBtn" type="button">Save my link</button></div>
+    </div>
+
+    <p class="foot">When the moment feels right, pass it on to someone who makes your night. They'll add their story, and you'll still see where it goes.<br><br>Made with PLUR by <a href="/" rel="noopener">everydrop</a></p>
+  </div>
+</main>
+<script src="/k/kcommon.js"></script>
+<script src="/k/k.js"></script>
+</body>
+</html>

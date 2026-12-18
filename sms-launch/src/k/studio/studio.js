@@ -1,0 +1,255 @@
+// John's kandi studio: make bracelets, write their NFC tags (Web NFC, Chrome on Android), edit notes,
+// add memories and look after each journey. Unlocks with the same private key as the everydrop app.
+(() => {
+  const K = window.KANDI;
+  const $ = (id) => document.getElementById(id);
+  let key = K.store.get('ed_key');
+  let list = [], cur = null, picked = [], editingMem = null;
+  const auth = () => ({ 'x-everydrop-token': key });
+  const api = (action, body) => K.call(action, body, auth());
+
+  function show(view) {
+    $('locked').hidden = view !== 'locked';
+    $('listView').hidden = view !== 'list';
+    $('oneView').hidden = view !== 'one';
+    $('newBtn').hidden = view !== 'list';
+    $('backBtn').hidden = view !== 'one';
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- unlock ----------
+  $('keyForm').onsubmit = async (e) => {
+    e.preventDefault();
+    key = $('keyIn').value.trim();
+    try { await api('admin_list'); K.store.set('ed_key', key); $('keyIn').value = ''; route(); }
+    catch (err) { $('keyErr').textContent = err.status === 401 ? 'That key didn\'t work.' : 'Couldn\'t reach the server.'; $('keyErr').hidden = false; }
+  };
+
+  // ---------- list ----------
+  async function loadList() {
+    const j = await api('admin_list');
+    list = j.bracelets;
+    $('cfgWelcome').value = j.config.default_welcome; $('cfgLater').value = j.config.later_line;
+    $('blist').innerHTML = list.map((b) => {
+      const tag = b.tag_locked ? '<span class="tag good">tag locked</span>' : b.tag_written_at ? '<span class="tag good">tag written</span>' : '<span class="tag warn">tag not written</span>';
+      const rest = b.status === 'retired' ? ' <span class="tag">resting</span>' : '';
+      const bits = [`${b.stops} ${b.stops === 1 ? 'stop' : 'stops'}`, `${b.posts} ${b.posts === 1 ? 'memory' : 'memories'}`];
+      if (b.contacts) bits.push(`${b.contacts} @${b.contacts === 1 ? '' : 's'} for you`);
+      return `<button class="bitem" data-code="${K.esc(b.code)}">${K.ringSvg(K.colorsOf(b), { n: 12, charm: false })}` +
+        `<span><span class="t">${K.esc(b.name || 'Untitled')}</span> <span class="muted small">${K.esc(b.code)}</span><br>` +
+        `<span class="small muted">${bits.join(' · ')}</span><br>${tag}${rest}</span></button>`;
+    }).join('');
+    $('empty').hidden = list.length > 0;
+  }
+  $('blist').onclick = (e) => { const b = e.target.closest('[data-code]'); if (b) location.hash = b.dataset.code; };
+  $('cfgSave').onclick = async () => {
+    try { await api('admin_config', { default_welcome: $('cfgWelcome').value, later_line: $('cfgLater').value }); K.toast('Wording saved'); }
+    catch (err) { K.toast(err.message); }
+  };
+  $('newBtn').onclick = () => { location.hash = 'new'; };
+  $('backBtn').onclick = () => { location.hash = ''; };
+
+  // ---------- one bracelet ----------
+  function swatches() {
+    $('swatches').innerHTML = K.PALETTE.map((c) => {
+      const i = picked.indexOf(c);
+      return `<button type="button" class="sw${i >= 0 ? ' on' : ''}" data-c="${c}" style="background:${c};color:${c}" aria-label="${c}${i >= 0 ? ', picked ' + (i + 1) : ''}"></button>`;
+    }).join('');
+    $('oRing').innerHTML = K.ringSvg(picked.length ? picked : K.colorsOf(null));
+  }
+  $('swatches').onclick = (e) => {
+    const s = e.target.closest('[data-c]'); if (!s) return;
+    const c = s.dataset.c, i = picked.indexOf(c);
+    if (i >= 0) picked.splice(i, 1); else if (picked.length < 12) picked.push(c);
+    swatches();
+  };
+
+  function fillForm(j) {
+    const b = j ? j.bracelet : null;
+    $('fName').value = b ? b.name : '';
+    $('fWelcome').value = b ? b.own_welcome : '';
+    $('fWelcome').placeholder = $('cfgWelcome').value || '';
+    $('fSongTitle').value = b ? b.song_title : '';
+    $('fSongUrl').value = b ? b.song_url : '';
+    $('fStatus').value = b ? b.status : 'active';
+    $('fPhoto').value = '';
+    $('fPhotoNow').innerHTML = b && b.photo ? `Current photo: <a href="${K.esc(b.photo)}" target="_blank" rel="noopener">view</a> · <button type="button" class="linkbtn" id="photoClear">remove</button>` : '';
+    picked = b ? [...b.colors] : [];
+    swatches();
+  }
+
+  function renderOne(j) {
+    cur = j;
+    const b = j.bracelet;
+    $('oTitle').textContent = b.name || 'Untitled';
+    $('oCode').textContent = b.code;
+    const contacts = j.stops.filter((s) => s.contact).length;
+    $('oChips').innerHTML = `<span class="chip"><b>${j.stops.length}</b> stops</span><span class="chip"><b>${j.posts.length}</b> memories</span>` +
+      (contacts ? `<span class="chip"><b>${contacts}</b> left you their @</span>` : '');
+    $('tagCard').hidden = false; $('memCard').hidden = false;
+    $('oUrl').textContent = b.url;
+    $('previewBtn').href = '/k/#' + b.tag_key;
+    $('tagStatus').innerHTML = b.tag_locked ? '<span class="tag good">written and locked</span>' :
+      b.tag_written_at ? `<span class="tag good">written ${K.when(b.tag_written_at)}</span>` : '<span class="tag warn">not written yet</span>';
+    $('writeBtn').hidden = b.tag_locked; $('lockChk').parentElement.hidden = b.tag_locked; $('rekeyBtn').hidden = b.tag_locked;
+    $('noNfc').hidden = 'NDEFReader' in window;
+    fillForm(j);
+    renderTimeline();
+  }
+
+  function renderTimeline() {
+    const j = cur;
+    const byStop = new Map();
+    for (const p of j.posts) { const k = p.stop ?? -1; if (!byStop.has(k)) byStop.set(k, []); byStop.get(k).push(p); }
+    const post = (p) => `<div class="post${p.hidden ? ' hidden-item' : ''}">` +
+      (p.body ? `<div class="body">${K.esc(p.body)}</div>` : '') +
+      (p.song ? `<div class="small">&#9835; ${K.esc(p.song)}</div>` : '') +
+      (p.photo ? `<img src="${K.esc(p.photo)}" alt="" loading="lazy">` : '') +
+      `<div class="by"><span>${K.esc(p.name || 'Anonymous')} · ${K.when(p.at)}${p.place ? ' · ' + K.esc(p.place) : ''}</span>` +
+      (p.stop === 0 ? `<button class="linkbtn" data-medit="${p.id}">Edit</button>` : '') +
+      `<button class="linkbtn" data-hidepost="${p.id}" data-h="${p.hidden ? 0 : 1}">${p.hidden ? 'Unhide' : 'Hide'}</button></div></div>`;
+    let h = `<div class="stop john"><div class="head">You made it</div><div class="meta">${K.when(j.bracelet.made_at)}</div>${(byStop.get(0) || []).map(post).join('')}</div>`;
+    for (const s of j.stops) {
+      h += `<div class="stop${s.hidden ? ' hidden-item' : ''}"><div class="head">Stop #${s.stop}${s.name ? ' · ' + K.esc(s.name) : ''}</div>` +
+        `<div class="meta">${K.when(s.at)}${s.place ? ' · ' + K.esc(s.place) : ''} · last seen ${K.when(s.last_seen_at)}</div>` +
+        (s.contact ? `<div class="post" style="border-color:var(--pink)"><b>Their @ for you:</b> ${K.esc(s.contact)}</div>` : '') +
+        (byStop.get(s.stop) || []).map(post).join('') +
+        `<div class="by small" style="margin-top:6px"><button class="linkbtn" data-reissue="${s.id}">New link for them</button> · ` +
+        `<button class="linkbtn" data-hidestop="${s.id}" data-h="${s.hidden ? 0 : 1}">${s.hidden ? 'Unhide stop' : 'Hide stop'}</button></div></div>`;
+    }
+    if (!j.stops.length) h += '<div class="stop"><div class="head">Stop #1</div><div class="meta">Waiting for the first tap.</div></div>';
+    $('oTimeline').innerHTML = h;
+  }
+
+  $('oTimeline').onclick = async (e) => {
+    const t = e.target;
+    try {
+      if (t.dataset.hidepost) renderOne(await api('admin_hide', { id: cur.bracelet.id, post_id: t.dataset.hidepost, hidden: t.dataset.h === '1' }));
+      else if (t.dataset.hidestop) renderOne(await api('admin_hide', { id: cur.bracelet.id, holder_id: t.dataset.hidestop, hidden: t.dataset.h === '1' }));
+      else if (t.dataset.reissue) {
+        if (!confirm('Make a new link for this person? Their old saved link stops working for editing.')) return;
+        const r = await api('admin_reissue', { id: cur.bracelet.id, holder_id: t.dataset.reissue });
+        await shareOrCopy(r.url, 'Their new link is copied. Send it to them privately.');
+      } else if (t.dataset.medit) {
+        const p = cur.posts.find((x) => x.id === t.dataset.medit); if (!p) return;
+        editingMem = p.id; $('mBody').value = p.body; $('mSong').value = p.song; $('mPlace').value = p.place;
+        $('mPhoto').hidden = true; $('mSend').textContent = 'Save memory'; $('mCancel').hidden = false;
+        $('memCard').scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (err) { K.toast(err.message); }
+  };
+
+  async function shareOrCopy(url, copied) {
+    try { if (navigator.share) { await navigator.share({ url }); return; } } catch (_) { return; }
+    try { await navigator.clipboard.writeText(url); K.toast(copied); } catch (_) { prompt('Copy this link:', url); }
+  }
+
+  $('fPhotoNow').onclick = async (e) => {
+    if (e.target.id !== 'photoClear' || !cur) return;
+    try { renderOne(await api('admin_update', { id: cur.bracelet.id, photo_clear: true })); K.toast('Photo removed'); } catch (err) { K.toast(err.message); }
+  };
+
+  $('editForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('saveBtn'); btn.disabled = true; $('saveMsg').hidden = true;
+    try {
+      const f = $('fPhoto').files[0];
+      const body = {
+        name: $('fName').value, colors: picked, welcome: $('fWelcome').value,
+        song_title: $('fSongTitle').value, song_url: $('fSongUrl').value, status: $('fStatus').value,
+        photo: f ? await K.shrink(f) : undefined,
+      };
+      if (cur) renderOne(await api('admin_update', { id: cur.bracelet.id, ...body }));
+      else { const j = await api('admin_create', body); renderOne(j); history.replaceState(null, '', '#' + j.bracelet.code); }
+      K.toast('Saved');
+    } catch (err) { $('saveMsg').textContent = err.message; $('saveMsg').className = 'small err'; $('saveMsg').hidden = false; }
+    btn.disabled = false;
+  };
+
+  $('memForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!cur) return;
+    const btn = $('mSend'); btn.disabled = true;
+    try {
+      if (editingMem) renderOne(await api('admin_post_edit', { id: cur.bracelet.id, post_id: editingMem, body: $('mBody').value, song: $('mSong').value, place: $('mPlace').value }));
+      else {
+        const f = $('mPhoto').files[0];
+        renderOne(await api('admin_post', { id: cur.bracelet.id, body: $('mBody').value, song: $('mSong').value, place: $('mPlace').value, photo: f ? await K.shrink(f) : undefined }));
+      }
+      resetMem(); K.toast('Memory saved');
+    } catch (err) { K.toast(err.message); }
+    btn.disabled = false;
+  };
+  function resetMem() { editingMem = null; ['mBody', 'mSong', 'mPlace'].forEach((id) => { $(id).value = ''; }); $('mPhoto').value = ''; $('mPhoto').hidden = false; $('mSend').textContent = 'Add memory'; $('mCancel').hidden = true; }
+  $('mCancel').onclick = resetMem;
+
+  $('copyBtn').onclick = () => cur && shareOrCopy(cur.bracelet.url, 'Link copied');
+  $('rekeyBtn').onclick = async () => {
+    if (!cur || !confirm('Give this bracelet a new link? The old tag link stops working until you write the tag again.')) return;
+    try { renderOne(await api('admin_rekey', { id: cur.bracelet.id })); K.toast('New link ready. Write the tag again.'); } catch (err) { K.toast(err.message); }
+  };
+
+  // ---------- NFC ----------
+  let nfcAbort = null;
+  function nfcState(html, busy) {
+    $('nfcState').hidden = !html;
+    $('nfcState').innerHTML = (busy ? '<span class="pulse"></span>' : '') + html + (busy ? '<div class="row" style="justify-content:center"><button class="btn btn-ghost btn-small" type="button" id="nfcCancel">Cancel</button></div>' : '');
+    const c = $('nfcCancel'); if (c) c.onclick = () => { if (nfcAbort) nfcAbort.abort(); nfcState(''); };
+  }
+  $('writeBtn').onclick = async () => {
+    if (!cur) return;
+    if (!('NDEFReader' in window)) { $('noNfc').hidden = false; return; }
+    const url = cur.bracelet.url;
+    const lock = $('lockChk').checked;
+    if (lock && !confirm('Lock this tag for good after writing? It can never be changed again.')) return;
+    const nd = new NDEFReader();
+    nfcAbort = new AbortController();
+    const timer = setTimeout(() => nfcAbort && nfcAbort.abort(), 60000);
+    try {
+      nfcState('Hold the tag flat against the back of your phone, near the camera.', true);
+      await nd.write({ records: [{ recordType: 'url', data: url }] }, { signal: nfcAbort.signal });
+      try { navigator.vibrate && navigator.vibrate([40, 50, 40]); } catch (_) {}
+      let locked = false;
+      if (lock && 'makeReadOnly' in nd) {
+        nfcState('Written! Keep holding it there to lock it…', true);
+        await nd.makeReadOnly({ signal: nfcAbort.signal });
+        locked = true;
+        try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (_) {}
+      }
+      await api('admin_tag', { id: cur.bracelet.id, locked });
+      nfcState(locked ? '<b class="ok">Written and locked.</b> Tap it with your phone to try it.' :
+        (lock ? '<b class="ok">Written.</b> This phone can\'t lock tags, so it stays unlocked.' : '<b class="ok">Written.</b> Tap it with your phone to try it.'));
+      renderOne(await api('admin_get', { id: cur.bracelet.id }));
+    } catch (err) {
+      if (err.name === 'AbortError') nfcState('Stopped. Tap Write tag to try again.');
+      else if (err.name === 'NotAllowedError') nfcState('<span class="err">Chrome needs permission to use NFC. Allow it and try again.</span>');
+      else if (err.name === 'NotSupportedError') nfcState('<span class="err">NFC is off or this phone can\'t write tags. Turn NFC on in settings.</span>');
+      else nfcState(`<span class="err">That didn't work (${K.esc(err.message || err.name)}). Hold the tag still and try again. Tags on metal often won't read.</span>`);
+    } finally { clearTimeout(timer); nfcAbort = null; }
+  };
+
+  // ---------- routing ----------
+  async function route() {
+    if (!key) { show('locked'); return; }
+    const h = decodeURIComponent(location.hash.slice(1));
+    try {
+      if (h === 'new') {
+        cur = null; await loadList().catch(() => {}); fillForm(null);
+        $('oTitle').textContent = 'New bracelet'; $('oCode').textContent = ''; $('oChips').innerHTML = '';
+        $('tagCard').hidden = true; $('memCard').hidden = true; $('oTimeline').innerHTML = '<div class="muted small">Save it first, then write the tag.</div>';
+        show('one'); $('fName').focus(); return;
+      }
+      await loadList();
+      if (h) {
+        const b = list.find((x) => x.code.toUpperCase() === h.toUpperCase());
+        if (b) { renderOne(await api('admin_get', { id: b.id })); show('one'); resetMem(); nfcState(''); return; }
+      }
+      show('list');
+    } catch (err) {
+      if (err.status === 401) { K.store.del('ed_key'); key = null; $('keyErr').textContent = 'Your saved key stopped working. Paste it again.'; $('keyErr').hidden = false; show('locked'); }
+      else K.toast(err.message);
+    }
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();

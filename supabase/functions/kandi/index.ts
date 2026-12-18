@@ -1,0 +1,420 @@
+// kandi journeys API (pages: everydroplive.com/k/#<tag_key> and everydroplive.com/k/studio/).
+//
+// Holder side (no account; the tag key is the proof of holding the bracelet):
+//   POST ?action=open      {key, pass?}                         -> bracelet, journey, and "me" if the pass is theirs
+//   POST ?action=join      {key, name?, place?}                 -> becomes the next stop; returns a private pass
+//   POST ?action=me        {key, pass, name?, place?, contact?} -> updates their stop; contact goes to John only
+//   POST ?action=post      {key, pass, body, name?, song?, place?, photo?} -> adds a memory
+//   POST ?action=edit      {key, pass, id, body?, song?, place?, name?}    -> edits their own memory
+//   POST ?action=remove    {key, pass, id}                      -> removes their own memory
+//
+// John (header x-everydrop-token, the same private key as the everydrop app):
+//   GET  ?action=admin_list
+//   GET/POST ?action=admin_get  id (query or body)
+//   POST ?action=admin_create  {name, colors?, welcome?, song_title?, song_url?}
+//   POST ?action=admin_update  {id, name?, colors?, welcome?, song_title?, song_url?, status?, photo?|photo_clear?}
+//   POST ?action=admin_tag     {id, locked}                    -> records that the tag was written (and locked)
+//   POST ?action=admin_rekey   {id}                            -> new tag key (only while the tag isn't locked)
+//   POST ?action=admin_post    {id, body, song?, place?, photo?} -> John's own memory on the journey
+//   POST ?action=admin_post_edit {id, post_id, body?, song?, place?}
+//   POST ?action=admin_hide    {id, post_id? | holder_id?, hidden}
+//   POST ?action=admin_reissue {id, holder_id}             -> new private link for that stop (old pass stops working)
+//   GET/POST ?action=admin_config {default_welcome?, later_line?}
+//
+// Nothing is public: tables have RLS on with no policies; photos sit in a private bucket and go out
+// as signed URLs that expire in an hour. No cookies; the holder pass lives in their browser storage.
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import webpush from "npm:web-push@3.6.7";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+const SITE = "https://everydroplive.com";
+const ORIGINS = new Set([SITE, "https://www.everydroplive.com"]);
+function cors(req: Request): Record<string, string> {
+  const o = req.headers.get("origin") ?? "";
+  return {
+    "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : SITE,
+    "Access-Control-Allow-Headers": "x-everydrop-token, content-type, apikey, authorization",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32
+function randomCode(n: number): string {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(b, (x) => B32[x & 31]).join("");
+}
+async function sha256(s: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+function sameString(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, n);
+const normKey = (v: unknown) => String(v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1").slice(0, 32);
+function httpsUrl(v: unknown): string {
+  const s = clip(v, 500);
+  if (!s) return "";
+  try { const u = new URL(s); return u.protocol === "https:" ? u.toString() : ""; } catch { return ""; }
+}
+function hexColors(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((c) => String(c).trim()).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 12);
+}
+
+class HttpError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
+
+// ---------- John's key and push ----------
+async function isJohn(req: Request): Promise<boolean> {
+  const got = req.headers.get("x-everydrop-token") ?? "";
+  if (!got) return false;
+  const { data } = await db.from("notif_config").select("token").eq("id", 1).maybeSingle();
+  return Boolean(data?.token) && sameString(got, data!.token);
+}
+
+let vapidReady = false;
+async function pushJohn(title: string, body: string, url: string) {
+  try {
+    if (!vapidReady) {
+      const { data } = await db.from("app_push_config").select("vapid_public, vapid_private, subject").eq("id", 1).single();
+      if (!data) return;
+      webpush.setVapidDetails(data.subject, data.vapid_public, data.vapid_private);
+      vapidReady = true;
+    }
+    const { data: subs } = await db.from("app_push_subs").select("id, endpoint, p256dh, auth");
+    for (const s of subs ?? []) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify({ title, body, url, tag: "kandi" }),
+          { TTL: 6 * 3600, urgency: "normal" },
+        );
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await db.from("app_push_subs").delete().eq("id", s.id);
+      }
+    }
+  } catch (_) { /* alerts are best-effort */ }
+}
+
+// ---------- photos ----------
+async function savePhoto(braceletId: string, dataUrl: unknown): Promise<string | null> {
+  const s = String(dataUrl ?? "");
+  const m = s.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  if (bytes.length > 2 * 1024 * 1024) throw new HttpError(413, "That photo is too big.");
+  const ext = m[1] === "image/png" ? "png" : m[1] === "image/webp" ? "webp" : "jpg";
+  const path = `${braceletId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await db.storage.from("kandi").upload(path, bytes, { contentType: m[1], upsert: false });
+  if (error) throw new HttpError(500, "Couldn't save the photo.");
+  return path;
+}
+async function signPaths(paths: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const list = [...new Set(paths.filter((p): p is string => Boolean(p)))];
+  const out = new Map<string, string>();
+  if (!list.length) return out;
+  const { data } = await db.storage.from("kandi").createSignedUrls(list, 3600);
+  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
+  return out;
+}
+
+// ---------- reading a bracelet ----------
+type Bracelet = {
+  id: string; code: string; tag_key: string; name: string; colors: string[]; welcome: string;
+  song_title: string; song_url: string; photo_path: string | null; status: string;
+  tag_written_at: string | null; tag_locked: boolean; created_at: string; updated_at: string;
+};
+
+async function byKey(key: unknown): Promise<Bracelet> {
+  const k = normKey(key);
+  if (k.length < 10) throw new HttpError(404, "not_found");
+  const { data } = await db.from("kandi_bracelets").select("*").eq("tag_key", k).maybeSingle();
+  if (!data) throw new HttpError(404, "not_found");
+  return data as Bracelet;
+}
+async function holderByPass(braceletId: string, pass: unknown) {
+  const p = String(pass ?? "");
+  if (p.length < 16) return null;
+  const { data } = await db.from("kandi_holders").select("*").eq("pass_hash", await sha256(p)).eq("bracelet_id", braceletId).maybeSingle();
+  return data;
+}
+async function config() {
+  const { data } = await db.from("kandi_config").select("default_welcome, later_line").eq("id", 1).maybeSingle();
+  return { default_welcome: data?.default_welcome ?? "", later_line: data?.later_line ?? "" };
+}
+
+async function journey(b: Bracelet, opts: { admin: boolean; myHolderId?: string | null }) {
+  const [{ data: holders }, { data: posts }] = await Promise.all([
+    db.from("kandi_holders").select("id, stop_no, display_name, place, created_at, hidden, contact_private, last_seen_at").eq("bracelet_id", b.id).order("stop_no"),
+    db.from("kandi_posts").select("id, holder_id, author_name, body, song, photo_path, place, hidden, created_at, edited_at").eq("bracelet_id", b.id).order("created_at"),
+  ]);
+  const hs = (holders ?? []).filter((h) => opts.admin || !h.hidden);
+  const ps = (posts ?? []).filter((p) => opts.admin || !p.hidden);
+  const signed = await signPaths([b.photo_path, ...ps.map((p) => p.photo_path)]);
+  const stopOf = new Map((holders ?? []).map((h) => [h.id, h.stop_no]));
+  const cfg = await config();
+  return {
+    bracelet: {
+      code: b.code, name: b.name, colors: b.colors, status: b.status,
+      welcome: b.welcome || cfg.default_welcome, later_line: cfg.later_line,
+      song_title: b.song_title, song_url: b.song_url,
+      photo: b.photo_path ? signed.get(b.photo_path) ?? null : null,
+      made_at: b.created_at,
+      ...(opts.admin ? { id: b.id, tag_key: b.tag_key, url: `${SITE}/k/#${b.tag_key}`, tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, photo_path: b.photo_path, own_welcome: b.welcome } : {}),
+    },
+    stops: hs.map((h) => ({
+      stop: h.stop_no, name: h.display_name, place: h.place, at: h.created_at,
+      ...(opts.admin ? { id: h.id, hidden: h.hidden, contact: h.contact_private, last_seen_at: h.last_seen_at } : {}),
+    })),
+    posts: ps.map((p) => ({
+      id: p.id,
+      stop: p.holder_id ? stopOf.get(p.holder_id) ?? null : 0, // 0 = John
+      mine: Boolean(opts.myHolderId && p.holder_id === opts.myHolderId),
+      name: p.holder_id ? p.author_name : (p.author_name || "John"),
+      body: p.body, song: p.song, place: p.place,
+      photo: p.photo_path ? signed.get(p.photo_path) ?? null : null,
+      at: p.created_at, edited: Boolean(p.edited_at),
+      ...(opts.admin ? { hidden: p.hidden } : {}),
+    })),
+  };
+}
+
+// ---------- holder actions ----------
+async function recentPosts(holderId: string): Promise<number> {
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { count } = await db.from("kandi_posts").select("id", { count: "exact", head: true }).eq("holder_id", holderId).gte("created_at", since);
+  return count ?? 0;
+}
+
+async function handleHolder(action: string, body: Record<string, unknown>) {
+  const b = await byKey(body.key);
+  if (action === "open") {
+    const me = await holderByPass(b.id, body.pass);
+    if (me) await db.from("kandi_holders").update({ last_seen_at: new Date().toISOString() }).eq("id", me.id);
+    const j = await journey(b, { admin: false, myHolderId: me?.id ?? null });
+    return { ...j, me: me ? { stop: me.stop_no, name: me.display_name, place: me.place, has_contact: Boolean(me.contact_private) } : null };
+  }
+  if (b.status !== "active" && action === "join") throw new HttpError(409, "This bracelet is resting for now.");
+
+  if (action === "join") {
+    const existing = await holderByPass(b.id, body.pass);
+    if (existing) return { pass: String(body.pass), stop: existing.stop_no };
+    const { data: last } = await db.from("kandi_holders").select("stop_no, created_at").eq("bracelet_id", b.id).order("stop_no", { ascending: false }).limit(1).maybeSingle();
+    if ((last?.stop_no ?? 0) >= 500) throw new HttpError(409, "This bracelet's journey is full.");
+    const pass = randomCode(28);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const stop = (last?.stop_no ?? 0) + 1 + attempt;
+      const { data, error } = await db.from("kandi_holders").insert({
+        bracelet_id: b.id, stop_no: stop, pass_hash: await sha256(pass),
+        display_name: clip(body.name, 40), place: clip(body.place, 60),
+      }).select("stop_no").single();
+      if (!error && data) {
+        pushJohn(`Kandi ${b.code} found stop #${data.stop_no}`, `${b.name || "A bracelet"} just reached a new person.`, `${SITE}/k/studio/#${b.code}`);
+        return { pass, stop: data.stop_no };
+      }
+    }
+    throw new HttpError(500, "Couldn't add you just now. Try again.");
+  }
+
+  const me = await holderByPass(b.id, body.pass);
+  if (!me) throw new HttpError(403, "no_pass");
+
+  if (action === "me") {
+    const patch: Record<string, unknown> = { last_seen_at: new Date().toISOString() };
+    if ("name" in body) patch.display_name = clip(body.name, 40);
+    if ("place" in body) patch.place = clip(body.place, 60);
+    const newContact = "contact" in body ? clip(body.contact, 120) : null;
+    if (newContact !== null) patch.contact_private = newContact;
+    await db.from("kandi_holders").update(patch).eq("id", me.id);
+    if (newContact && newContact !== me.contact_private) {
+      pushJohn(`Kandi ${b.code}: stop #${me.stop_no} wants to keep in touch`, newContact, `${SITE}/k/studio/#${b.code}`);
+    }
+    return { ok: true };
+  }
+
+  if (action === "post") {
+    const text = clip(body.body, 1000);
+    if (!text && !body.photo) throw new HttpError(400, "Write a few words first.");
+    if (await recentPosts(me.id) >= 5) throw new HttpError(429, "That's a lot of memories at once. Try again in a few minutes.");
+    const photo = body.photo ? await savePhoto(b.id, body.photo) : null;
+    const { data, error } = await db.from("kandi_posts").insert({
+      bracelet_id: b.id, holder_id: me.id, author_name: clip(body.name, 40), body: text,
+      song: clip(body.song, 200), place: clip(body.place, 60), photo_path: photo,
+    }).select("id").single();
+    if (error) throw new HttpError(500, "Couldn't save that. Try again.");
+    pushJohn(`New memory on kandi ${b.code} (stop #${me.stop_no})`, text.slice(0, 140) || "A photo", `${SITE}/k/studio/#${b.code}`);
+    return { ok: true, id: data.id };
+  }
+
+  if (action === "edit" || action === "remove") {
+    const id = String(body.id ?? "");
+    const { data: p } = await db.from("kandi_posts").select("id, holder_id").eq("id", id).eq("bracelet_id", b.id).maybeSingle();
+    if (!p || p.holder_id !== me.id) throw new HttpError(403, "That memory isn't yours to change.");
+    if (action === "remove") { await db.from("kandi_posts").delete().eq("id", id); return { ok: true }; }
+    const patch: Record<string, unknown> = { edited_at: new Date().toISOString() };
+    if ("body" in body) patch.body = clip(body.body, 1000);
+    if ("song" in body) patch.song = clip(body.song, 200);
+    if ("place" in body) patch.place = clip(body.place, 60);
+    if ("name" in body) patch.author_name = clip(body.name, 40);
+    await db.from("kandi_posts").update(patch).eq("id", id);
+    return { ok: true };
+  }
+  throw new HttpError(400, "unknown action");
+}
+
+// ---------- John's actions ----------
+async function nextCode(): Promise<string> {
+  const { data } = await db.from("kandi_bracelets").select("code").order("created_at", { ascending: false }).limit(200);
+  let max = 0;
+  for (const r of data ?? []) { const n = parseInt(String(r.code).replace(/\D/g, ""), 10); if (n > max) max = n; }
+  return `ED-${String(max + 1).padStart(3, "0")}`;
+}
+async function braceletById(id: unknown): Promise<Bracelet> {
+  const { data } = await db.from("kandi_bracelets").select("*").eq("id", String(id ?? "")).maybeSingle();
+  if (!data) throw new HttpError(404, "not_found");
+  return data as Bracelet;
+}
+
+async function handleAdmin(action: string, url: URL, body: Record<string, unknown>) {
+  if (action === "admin_list") {
+    const [{ data: bs }, { data: hs }, { data: ps }] = await Promise.all([
+      db.from("kandi_bracelets").select("id, code, name, colors, status, tag_written_at, tag_locked, created_at, photo_path").order("created_at", { ascending: false }),
+      db.from("kandi_holders").select("bracelet_id, stop_no, created_at, contact_private"),
+      db.from("kandi_posts").select("bracelet_id, created_at"),
+    ]);
+    const signed = await signPaths((bs ?? []).map((b) => b.photo_path));
+    return {
+      config: await config(),
+      bracelets: (bs ?? []).map((b) => {
+        const h = (hs ?? []).filter((x) => x.bracelet_id === b.id);
+        const p = (ps ?? []).filter((x) => x.bracelet_id === b.id);
+        const times = [...h.map((x) => x.created_at), ...p.map((x) => x.created_at)].sort();
+        return {
+          id: b.id, code: b.code, name: b.name, colors: b.colors, status: b.status,
+          tag_written_at: b.tag_written_at, tag_locked: b.tag_locked, created_at: b.created_at,
+          photo: b.photo_path ? signed.get(b.photo_path) ?? null : null,
+          stops: h.length, posts: p.length, contacts: h.filter((x) => x.contact_private).length,
+          last_activity: times.at(-1) ?? null,
+        };
+      }),
+    };
+  }
+  if (action === "admin_get") return journey(await braceletById(url.searchParams.get("id") ?? body.id), { admin: true });
+
+  if (action === "admin_config") {
+    if (url.searchParams.has("read") || !Object.keys(body).length) return config();
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if ("default_welcome" in body) patch.default_welcome = clip(body.default_welcome, 1000);
+    if ("later_line" in body) patch.later_line = clip(body.later_line, 500);
+    await db.from("kandi_config").update(patch).eq("id", 1);
+    return config();
+  }
+
+  if (action === "admin_create") {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const code = await nextCode();
+      const { data, error } = await db.from("kandi_bracelets").insert({
+        code, tag_key: randomCode(12), name: clip(body.name, 60), colors: hexColors(body.colors),
+        welcome: clip(body.welcome, 1000), song_title: clip(body.song_title, 200), song_url: httpsUrl(body.song_url),
+      }).select("*").single();
+      if (!error && data) {
+        if (body.photo) {
+          const path = await savePhoto(data.id, body.photo);
+          if (path) await db.from("kandi_bracelets").update({ photo_path: path }).eq("id", data.id);
+        }
+        return journey(await braceletById(data.id), { admin: true });
+      }
+    }
+    throw new HttpError(500, "Couldn't create the bracelet.");
+  }
+
+  const b = await braceletById(body.id);
+  if (action === "admin_update") {
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if ("name" in body) patch.name = clip(body.name, 60);
+    if ("colors" in body) patch.colors = hexColors(body.colors);
+    if ("welcome" in body) patch.welcome = clip(body.welcome, 1000);
+    if ("song_title" in body) patch.song_title = clip(body.song_title, 200);
+    if ("song_url" in body) patch.song_url = httpsUrl(body.song_url);
+    if (body.status === "active" || body.status === "retired") patch.status = body.status;
+    if (body.photo) patch.photo_path = await savePhoto(b.id, body.photo);
+    else if (body.photo_clear) patch.photo_path = null;
+    await db.from("kandi_bracelets").update(patch).eq("id", b.id);
+    return journey(await braceletById(b.id), { admin: true });
+  }
+  if (action === "admin_tag") {
+    await db.from("kandi_bracelets").update({ tag_written_at: new Date().toISOString(), tag_locked: Boolean(body.locked) || b.tag_locked }).eq("id", b.id);
+    return { ok: true };
+  }
+  if (action === "admin_rekey") {
+    if (b.tag_locked) throw new HttpError(409, "That tag is locked, so its link can't change.");
+    await db.from("kandi_bracelets").update({ tag_key: randomCode(12), tag_written_at: null, updated_at: new Date().toISOString() }).eq("id", b.id);
+    return journey(await braceletById(b.id), { admin: true });
+  }
+  if (action === "admin_post") {
+    const text = clip(body.body, 2000);
+    if (!text && !body.photo) throw new HttpError(400, "Write something first.");
+    const photo = body.photo ? await savePhoto(b.id, body.photo) : null;
+    await db.from("kandi_posts").insert({ bracelet_id: b.id, holder_id: null, author_name: "John", body: text, song: clip(body.song, 200), place: clip(body.place, 60), photo_path: photo });
+    return journey(b, { admin: true });
+  }
+  if (action === "admin_post_edit") {
+    const patch: Record<string, unknown> = { edited_at: new Date().toISOString() };
+    if ("body" in body) patch.body = clip(body.body, 2000);
+    if ("song" in body) patch.song = clip(body.song, 200);
+    if ("place" in body) patch.place = clip(body.place, 60);
+    await db.from("kandi_posts").update(patch).eq("id", String(body.post_id ?? "")).eq("bracelet_id", b.id).is("holder_id", null);
+    return journey(b, { admin: true });
+  }
+  if (action === "admin_reissue") {
+    const { data: h } = await db.from("kandi_holders").select("id, stop_no").eq("id", String(body.holder_id ?? "")).eq("bracelet_id", b.id).maybeSingle();
+    if (!h) throw new HttpError(404, "not_found");
+    const pass = randomCode(28);
+    await db.from("kandi_holders").update({ pass_hash: await sha256(pass) }).eq("id", h.id);
+    return { stop: h.stop_no, url: `${SITE}/k/#${b.tag_key}.${pass}` };
+  }
+  if (action === "admin_hide") {
+    const hidden = Boolean(body.hidden);
+    if (body.post_id) await db.from("kandi_posts").update({ hidden }).eq("id", String(body.post_id)).eq("bracelet_id", b.id);
+    if (body.holder_id) await db.from("kandi_holders").update({ hidden }).eq("id", String(body.holder_id)).eq("bracelet_id", b.id);
+    return journey(b, { admin: true });
+  }
+  throw new HttpError(400, "unknown action");
+}
+
+Deno.serve(async (req) => {
+  const headers = { ...cors(req), "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
+  const url = new URL(req.url);
+  const action = url.searchParams.get("action") ?? "";
+  try {
+    let body: Record<string, unknown> = {};
+    if (req.method === "POST") {
+      const len = Number(req.headers.get("content-length") ?? 0);
+      if (len > 4_000_000) throw new HttpError(413, "That's too big.");
+      try { body = await req.json(); } catch { body = {}; }
+    }
+    let out: unknown;
+    if (action.startsWith("admin_")) {
+      if (!(await isJohn(req))) throw new HttpError(401, "unauthorized");
+      out = await handleAdmin(action, url, body);
+    } else if (req.method === "POST" && ["open", "join", "me", "post", "edit", "remove"].includes(action)) {
+      out = await handleHolder(action, body);
+    } else throw new HttpError(400, "unknown action");
+    return new Response(JSON.stringify(out), { headers });
+  } catch (e) {
+    const status = e instanceof HttpError ? e.status : 500;
+    const msg = e instanceof HttpError ? e.message : "Something went wrong.";
+    if (!(e instanceof HttpError)) console.error(e);
+    return new Response(JSON.stringify({ error: msg }), { status, headers });
+  }
+});

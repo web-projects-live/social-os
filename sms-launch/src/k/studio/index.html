@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#05071C">
+<title>Kandi studio · everydrop</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/k/k.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">kandi studio</div>
+  <button class="btn btn-ghost btn-small" id="backBtn" type="button" hidden>&larr; All</button>
+  <button class="btn btn-small" id="newBtn" type="button" hidden>+ New</button>
+</header>
+<main>
+  <div id="locked" class="card" hidden>
+    <h2>Unlock your studio</h2>
+    <p class="muted small">Use the same private key as your everydrop app. If the app is already unlocked on this phone, this opens by itself.</p>
+    <form id="keyForm"><input id="keyIn" type="password" autocomplete="off" placeholder="Your app key"><button class="btn" type="submit">Unlock</button></form>
+    <p id="keyErr" class="err small" hidden></p>
+  </div>
+
+  <!-- list -->
+  <section id="listView" hidden>
+    <div class="blist" id="blist"></div>
+    <p id="empty" class="muted center" hidden>No bracelets yet. Tap + New to make the first one.</p>
+    <details class="card" style="margin-top:18px"><summary>Default wording</summary>
+      <label for="cfgWelcome">Your note when a bracelet has no note of its own</label>
+      <textarea id="cfgWelcome" maxlength="1000"></textarea>
+      <label for="cfgLater">What later holders see ({n} = people before them)</label>
+      <textarea id="cfgLater" maxlength="500"></textarea>
+      <div class="row"><button class="btn btn-small" id="cfgSave" type="button">Save wording</button></div>
+    </details>
+  </section>
+
+  <!-- one bracelet -->
+  <section id="oneView" hidden>
+    <div class="hero"><div id="oRing"></div><h1 id="oTitle"></h1><div class="code" id="oCode"></div><div class="chips" id="oChips"></div></div>
+
+    <div class="card" id="tagCard">
+      <h2>The tag</h2>
+      <div id="tagStatus"></div>
+      <div class="urlbox" id="oUrl" style="margin-top:10px"></div>
+      <div class="row">
+        <button class="btn" id="writeBtn" type="button">Write tag</button>
+        <a class="btn btn-ghost btn-small" id="previewBtn" target="_blank" rel="noopener">Preview</a>
+        <button class="btn btn-ghost btn-small" id="copyBtn" type="button">Copy link</button>
+      </div>
+      <label class="check"><input type="checkbox" id="lockChk"> <span>Lock the tag after writing so nobody can overwrite it. This is permanent, and the link can never change after.</span></label>
+      <div class="nfcstate" id="nfcState" hidden></div>
+      <p class="muted small" id="noNfc" hidden>Writing tags works in Chrome on your Android phone with NFC turned on. On anything else, copy the link and write it with an NFC app.</p>
+      <div class="row"><button class="linkbtn" id="rekeyBtn" type="button">Give it a new link</button></div>
+    </div>
+
+    <form class="card" id="editForm">
+      <h2>Details</h2>
+      <label for="fName">Name</label>
+      <input id="fName" maxlength="60" placeholder="Naughty List">
+      <label>Bead colors (tap in order)</label>
+      <div class="swatches" id="swatches"></div>
+      <label for="fWelcome">Your note to the first person</label>
+      <textarea id="fWelcome" maxlength="1000"></textarea>
+      <p class="muted small" style="margin-top:4px">Leave blank to use your default note.</p>
+      <label for="fSongTitle">Song</label>
+      <input id="fSongTitle" maxlength="200" placeholder="Artist – Track">
+      <label for="fSongUrl">Song link (optional)</label>
+      <input id="fSongUrl" maxlength="500" placeholder="https://open.spotify.com/track/…" inputmode="url">
+      <label for="fPhoto">Photo</label>
+      <input id="fPhoto" type="file" accept="image/*">
+      <div id="fPhotoNow" class="small muted"></div>
+      <label for="fStatus">Status</label>
+      <select id="fStatus"><option value="active">On its journey</option><option value="retired">Resting (no new stops)</option></select>
+      <div class="row"><button class="btn" id="saveBtn" type="submit">Save</button></div>
+      <p id="saveMsg" class="small" hidden></p>
+    </form>
+
+    <div class="card" id="memCard">
+      <h2>Add your memory</h2>
+      <p class="muted small">Shows on the journey as yours. Great for the song you danced to or a moment you shared.</p>
+      <form id="memForm">
+        <textarea id="mBody" maxlength="2000"></textarea>
+        <label for="mSong">Song (optional)</label><input id="mSong" maxlength="200">
+        <label for="mPlace">Where (optional)</label><input id="mPlace" maxlength="60">
+        <label for="mPhoto">Photo (optional)</label><input id="mPhoto" type="file" accept="image/*">
+        <div class="row"><button class="btn btn-small" id="mSend" type="submit">Add memory</button><button class="btn btn-ghost btn-small" id="mCancel" type="button" hidden>Cancel edit</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Journey</h2>
+      <p class="muted small">Only you see the @s people leave. Hide anything that doesn't belong.</p>
+      <div class="timeline" id="oTimeline"></div>
+    </div>
+  </section>
+</main>
+<script src="/k/kcommon.js"></script>
+<script src="/k/studio/studio.js"></script>
+</body>
+</html>
