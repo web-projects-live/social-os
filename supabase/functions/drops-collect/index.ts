@@ -9,6 +9,12 @@
 // more often does nothing extra: each source is skipped until its interval has passed, with a
 // 10-minute floor even when ?force=1.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+// Replace lone UTF-16 surrogates (half an emoji) with U+FFFD so the text is valid JSON for PostgREST.
+const wellFormed = (t: string) =>
+  typeof (t as any).toWellFormed === "function"
+    ? (t as any).toWellFormed()
+    : t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
+
 const fillWhoAI = async (_db: unknown, _max = 6) => ({ chats: 0, filled: 0, errors: [] });
 
 const db = createClient(
@@ -1004,7 +1010,7 @@ async function collectInstagram(token: string) {
       const { data: seen } = await db.from("ig_posts").select("media_id").in("media_id", ids);
       const seenSet = new Set((seen ?? []).map((r: any) => r.media_id));
       const fresh = posts.filter((m) => !seenSet.has(String(m.id))).map((m) => {
-        const cap = String(m.caption ?? "").slice(0, 1000);
+        const cap = wellFormed(String(m.caption ?? "").slice(0, 1000));
         const { signals, relevant } = igSignals(cap, a.region);
         const ocr = needsOcr(m.media_type, m.media_url, signals, a.region) ? "needed" : "skip";
         return { media_id: String(m.id), handle: a.handle, posted_at: m.timestamp, permalink: m.permalink, caption: cap, signals, relevant,
@@ -1833,7 +1839,7 @@ async function digest(save: boolean, hours: number | null) {
     REGION_ORDER.indexOf(a.ig_accounts?.region) - REGION_ORDER.indexOf(b.ig_accounts?.region));
   const igLine = (p: any) => {
     const first = String(p.caption ?? "").replace(/\s+/g, " ").trim();
-    const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 3) + "..." : t);
+    const cut = (t: string, n: number) => (t.length > n ? wellFormed(t.slice(0, n - 3)).replace(/\uFFFD$/, "") + "..." : t);
     const flyer = p.ocr_text ? ` (flyer says: ${cut(String(p.ocr_text), 160)})` : "";
     return `- @${p.handle}: ${cut(first, 140) || "(no caption)"}${flyer} ${p.permalink}`;
   };
@@ -1856,12 +1862,17 @@ async function digest(save: boolean, hours: number | null) {
   // At most one saved digest per ~20 hours, so an extra call can't move the "since" mark.
   let saved = false;
   if (save && !hours && Date.parse(since) < Date.now() - 20 * 3600_000) {
+    // Text cut mid-emoji (Instagram captions, flyer text) leaves a lone UTF-16 surrogate, and
+    // PostgREST rejects the whole JSON body (PGRST102). Make every saved string well-formed first.
+    const { data: ins, error: insErr } = await db.from("drop_digests").insert({
+      since, item_count: rows.length, digest_text: wellFormed(fullText), broadcast_text: wellFormed(broadcastText || "(nothing new)"),
+      alerts_count: alerts.length, chats_text: chatsText ? wellFormed(chatsText) : null, people_text: peopleText ? wellFormed(peopleText) : null,
+    }).select("id").single();
+    // A failed save must not look like a success (the 7:25 push would resend the old digest)
+    // and must not clear the leads and people lines that never made it into a digest.
+    if (insErr) throw new Error(`drop_digests insert failed: ${insErr.message}`);
     // The people lines live for one digest only: clear the previous one and the leads it carried.
-    await db.from("drop_digests").update({ people_text: null }).not("people_text", "is", null);
-    await db.from("drop_digests").insert({
-      since, item_count: rows.length, digest_text: fullText, broadcast_text: broadcastText || "(nothing new)",
-      alerts_count: alerts.length, chats_text: chatsText || null, people_text: peopleText || null,
-    });
+    await db.from("drop_digests").update({ people_text: null }).not("people_text", "is", null).neq("id", ins.id);
     if (leads.length) await db.from("chat_leads").delete().in("id", leads.map((l) => l.id));
     if (who.length) await db.from("chat_who").update({ digested_at: new Date().toISOString() }).in("id", who.map((w) => w.id));
     saved = true;
